@@ -16,6 +16,8 @@ export const supabase = createClient(URL, CHAVE, {
     storage: Platform.OS === 'web' ? undefined : AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: Platform.OS === 'web'
+    detectSessionInUrl: Platform.OS === 'web',
+    // login com Google/Apple e link de confirmação voltam com ?code=, que vira sessão
+    flowType: 'pkce'
   }
 })

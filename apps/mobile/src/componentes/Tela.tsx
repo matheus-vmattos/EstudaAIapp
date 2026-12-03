@@ -9,19 +9,28 @@ import { Fundo } from './Fundo'
  *  máxima (na web o conteúdo não se espalha: nada de vazio lateral) */
 export function Tela({
   children,
-  rolar = true
+  rolar = true,
+  abas = true
 }: {
   children: ReactNode
   rolar?: boolean
+  /** false nas telas sem barra de abas (entrar, cadastro) */
+  abas?: boolean
 }): React.JSX.Element {
   const { t } = useTema()
-  const corpo = <View style={estilos.coluna}>{children}</View>
+  const corpo = <View style={[estilos.coluna, !abas && estilos.semAbas]}>{children}</View>
   return (
     <View style={[estilos.raiz, { backgroundColor: t.fundo }]}>
       <StatusBar style={t.barraDeStatus} />
       <Fundo />
-      <SafeAreaView style={estilos.raiz} edges={['top', 'left', 'right']}>
-        {rolar ? <ScrollView contentContainerStyle={estilos.rolagem}>{corpo}</ScrollView> : corpo}
+      <SafeAreaView style={estilos.raiz} edges={abas ? ['top', 'left', 'right'] : undefined}>
+        {rolar ? (
+          <ScrollView contentContainerStyle={estilos.rolagem} keyboardShouldPersistTaps="handled">
+            {corpo}
+          </ScrollView>
+        ) : (
+          corpo
+        )}
       </SafeAreaView>
     </View>
   )
@@ -39,5 +48,6 @@ const estilos = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 110, // a barra de abas fica por cima do conteúdo
     gap: 14
-  }
+  },
+  semAbas: { maxWidth: 480, paddingBottom: 30 }
 })
