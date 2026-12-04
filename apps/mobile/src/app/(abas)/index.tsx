@@ -1,44 +1,294 @@
-import { diasAte } from '@estudaai/core/edital'
-import { StyleSheet, View } from 'react-native'
-import { Painel } from '../../componentes/Painel'
+import { diasAte, type PacoteDeEdital } from '@estudaai/core/edital'
+import {
+  MINUTOS_POR_QUESTAO,
+  notaEstimada,
+  passoDaCausa,
+  proximoPasso,
+  sequencia,
+  type Passo
+} from '@estudaai/core/proximoPasso'
+import { useRouter } from 'expo-router'
+import { useMemo, useState } from 'react'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Opcao, Radio } from '../../componentes/Formulario'
+import { Icone } from '../../componentes/Icone'
+import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
+import { useEstudo } from '../../dados/Estudo'
 import { useSessao } from '../../dados/Sessao'
+import type { Preferencia } from '../../tema/TemaProvider'
 import { useTema } from '../../tema/TemaProvider'
+import { FONTES, RAIO } from '../../tema/tokens'
 
-/** Início: o "Meu edital" do app. Por ora, o objetivo e a contagem; o painel
- *  completo do canvas (nota estimada, plano do dia, dicas) vem no próximo PR. */
+const umaCasa = (n: number): string => n.toFixed(1).replace('.', ',')
+
+/** Início: uma ação óbvia (o próximo passo), a direção leve da causa raiz
+ *  e o que vem depois. Tudo sai das respostas e do peso de cada matéria. */
 export default function Inicio(): React.JSX.Element {
-  const { preferencia, mudarPreferencia } = useTema()
-  const { objetivo, sair } = useSessao()
-  const proximo =
-    preferencia === 'escuro' ? 'claro' : preferencia === 'claro' ? 'sistema' : 'escuro'
+  const { t } = useTema()
+  const router = useRouter()
+  const { objetivo } = useSessao()
+  const estudo = useEstudo()
+  const { banco, respostas, dispensadas } = estudo
+  const [perfil, setPerfil] = useState(false)
+
+  const edital =
+    objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
+  const passos = useMemo(
+    () => (banco && respostas && edital ? proximoPasso(banco, respostas, edital) : null),
+    [banco, respostas, edital]
+  )
+  const causa = useMemo(
+    () => (banco && respostas ? passoDaCausa(banco, respostas, dispensadas) : null),
+    [banco, respostas, dispensadas]
+  )
   const dias = objetivo?.data_prova ? diasAte(objetivo.data_prova) : null
+  const nota = edital && respostas ? notaEstimada(edital, respostas) : null
+  const notaDe0a10 = objetivo?.nota_minima != null && objetivo.nota_minima <= 10
+  const seguidos = sequencia(estudo.dias)
+
+  const ir = (passo: Passo, ouvir: boolean): void => {
+    estudo.abrir(passo, ouvir)
+    router.push('/estudar')
+  }
+
   return (
     <Tela>
       <View style={estilos.topo}>
         <Rotulo tom="texto" style={estilos.marca}>
           ESTUDA<Rotulo style={estilos.marca}>AI</Rotulo>
         </Rotulo>
-        <Numero tom="fraco" onPress={() => mudarPreferencia(proximo)} accessibilityRole="button">
-          tema: {preferencia}
-        </Numero>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Perfil e configurações"
+          onPress={() => setPerfil(true)}
+          style={[estilos.redondo, { borderColor: t.borda, backgroundColor: t.painel }]}
+        >
+          <Icone nome="perfil" cor={t.medio} tamanho={20} />
+        </Pressable>
       </View>
-      <Painel>
-        <Rotulo tom="medio">Seu objetivo</Rotulo>
-        <Texto style={estilos.grande}>{objetivo?.titulo}</Texto>
-        {objetivo?.banca ? <Numero tom="medio">{objetivo.banca}</Numero> : null}
-        <View style={estilos.contagem}>
-          <Numero tom="destaque" brilha style={{ fontSize: 40 }}>
-            {dias !== null ? dias : '—'}
-          </Numero>
-          <Texto tom="fraco">{dias !== null ? 'dias até a prova' : 'prova ainda sem data'}</Texto>
+
+      <View style={estilos.chips}>
+        <Chip rotulo="Prova" valor={dias !== null && dias >= 0 ? `${dias} dias` : '—'} brilha />
+        <Chip
+          rotulo="Nota"
+          valor={nota !== null && notaDe0a10 ? umaCasa(nota) : '—'}
+          resto={notaDe0a10 ? ` /${umaCasa(objetivo!.nota_minima!)}` : undefined}
+          tom="destaque"
+        />
+        <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
+      </View>
+
+      <View
+        style={[
+          estilos.heroi,
+          { borderColor: t.bordaForte, backgroundColor: t.painel },
+          t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+        ]}
+      >
+        <Rotulo>Próximo passo</Rotulo>
+        {!estudo.temBanco ? (
+          <Texto>
+            Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app acompanha
+            a contagem e o plano; as questões chegam nas próximas versões.
+          </Texto>
+        ) : !passos ? (
+          estudo.erroDoBanco && !banco ? (
+            <>
+              <Texto>{estudo.erroDoBanco}</Texto>
+              <Botao titulo="Tentar de novo" aoTocar={estudo.recarregar} />
+            </>
+          ) : (
+            <View style={estilos.carregando}>
+              <ActivityIndicator color={t.destaque} />
+              <Texto tom="medio">Preparando suas questões…</Texto>
+            </View>
+          )
+        ) : passos.agora ? (
+          <>
+            <Text accessibilityRole="header" style={[estilos.tituloDoPasso, { color: t.texto }]}>
+              {passos.agora.titulo}
+            </Text>
+            <Numero tom="medio" style={{ lineHeight: 18 }}>
+              {passos.agora.detalhe}
+            </Numero>
+            <Botao titulo="Continuar" aoTocar={() => ir(passos.agora!, false)} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => ir(passos.agora!, true)}
+              style={({ pressed }) => [estilos.ouvir, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Icone nome="fone" cor={t.medio} tamanho={18} />
+              <Texto tom="medio" style={{ fontSize: 15 }}>
+                Ouvir no fone
+              </Texto>
+            </Pressable>
+          </>
+        ) : (
+          <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
+        )}
+      </View>
+
+      {causa ? (
+        <View style={[estilos.causa, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}>
+          <View style={estilos.linha}>
+            <Icone nome="bussola" cor={t.ambar} tamanho={16} />
+            <Rotulo tom="ambar" style={{ fontSize: 13 }}>
+              A causa pode estar antes
+            </Rotulo>
+          </View>
+          <Texto style={{ fontSize: 15, lineHeight: 22 }}>
+            Você errou{' '}
+            <Text style={estilos.forte}>
+              {causa.sugestao.noTopico.total - causa.sugestao.noTopico.certas} de{' '}
+              {causa.sugestao.noTopico.total}
+            </Text>{' '}
+            em {causa.sugestao.topico.nome}. Isso depende de{' '}
+            <Text style={estilos.forte}>{causa.sugestao.causa.nome}</Text>
+            {causa.sugestao.naCausa
+              ? `, em que você acertou ${causa.sugestao.naCausa.certas} de ${causa.sugestao.naCausa.total}.`
+              : ', que você ainda não treinou.'}
+          </Texto>
+          <View style={estilos.linha}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => ir(causa.passo, false)}
+              style={({ pressed }) => [
+                estilos.treinar,
+                { borderColor: t.ambarBorda, opacity: pressed ? 0.7 : 1 }
+              ]}
+            >
+              <Texto style={{ fontSize: 15 }}>
+                Treinar {causa.passo.questoes.length * MINUTOS_POR_QUESTAO} min
+              </Texto>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void estudo.dispensar(causa.sugestao.causa.id)}
+              style={({ pressed }) => [estilos.agoraNao, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Texto tom="fraco" style={{ fontSize: 15 }}>
+                Agora não
+              </Texto>
+            </Pressable>
+          </View>
         </View>
-      </Painel>
-      <Texto tom="fraco" style={{ textAlign: 'center' }} onPress={() => void sair()}>
-        Sair da conta
-      </Texto>
+      ) : null}
+
+      {passos?.depois.length ? (
+        <>
+          <Rotulo tom="fraco" style={{ fontSize: 13 }}>
+            Depois
+          </Rotulo>
+          <View style={{ gap: 8 }}>
+            {passos.depois.map((p) => (
+              <Pressable
+                key={p.titulo}
+                accessibilityRole="button"
+                onPress={() => ir(p, false)}
+                style={({ pressed }) => [
+                  estilos.depois,
+                  { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+                ]}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Texto style={{ fontSize: 15, lineHeight: 20 }}>{p.titulo}</Texto>
+                  <Numero tom="fraco" style={{ fontSize: 11 }}>
+                    {p.detalhe}
+                  </Numero>
+                </View>
+                <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      <Perfil aberto={perfil} fechar={() => setPerfil(false)} />
     </Tela>
+  )
+}
+
+function Chip({
+  rotulo,
+  valor,
+  resto,
+  tom = 'texto',
+  brilha
+}: {
+  rotulo: string
+  valor: string
+  resto?: string
+  tom?: 'texto' | 'destaque' | 'ambar'
+  brilha?: boolean
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${rotulo}: ${valor}${resto ?? ''}`}
+      style={[estilos.chip, { borderColor: t.borda, backgroundColor: t.painel }]}
+    >
+      <Rotulo tom="fraco" style={{ fontSize: 11 }}>
+        {rotulo}
+      </Rotulo>
+      <Numero tom={tom} brilha={brilha || tom === 'destaque'} style={{ fontSize: 20 }}>
+        {valor}
+        {resto ? (
+          <Numero tom="fraco" style={{ fontSize: 12 }}>
+            {resto}
+          </Numero>
+        ) : null}
+      </Numero>
+    </View>
+  )
+}
+
+const TEMAS: { valor: Preferencia; nome: string }[] = [
+  { valor: 'sistema', nome: 'Igual ao aparelho' },
+  { valor: 'escuro', nome: 'Escuro' },
+  { valor: 'claro', nome: 'Claro' }
+]
+
+function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): React.JSX.Element {
+  const { t, preferencia, mudarPreferencia } = useTema()
+  const { sessao, sair } = useSessao()
+  return (
+    <Modal visible={aberto} transparent animationType="fade" onRequestClose={fechar}>
+      <View style={estilos.veu}>
+        <Pressable accessibilityLabel="Fechar" style={{ flex: 1 }} onPress={fechar} />
+        <View style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.borda }]}>
+          <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
+          <Rotulo>Conta</Rotulo>
+          <Texto tom="medio">{sessao?.user.email}</Texto>
+          <Rotulo style={{ marginTop: 6 }}>Tema</Rotulo>
+          {TEMAS.map((x) => (
+            <Opcao
+              key={x.valor}
+              rotulo={x.nome}
+              marcada={preferencia === x.valor}
+              aoTocar={() => mudarPreferencia(x.valor)}
+            >
+              <Texto style={{ flex: 1 }}>{x.nome}</Texto>
+              <Radio marcada={preferencia === x.valor} />
+            </Opcao>
+          ))}
+          <Painel style={{ padding: 0 }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                fechar()
+                void sair()
+              }}
+              style={estilos.sair}
+            >
+              <Texto tom="vermelho">Sair da conta</Texto>
+            </Pressable>
+          </Painel>
+        </View>
+      </View>
+    </Modal>
   )
 }
 
@@ -50,6 +300,80 @@ const estilos = StyleSheet.create({
     minHeight: 44
   },
   marca: { fontSize: 20, letterSpacing: 3 },
-  grande: { fontSize: 22, lineHeight: 28 },
-  contagem: { flexDirection: 'row', alignItems: 'baseline', gap: 10 }
+  redondo: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  chips: { flexDirection: 'row', gap: 8 },
+  chip: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 2
+  },
+  heroi: { borderRadius: 22, borderWidth: 1.5, padding: 18, gap: 12 },
+  sombraEscura: {
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 12 }
+  },
+  sombraClara: {
+    shadowColor: '#282828',
+    shadowOpacity: 0.12,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 10 }
+  },
+  tituloDoPasso: { fontFamily: FONTES.titulo, fontSize: 28, lineHeight: 31 },
+  carregando: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54 },
+  ouvir: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44
+  },
+  causa: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 10 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  forte: { fontFamily: FONTES.textoMedio },
+  treinar: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  agoraNao: { height: 44, paddingHorizontal: 14, justifyContent: 'center' },
+  depois: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 52,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1
+  },
+  veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  folha: {
+    borderTopLeftRadius: RAIO.cartao,
+    borderTopRightRadius: RAIO.cartao,
+    borderTopWidth: 1,
+    padding: 18,
+    paddingBottom: 34,
+    gap: 10,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center'
+  },
+  alca: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  sair: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }
 })

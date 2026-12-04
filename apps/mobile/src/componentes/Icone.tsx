@@ -13,6 +13,14 @@ export type NomeDoIcone =
   | 'mais'
   | 'feito'
   | 'marca'
+  | 'perfil'
+  | 'fechar'
+  | 'fone'
+  | 'pausar'
+  | 'tocar'
+  | 'pular'
+  | 'grade'
+  | 'bussola'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -87,6 +95,42 @@ export function Icone({
         <>
           <Path d="M12 2l9 5v10l-9 5-9-5V7z" {...p} />
           <Path d="M12 22V12M21 7l-9 5-9-5" {...p} />
+        </>
+      )}
+      {nome === 'perfil' && (
+        <>
+          <Circle cx={12} cy={8} r={4} {...p} />
+          <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" {...p} />
+        </>
+      )}
+      {nome === 'fechar' && <Path d="M6 6l12 12M18 6L6 18" {...p} strokeWidth={2} />}
+      {nome === 'fone' && (
+        <>
+          <Path d="M4 14v-2a8 8 0 0 1 16 0v2" {...p} />
+          <Rect x={3} y={14} width={4} height={7} rx={1.5} {...p} />
+          <Rect x={17} y={14} width={4} height={7} rx={1.5} {...p} />
+        </>
+      )}
+      {nome === 'pausar' && (
+        <>
+          <Rect x={5} y={4} width={5} height={16} rx={1} fill={cor} />
+          <Rect x={14} y={4} width={5} height={16} rx={1} fill={cor} />
+        </>
+      )}
+      {nome === 'tocar' && <Path d="M8 5v14l11-7z" fill={cor} />}
+      {nome === 'pular' && <Path d="M5 5v14l9-7zM15 5h3v14h-3z" fill={cor} />}
+      {nome === 'grade' && (
+        <>
+          <Rect x={4} y={4} width={6} height={6} {...p} />
+          <Rect x={14} y={4} width={6} height={6} {...p} />
+          <Rect x={4} y={14} width={6} height={6} {...p} />
+          <Rect x={14} y={14} width={6} height={6} {...p} />
+        </>
+      )}
+      {nome === 'bussola' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...p} strokeWidth={2} />
+          <Path d="M15.5 8.5l-2 5-5 2 2-5z" {...p} strokeWidth={2} />
         </>
       )}
     </Svg>

@@ -3,24 +3,34 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 /** Leitor em voz alta com a voz do próprio aparelho (grátis, sem internet).
  *  Recebe as falas prontas do core (falasDaQuestao, falasDaResolucao) e lê
- *  uma por vez, com uma pausa curta entre elas. */
+ *  uma por vez, com uma pausa curta entre elas. Pausar para e lembra onde
+ *  estava; continuar recomeça aquela fala (nem todo aparelho pausa no meio). */
 
 const PAUSA_MS = 350
+export const VELOCIDADES = [1, 1.25, 1.5, 0.75] as const
 
 export interface Leitor {
   falando: boolean
   /** qual fala está sendo lida (para destacar na tela) */
   atual: number
+  total: number
   falar: (falas: string[], desde?: number) => void
   parar: () => void
+  /** continua da fala em que parou */
+  continuar: () => void
+  pular: () => void
   velocidade: number
-  mudarVelocidade: (v: number) => void
+  trocarVelocidade: () => void
 }
 
 export function useLeitor(): Leitor {
   const [falando, setFalando] = useState(false)
   const [atual, setAtual] = useState(0)
-  const [velocidade, setVelocidade] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [velocidade, setVelocidade] = useState<number>(VELOCIDADES[0])
+  const falas = useRef<string[]>([])
+  const posicao = useRef(0)
+  const taxa = useRef<number>(VELOCIDADES[0])
   // a cada falar() ou parar(), uma nova vez; callbacks de vezes antigas não fazem nada
   const vez = useRef(0)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -32,34 +42,63 @@ export function useLeitor(): Leitor {
     setFalando(false)
   }, [])
 
-  const falar = useCallback(
-    (falas: string[], desde = 0) => {
+  const ler = useCallback(
+    (desde: number) => {
       parar()
       const minha = vez.current
-      const ler = (i: number): void => {
+      const passo = (i: number): void => {
         if (minha !== vez.current) return
-        if (i >= falas.length) {
+        if (i >= falas.current.length) {
+          posicao.current = 0
+          setAtual(0)
           setFalando(false)
           return
         }
+        posicao.current = i
         setAtual(i)
-        Speech.speak(falas[i], {
+        Speech.speak(falas.current[i], {
           language: 'pt-BR',
-          rate: velocidade,
+          rate: taxa.current,
           onDone: () => {
-            espera.current = setTimeout(() => ler(i + 1), PAUSA_MS)
+            espera.current = setTimeout(() => passo(i + 1), PAUSA_MS)
           },
-          onError: () => setFalando(false)
+          onError: () => {
+            if (minha === vez.current) setFalando(false)
+          }
         })
       }
       setFalando(true)
+      passo(Math.max(0, desde))
+    },
+    [parar]
+  )
+
+  const falar = useCallback(
+    (novas: string[], desde = 0) => {
+      falas.current = novas
+      setTotal(novas.length)
       ler(desde)
     },
-    [parar, velocidade]
+    [ler]
   )
+
+  const continuar = useCallback(() => ler(posicao.current), [ler])
+
+  const pular = useCallback(() => {
+    const proxima = posicao.current + 1
+    if (proxima < falas.current.length) ler(proxima)
+  }, [ler])
+
+  const trocarVelocidade = useCallback(() => {
+    const i = VELOCIDADES.indexOf(taxa.current as (typeof VELOCIDADES)[number])
+    taxa.current = VELOCIDADES[(i + 1) % VELOCIDADES.length]
+    setVelocidade(taxa.current)
+    // a nova velocidade vale já: recomeça a fala de agora
+    if (falando) ler(posicao.current)
+  }, [falando, ler])
 
   // saiu da tela: cala
   useEffect(() => parar, [parar])
 
-  return { falando, atual, falar, parar, velocidade, mudarVelocidade: setVelocidade }
+  return { falando, atual, total, falar, parar, continuar, pular, velocidade, trocarVelocidade }
 }

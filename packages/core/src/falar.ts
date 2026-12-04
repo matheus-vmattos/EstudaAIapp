@@ -290,6 +290,12 @@ const ordinal = (n: string, fem: boolean): string => {
   return k >= 1 && k <= 10 ? (fem ? ORDINAIS_F : ORDINAIS_M)[k] : porExtenso(k)
 }
 
+/** as horas são femininas: "uma hora", "duas", "vinte e duas" */
+const horaFalada = (h: number): string =>
+  porExtenso(h)
+    .replace(/\bum$/, 'uma')
+    .replace(/\bdois$/, 'duas')
+
 /** Texto pronto para a voz. Mantém frases e pontuação (a voz faz as pausas). */
 export function paraFala(texto: string): string {
   let t = texto
@@ -348,6 +354,57 @@ export function paraFala(texto: string): string {
       /(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d+))?\s?%/g,
       (_, i: string, d?: string) => `${d ? decimal(i, d) : porExtenso(inteiro(i))} por cento`
     )
+    // contas escritas sem fórmula: "(1 + 0,1)^2", "24.000 ÷ 12", "2 × 2.000", "11²"
+    .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (e: string) => {
+      const n = [...e].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join('')
+      return n === '2' ? ' ao quadrado' : n === '3' ? ' ao cubo' : ` elevado a ${n}`
+    })
+    .replace(
+      /[₀₁₂₃₄₅₆₇₈₉]+/g,
+      (e: string) => ' ' + [...e].map((c) => '₀₁₂₃₄₅₆₇₈₉'.indexOf(c)).join('')
+    )
+    .replace(/\^\s?\(([^()]+)\)/g, ' elevado a $1')
+    .replace(/\^\s?/g, ' elevado a ')
+    .replace(/√\s?/g, 'raiz de ')
+    .replace(/\s?÷\s?/g, ' dividido por ')
+    .replace(/(\S)\s?[×·]\s?(?=\S)/g, '$1 vezes ')
+    .replace(/\s?±\s?/g, ' mais ou menos ')
+    .replace(/\s?≈\s?/g, ' aproximadamente ')
+    .replace(/\s?≤\s?/g, ' menor ou igual a ')
+    .replace(/\s?≥\s?/g, ' maior ou igual a ')
+    .replace(/\s<\s/g, ' menor que ')
+    .replace(/\s>\s/g, ' maior que ')
+    .replace(/\s=\s/g, ' igual a ')
+    .replace(/\s\+\s|(\d|\))\s?\+\s?(?=[\d(])/g, (_, a?: string) => `${a ?? ''} mais `)
+    .replace(/\s−\s|(\d|\))\s-\s(?=[\d(])/g, (_, a?: string) => `${a ?? ''} menos `)
+    // conjuntos e probabilidade: P(A ∪ B), P(A | B)
+    .replace(/\s?∪\s?/g, ' união ')
+    .replace(/\s?∩\s?/g, ' interseção ')
+    .replace(/(\w)\s\|\s(?=\w)/g, '$1 dado ')
+    // lógica: p → q, ~p, p ∧ q
+    .replace(/\s?↔\s?/g, ' se e somente se ')
+    .replace(/\s?(?:→|⇒)\s?/g, ' implica ')
+    .replace(/\s?(?:⟹|⊢)\s?/g, ', logo, ')
+    .replace(/\s?≡\s?/g, ' equivale a ')
+    .replace(/\s?∧\s?/g, ' e ')
+    .replace(/\s?∨\s?/g, ' ou ')
+    .replace(/~\s?/g, 'não ')
+    // horas e graus: 8h00, 8h50, 180°
+    .replace(/\b(\d{1,2})h(\d{2})?\b/g, (_, h: string, m?: string) => {
+      const hora = horaFalada(Number(h))
+      return !m || m === '00' ? `${hora} ${h === '1' ? 'hora' : 'horas'}` : `${hora} e ${Number(m)}`
+    })
+    .replace(/(\d)\s?°(?![CF])/g, '$1 graus')
+    // sinais: −2, -5, +1; módulo |k|
+    .replace(/(^|[\s(,;:])[−-](?=\d)/g, '$1menos ')
+    .replace(/(^|[\s(,;:])\+(?=\d)/g, '$1mais ')
+    .replace(/\|(\w+)\|/g, 'módulo de $1')
+    // frações: 1/2, p/100 (datas e leis já foram lidas acima)
+    .replace(/(\w)\/(\d+)\b/g, '$1 sobre $2')
+    .replace(/(\w)%|\s%(?=\s)/g, (_, a?: string) => `${a ?? ''} por cento`)
+    .replace(/_/g, ' ')
+    .replace(/\s?•\s?/g, '; ')
+    .replace(/[✔✓✗✘]/g, '')
     // CAIXA ALTA de comando ("NÃO", "EXCETO") a voz pode soletrar: vira minúscula.
     // Siglas curtas ou com uma vogal só (IOF, IPCA, BNDES, ANPD) continuam soletradas;
     // as que se leem como palavra (SELIC, BACEN) a voz lê igual em minúscula.
@@ -359,6 +416,7 @@ export function paraFala(texto: string): string {
   t = numeros(t)
   return t
     .replace(/[ \t]+/g, ' ')
+    .replace(/\( /g, '(')
     .replace(/ ([,.;:])/g, '$1')
     .trim()
 }
