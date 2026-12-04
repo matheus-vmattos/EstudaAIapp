@@ -7,6 +7,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Texto } from '../componentes/Texto'
+import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
@@ -34,6 +35,8 @@ function Pilha(): React.JSX.Element {
         <Stack.Protected guard={!!sessao && !!objetivo} redirectTo={destino}>
           <Stack.Screen name="(abas)" />
           <Stack.Screen name="estudar" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="revisar" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="apagar-conta" />
         </Stack.Protected>
         {/* abrem com ou sem conta */}
         <Stack.Screen name="termos" />
@@ -74,7 +77,9 @@ export default function RootLayout(): React.JSX.Element | null {
     <TemaProvider>
       <SessaoProvider>
         <EstudoProvider>
-          <Pilha />
+          <CartoesProvider>
+            <Pilha />
+          </CartoesProvider>
         </EstudoProvider>
       </SessaoProvider>
     </TemaProvider>

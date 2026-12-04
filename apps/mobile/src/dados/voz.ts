@@ -14,7 +14,8 @@ export interface Leitor {
   /** qual fala está sendo lida (para destacar na tela) */
   atual: number
   total: number
-  falar: (falas: string[], desde?: number) => void
+  /** `aoTerminar` roda quando a última fala acaba sozinha (não ao parar) */
+  falar: (falas: string[], desde?: number, aoTerminar?: () => void) => void
   parar: () => void
   /** continua da fala em que parou */
   continuar: () => void
@@ -34,6 +35,7 @@ export function useLeitor(): Leitor {
   // a cada falar() ou parar(), uma nova vez; callbacks de vezes antigas não fazem nada
   const vez = useRef(0)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const fim = useRef<(() => void) | null>(null)
 
   const parar = useCallback(() => {
     vez.current++
@@ -52,6 +54,7 @@ export function useLeitor(): Leitor {
           posicao.current = 0
           setAtual(0)
           setFalando(false)
+          fim.current?.()
           return
         }
         posicao.current = i
@@ -74,8 +77,9 @@ export function useLeitor(): Leitor {
   )
 
   const falar = useCallback(
-    (novas: string[], desde = 0) => {
+    (novas: string[], desde = 0, aoTerminar?: () => void) => {
       falas.current = novas
+      fim.current = aoTerminar ?? null
       setTotal(novas.length)
       ler(desde)
     },

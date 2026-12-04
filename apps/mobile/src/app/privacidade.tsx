@@ -40,7 +40,7 @@ const SECOES: SecaoDoDocumento[] = [
   {
     titulo: 'Por quanto tempo',
     texto: [
-      'Enquanto sua conta existir. Se pedir para apagar a conta, apagamos seus dados de estudo e de login em até 15 dias, salvo o que a lei obrigar a guardar.'
+      'Enquanto sua conta existir. Em Perfil › Apagar conta, você apaga a conta, e com ela todos os dados de estudo e de login, na hora. Se preferir, peça pelo e-mail de contato e apagamos em até 15 dias.'
     ]
   },
   {

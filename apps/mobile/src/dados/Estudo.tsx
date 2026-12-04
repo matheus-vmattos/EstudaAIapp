@@ -27,6 +27,8 @@ interface ValorDoEstudo {
   recarregar: () => void
   responder: (q: QuestaoDoBanco, marcada: string, segundos: number) => Promise<void>
   dispensar: (causaId: string) => Promise<void>
+  /** conta hoje na sequência (estudou cartões, por exemplo) */
+  marcarDia: () => Promise<void>
   sessao: SessaoDeEstudo | null
   abrir: (passo: Passo, ouvir: boolean) => void
 }
@@ -117,6 +119,14 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     }
   }, [objetivoId, vez])
 
+  const marcarDia = useCallback(async () => {
+    const hoje = diaLocal(new Date())
+    setDias((ds) => (ds.includes(hoje) ? ds : [hoje, ...ds]))
+    await supabase
+      .from('dias_de_estudo')
+      .upsert({ dia: hoje }, { onConflict: 'user_id,dia', ignoreDuplicates: true })
+  }, [])
+
   const responder = useCallback(
     async (q: QuestaoDoBanco, marcada: string, segundos: number) => {
       if (!objetivoId) return
@@ -133,8 +143,6 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
           quando: agora.toISOString()
         }
       ])
-      const hoje = diaLocal(agora)
-      setDias((ds) => (ds.includes(hoje) ? ds : [hoje, ...ds]))
       await Promise.all([
         supabase.from('respostas').insert({
           objetivo_id: objetivoId,
@@ -145,12 +153,10 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
           certa,
           segundos: Math.max(0, Math.min(86400, Math.round(segundos)))
         }),
-        supabase
-          .from('dias_de_estudo')
-          .upsert({ dia: hoje }, { onConflict: 'user_id,dia', ignoreDuplicates: true })
+        marcarDia()
       ])
     },
-    [objetivoId]
+    [objetivoId, marcarDia]
   )
 
   const dispensar = useCallback(
@@ -182,6 +188,7 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     recarregar: () => setVez((v) => v + 1),
     responder,
     dispensar,
+    marcarDia,
     sessao,
     abrir
   }

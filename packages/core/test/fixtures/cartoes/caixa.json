@@ -1,0 +1,600 @@
+{
+  "itens": [
+    {
+      "id": "portugues-estrutura-v1",
+      "tipo": "estrutura",
+      "titulo": "Mapa de Português para concursos",
+      "descricao": "Fonologia, Morfologia, Sintaxe, Pontuação, Semântica e Interpretação, com os tópicos de edital. Antes de importar, renomeie no mapa (F2): Fonema → Fonologia, Radical → Estrutura das palavras, Novo assunto → Sintaxe. O que tiver o mesmo nome é aproveitado.",
+      "arquivo": "portugues-estrutura.txt",
+      "data": "2026-11-16"
+    },
+    {
+      "id": "portugues-cartoes-piloto-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: crase, concordância e regência",
+      "descricao": "63 cartões no estilo FCC, um fato por cartão. Entram em Português › Sintaxe; o que já existir não duplica. Entram 20 novos por dia, revezando os três tópicos.",
+      "arquivo": "portugues-cartoes-piloto.json",
+      "data": "2026-11-16"
+    },
+    {
+      "id": "matematica-financeira-estrutura-v1",
+      "tipo": "estrutura",
+      "titulo": "Mapa de Matemática Financeira",
+      "descricao": "Juros, taxas, descontos, séries, amortização (SAC, Price, SAM) e análise de investimentos, pelo que os editais bancários cobram.",
+      "arquivo": "matematica-financeira-estrutura.txt",
+      "data": "2026-11-16"
+    },
+    {
+      "id": "matematica-financeira-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: fórmulas de Matemática Financeira",
+      "descricao": "33 cartões: a fórmula montada no verso e quando usar. Entram no mapa de Matemática Financeira; o que já existir não duplica.",
+      "arquivo": "matematica-financeira-cartoes-piloto.json",
+      "data": "2026-11-16"
+    },
+    {
+      "id": "banestes-tb-estrutura-v1",
+      "tipo": "estrutura",
+      "titulo": "Mapa do edital Banestes — Técnico Bancário (FCC)",
+      "descricao": "As 9 matérias da prova de 24/01/2027 no formato do edital. Peso na nota final: Conhecimentos Bancários 25% · Vendas e Atendimento 17% · Português 11% · Matemática/RL 11% · Mat. Financeira, Estatística e Informática 8% cada · Atualidades e Ética 6% cada. O que você já tem é aproveitado.",
+      "arquivo": "banestes-tb-estrutura.txt",
+      "data": "2026-11-18"
+    },
+    {
+      "id": "banestes-tb-edital-v1",
+      "tipo": "edital",
+      "titulo": "Edital Banestes — Técnico Bancário: questões e pesos",
+      "descricao": "Liga o painel Meu edital: prova em 24/01/2027, FCC, nota mínima 6, as 9 matérias com o número de questões e o peso (Gerais ×1, Específicos ×2) e o conteúdo programático de cada uma para o foco no edital. Importe também o mapa do edital.",
+      "arquivo": "banestes-tb-edital.json",
+      "data": "2026-11-18"
+    },
+    {
+      "id": "banestes-etica-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Guia de Conduta do Banestes e Ética/Compliance/ESG",
+      "descricao": "30 cartões. Cartões do Guia de Conduta Ética do Sistema Financeiro Banestes (lido do PDF publicado no site do banco) e de ética, governança, compliance, anticorrupção e ESG. Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-etica-cartoes.json",
+      "data": "2026-11-18"
+    },
+    {
+      "id": "banestes-bancarios-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Conhecimentos Bancários (25% da nota)",
+      "descricao": "25 cartões. SFN, Copom e meta de inflação, Pix, Open Finance, PLD/COAF, previdência, seguros, consórcio, FGC, portabilidade, suitability e Resolução CMN 4.966/2021. Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-bancarios-cartoes.json",
+      "data": "2026-11-18"
+    },
+    {
+      "id": "banestes-lgpd-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: LGPD",
+      "descricao": "8 cartões. Conceitos, dados sensíveis, agentes, bases legais, direitos do titular, sanções e decisões automatizadas no banco. Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-lgpd-cartoes.json",
+      "data": "2026-11-18"
+    },
+    {
+      "id": "banestes-vendas-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Vendas, Negociação e Atendimento (17% da nota)",
+      "descricao": "33 cartões: qualidade em serviços, satisfação e valor, comunicação, comportamento do consumidor, etapas de venda, SPIN, negociação (Harvard, BATNA, ZOPA), CRM, NPS, reclamações e ouvidoria. Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-vendas-cartoes.json",
+      "data": "2026-11-18"
+    },
+    {
+      "id": "banestes-estatistica-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Probabilidade e Estatística",
+      "descricao": "17 cartões: amostragem, média, mediana e moda, dispersão (variância, desvio padrão, CV), probabilidade (união, condicional, independência) e distribuição normal, com as fórmulas montadas. Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-estatistica-cartoes.json",
+      "data": "2026-11-19"
+    },
+    {
+      "id": "banestes-rl-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Matemática e Raciocínio Lógico",
+      "descricao": "15 cartões: contagem (arranjo x combinação), MMC e MDC, frações, divisão proporcional, regra de três, porcentagem e lógica (negações, De Morgan, condicional). Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-rl-cartoes.json",
+      "data": "2026-11-19"
+    },
+    {
+      "id": "banestes-atualidades-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Atualidades do Mercado Financeiro",
+      "descricao": "12 cartões: Pix e Pix Automático, Drex, criptoativos, fintechs (SCD e SEP), Open Finance, IPCA x IGP-M, CDI, Ibovespa, inclusão financeira e finanças sustentáveis. Sem números que mudam toda semana (como a Selic do dia). Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-atualidades-cartoes.json",
+      "data": "2026-11-19"
+    },
+    {
+      "id": "banestes-informatica-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Informática, segurança digital e IA",
+      "descricao": "15 cartões: malware, phishing, MFA, backup, os pilares da segurança, nuvem, intranet, HTTPS, Google Drive e Sheets, Gemini e IA no banco (aprendizado de máquina, alucinação, viés e explicabilidade). Entram no mapa do edital; o que já existir não duplica.",
+      "arquivo": "banestes-informatica-cartoes.json",
+      "data": "2026-11-19"
+    },
+    {
+      "id": "banestes-missao1-informatica-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: primeiro contato com Informática",
+      "descricao": "10 questões no estilo FCC para medir a matéria pela primeira vez (peso 2): LGPD (sensíveis, bases legais, decisões automatizadas, encarregado), phishing, MFA, backup, Drive, Sheets e aprendizado de máquina.",
+      "arquivo": "banestes-missao1-informatica.json",
+      "data": "2026-11-20"
+    },
+    {
+      "id": "banestes-missao1-estatistica-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: primeiro contato com Estatística",
+      "descricao": "10 questões no estilo FCC para medir a matéria pela primeira vez (peso 2): mediana, moda, variância, coeficiente de variação, probabilidade (sem reposição, união, condicional, independência) e distribuição normal.",
+      "arquivo": "banestes-missao1-estatistica.json",
+      "data": "2026-11-20"
+    },
+    {
+      "id": "banestes-missao1-lacunas-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: as lacunas do seu simulado de Bancários",
+      "descricao": "7 cartões sobre o que você errou ou acertou com dúvida em 19/11: cheque (prazos, pré-datado, cruzado), aval x fiança e garantias reais. Conferidos na Lei do Cheque e no Código Civil.",
+      "arquivo": "banestes-missao1-lacunas-cartoes.json",
+      "data": "2026-11-20"
+    },
+    {
+      "id": "banestes-missao1-v1",
+      "tipo": "missao",
+      "titulo": "Missão da semana: 20 a 26/11",
+      "descricao": "Medir Informática e Estatística (peso 2, nunca medidas), fechar Cheque e Garantias, zerar os cartões e explicar dois conceitos. Aparece no Meu edital.",
+      "arquivo": "banestes-missao1.json",
+      "data": "2026-11-20"
+    },
+    {
+      "id": "banestes-estatistica-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Estatística do zero",
+      "descricao": "19 anotações para o mapa de Estatística: fórmula, exemplo resolvido e a pegadinha da FCC de cada ponto. Entram só onde a anotação está vazia; as suas ficam como estão.",
+      "arquivo": "banestes-estatistica-anotacoes.json",
+      "data": "2026-11-21",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-estatistica-cartoes-v2",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Estatística (correção)",
+      "descricao": "Os mesmos 17 cartões, com o de \"multiplicar por uma constante\" corrigido (o desvio padrão fica ×|k|). Se você não editou o cartão, ele é corrigido; nada duplica.",
+      "arquivo": "banestes-estatistica-cartoes.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-informatica-cartoes-v2",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Informática (correção)",
+      "descricao": "Os mesmos 15 cartões, com o do Google Drive corrigido: o papel se chama Comentador. Conferido na Ajuda do Google. Nada duplica.",
+      "arquivo": "banestes-informatica-cartoes.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-missao2-estatistica-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Estatística do básico ao FCC",
+      "descricao": "13 questões em ordem de dificuldade, com a resolução passo a passo: amostragem, média, mediana, moda, variância, CV, probabilidade, condicional, independência, normal e assimetria.",
+      "arquivo": "banestes-missao2-estatistica.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-missao2-v1",
+      "tipo": "missao",
+      "titulo": "Missão da semana: 21 a 27/11",
+      "descricao": "Estatística do zero (explicar, fixar e medir), os enganos de Informática e LGPD e as lacunas de Bancários. Aparece no Meu edital.",
+      "arquivo": "banestes-missao2.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-matematica-base-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: a base de matemática",
+      "descricao": "7 anotações de frações, potência e raiz, porcentagem, regra de três e proporção: a base que sustenta Estatística, Matemática Financeira e Raciocínio Lógico. Só entram onde a anotação está vazia.",
+      "arquivo": "banestes-matematica-base-anotacoes.json",
+      "data": "2026-11-21",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-matematica-base-cartoes-v1",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: a base de matemática",
+      "descricao": "10 cartões de frações, potências, raiz de decimal, porcentagem sucessiva e regra de três inversa.",
+      "arquivo": "banestes-matematica-base-cartoes.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-missao3-base-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: diagnóstico da base de matemática",
+      "descricao": "12 questões curtas para achar onde trava: frações, porcentagem, potência e raiz, proporção e regra de três. Com a resolução de cada uma.",
+      "arquivo": "banestes-missao3-base.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-rl-cartoes-v2",
+      "tipo": "cartoes",
+      "titulo": "Flashcards: Matemática e Raciocínio Lógico (correção)",
+      "descricao": "Os mesmos 15 cartões, com o de aumento e desconto corrigido: o fator é 1 + p/100 (não 1 + p). Se você não editou o cartão, ele é corrigido; nada duplica.",
+      "arquivo": "banestes-rl-cartoes.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-missao3-v1",
+      "tipo": "missao",
+      "titulo": "Missão da semana: 21 a 28/11",
+      "descricao": "A base de matemática que sustenta 20 questões da prova: diagnóstico, anotações, cartões e Raciocínio Lógico. Aparece no Meu edital.",
+      "arquivo": "banestes-missao3.json",
+      "data": "2026-11-21",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-base-treino1-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 1: multiplicação e divisão",
+      "descricao": "40 questões com resolução: contas inteiras, zero no quociente, resto, expressões e problemas. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino1.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino2-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 2: decimais",
+      "descricao": "40 questões com resolução: vírgula na multiplicação e na divisão, soma e subtração, preço × quantidade. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino2.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino3-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 3: frações I",
+      "descricao": "40 questões com resolução: simplificar, frações equivalentes, fração de uma quantidade, número misto, comparar. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino3.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino4-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 4: frações II",
+      "descricao": "40 questões com resolução: somar, subtrair, multiplicar e dividir frações, sobra do salário, fração de fração. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino4.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino5-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 5: fração, decimal e porcentagem",
+      "descricao": "40 questões com resolução: fração em porcentagem, p% de um valor, desconto, aumento, variação e sucessivos. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino5.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino6-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 6: divisão avançada e problemas",
+      "descricao": "40 questões com resolução: divisão proporcional, quantos cabem, ônibus (arredondar para cima), MDC, MMC e média. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino6.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino7-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Treino 7: regra de três, primeiros passos",
+      "descricao": "40 questões com resolução: direta e inversa com contexto de banco e de obra, velocidade × tempo, reconhecer o tipo. Contas conferidas em Python.",
+      "arquivo": "banestes-base-treino7.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-missao4-v1",
+      "tipo": "missao",
+      "titulo": "Missão: base sólida (22/11 a 05/12)",
+      "descricao": "7 treinos de 40 questões (280 no total): multiplicação e divisão, decimais, frações, porcentagem, divisão avançada e regra de três. Aparece no Meu edital.",
+      "arquivo": "banestes-missao4.json",
+      "data": "2026-11-21"
+    },
+    {
+      "id": "banestes-base-treino8-v1",
+      "tipo": "simulado",
+      "titulo": "Treino 8: regra de três inversa",
+      "descricao": "40 questões, do \"sobe ou desce?\" ao problema de prova. Cada alternativa errada diz qual engano dá aquele número.",
+      "arquivo": "banestes-base-treino8.json",
+      "data": "2026-11-23"
+    },
+    {
+      "id": "banestes-base-treino9-v1",
+      "tipo": "simulado",
+      "titulo": "Treino 9: MDC e MMC",
+      "descricao": "40 questões: divisor e múltiplo comum, fitas, kits, ônibus e horários, e como decidir entre MDC e MMC. Cada errada com o motivo.",
+      "arquivo": "banestes-base-treino9.json",
+      "data": "2026-11-23"
+    },
+    {
+      "id": "banestes-missao5-bancarios-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Bancários (SFN, lavagem, FGC e cheque)",
+      "descricao": "15 questões FCC, cada fato conferido na lei ou na norma (Lei 9.613, Circular 3.978, Res. CMN 4.222, Lei 7.357, Código Civil).",
+      "arquivo": "banestes-missao5-bancarios.json",
+      "data": "2026-11-23"
+    },
+    {
+      "id": "banestes-matematica-r3-mdc-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: regra de três inversa e MDC/MMC",
+      "descricao": "A anotação de regra de três reescrita (o \"trabalho total\" e o que fica fixo) e uma nova de MDC e MMC. Se você não editou a de regra de três, ela é atualizada; as suas ficam como estão.",
+      "arquivo": "banestes-matematica-r3-mdc-anotacoes.json",
+      "data": "2026-11-23",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-missao5-v1",
+      "tipo": "missao",
+      "titulo": "Missão: matemática + matérias de peso (23/11 a 06/12)",
+      "descricao": "Treinos 8 e 9 (regra de três inversa, MDC/MMC), simulado de Bancários, cartões de Vendas e Português e duas explicações. Aparece no Meu edital.",
+      "arquivo": "banestes-missao5.json",
+      "data": "2026-11-23"
+    },
+    {
+      "id": "banestes-missao5-vendas-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Vendas e Atendimento (relacionamento, ouvidoria e ética)",
+      "descricao": "15 questões FCC, cada fato conferido na norma: Res. CMN 4.949 (relacionamento e atendimento), Res. CMN 4.860 (ouvidoria) e CDC (venda casada, arrependimento).",
+      "arquivo": "banestes-missao5-vendas.json",
+      "data": "2026-11-23"
+    },
+    {
+      "id": "banestes-missao5-v2",
+      "tipo": "missao",
+      "titulo": "Missão: matemática + matérias de peso, com Vendas (23/11 a 06/12)",
+      "descricao": "A Missão 5 com o simulado de Vendas incluído. Simulados já feitos voltam marcados sozinhos; os cartões de Vendas marcam de novo quando você clicar em Estudar.",
+      "arquivo": "banestes-missao5.json",
+      "data": "2026-11-23"
+    },
+    {
+      "id": "banestes-base-treino10-v1",
+      "tipo": "simulado",
+      "titulo": "Treino 10: direta ou inversa? (tudo misturado)",
+      "descricao": "40 questões sem bloco: 13 diretas, 13 inversas, 8 de \"o que fica fixo?\" e 6 de \"qual conta resolve?\". As mesmas grandezas aparecem nos dois tipos; só o que fica fixo decide.",
+      "arquivo": "banestes-base-treino10.json",
+      "data": "2026-11-24"
+    },
+    {
+      "id": "banestes-missao5-v3",
+      "tipo": "missao",
+      "titulo": "Missão: matemática + matérias de peso, com o Treino 10 (23/11 a 06/12)",
+      "descricao": "A Missão 5 com o Treino 10 (direta ou inversa misturadas). O que você já fez continua marcado.",
+      "arquivo": "banestes-missao5.json",
+      "data": "2026-11-24",
+      "versaoMinima": "0.1.23"
+    },
+    {
+      "id": "banestes-mf-treino1-v1",
+      "tipo": "simulado",
+      "titulo": "Matemática Financeira: treino 1",
+      "descricao": "40 questões misturadas: juros simples e compostos, taxas (proporcional, equivalente, nominal, real), desconto comercial e racional, SAC, Price e equivalência. Cada errada com o motivo.",
+      "arquivo": "banestes-mf-treino1.json",
+      "data": "2026-11-24"
+    },
+    {
+      "id": "banestes-est-treino1-v1",
+      "tipo": "simulado",
+      "titulo": "Estatística e Probabilidade: treino 1",
+      "descricao": "40 questões misturadas: média (simples e ponderada), mediana, moda, amplitude, variância, desvio, CV, propriedades, probabilidade e condicional.",
+      "arquivo": "banestes-est-treino1.json",
+      "data": "2026-11-24"
+    },
+    {
+      "id": "banestes-rl-treino1-v1",
+      "tipo": "simulado",
+      "titulo": "Raciocínio Lógico e Contagem: treino 1",
+      "descricao": "40 questões: negação, equivalência, argumentos, quantificadores, associação, sequências e contagem (arranjo, permutação, combinação). Lógica conferida por tabela-verdade.",
+      "arquivo": "banestes-rl-treino1.json",
+      "data": "2026-11-24"
+    },
+    {
+      "id": "banestes-bancarios-p2-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Bancários parte 2 (BC, consórcio, previdência, seguros, sigilo)",
+      "descricao": "15 questões FCC conferidas na lei: LC 179, Lei 4.595, Lei 11.795, LC 109, DL 73 e LC 105.",
+      "arquivo": "banestes-bancarios-p2.json",
+      "data": "2026-11-24"
+    },
+    {
+      "id": "banestes-mf-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Matemática Financeira",
+      "descricao": "11 anotações para o seu mapa: juros, taxas, desconto, SAC, Price e equivalência, com exemplo resolvido. Só entram onde a anotação está vazia.",
+      "arquivo": "banestes-mf-anotacoes.json",
+      "data": "2026-11-24",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-rl-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Raciocínio lógico e Contagem",
+      "descricao": "6 anotações: negações e argumentos, associação, sequências, princípio multiplicativo, permutação e combinação. Só entram onde está vazio.",
+      "arquivo": "banestes-rl-anotacoes.json",
+      "data": "2026-11-24",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-bancarios-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Conhecimentos Bancários",
+      "descricao": "8 anotações para o mapa de Bancários (CMN, Banco Central, previdência, consórcio, Coaf, FGC, cheque, sigilo), cada uma com o artigo da lei. Só entram onde está vazio.",
+      "arquivo": "banestes-bancarios-anotacoes.json",
+      "data": "2026-11-24",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-missao5-v4",
+      "tipo": "missao",
+      "titulo": "Missão: o que o edital cobra e você ainda não mediu (23/11 a 06/12)",
+      "descricao": "A Missão 5 com Matemática Financeira, Estatística, Lógica e Bancários parte 2. O que você já fez continua marcado.",
+      "arquivo": "banestes-missao5-v4.json",
+      "data": "2026-11-24",
+      "versaoMinima": "0.1.23"
+    },
+    {
+      "id": "banestes-bancarios-p3-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Bancários parte 3 (crédito, Pix, poupança, investimentos, previdência)",
+      "descricao": "15 questões do que mais cai em prova de nível médio, cada fato conferido na lei ou na norma: cheque especial, rotativo, Pix, poupança, LCI/LCA, ações, dedução de previdência e tabela regressiva.",
+      "arquivo": "banestes-bancarios-p3.json",
+      "data": "2026-11-25"
+    },
+    {
+      "id": "banestes-informatica-seguranca-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Informática (segurança digital, golpes, senhas e backup)",
+      "descricao": "15 questões conferidas na Cartilha de Segurança para Internet do CERT.br: tipos de malware, engenharia social, verificação em duas etapas, senhas e backup.",
+      "arquivo": "banestes-informatica-seguranca.json",
+      "data": "2026-11-25"
+    },
+    {
+      "id": "banestes-atualidades1-v1",
+      "tipo": "simulado",
+      "titulo": "Simulado: Atualidades (Open Finance, ativos virtuais, educação financeira)",
+      "descricao": "10 questões conferidas na norma: Res. Conjunta BCB/CMN 1/2020, Lei 14.478/2022, Decreto 11.563/2023 e Decreto 10.393/2020.",
+      "arquivo": "banestes-atualidades1.json",
+      "data": "2026-11-25"
+    },
+    {
+      "id": "banestes-bancarios-anotacoes-v2",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Bancários (atualizadas: crédito, Pix, Open Finance, poupança, previdência)",
+      "descricao": "As 8 anotações de Bancários com previdência (dedução e tabela regressiva) e investimentos (poupança, LCI/LCA, ações) ampliados, mais 4 novas. As que você não editou são atualizadas; as suas ficam como estão.",
+      "arquivo": "banestes-bancarios-anotacoes-v2.json",
+      "data": "2026-11-25",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-atualidades-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Atualidades (ativos virtuais, Open Finance, ENEF)",
+      "descricao": "3 anotações para o mapa de Atualidades, cada uma com o artigo da norma. Só entram onde está vazio.",
+      "arquivo": "banestes-atualidades-anotacoes.json",
+      "data": "2026-11-25",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-missao5-v5",
+      "tipo": "missao",
+      "titulo": "Missão: + Bancários 3, Informática e Atualidades (23/11 a 06/12)",
+      "descricao": "A Missão 5 com Bancários parte 3, Informática (segurança) e Atualidades. O que você já fez continua marcado.",
+      "arquivo": "banestes-missao5-v5.json",
+      "data": "2026-11-25",
+      "versaoMinima": "0.1.23"
+    },
+    {
+      "id": "banestes-rl-treino2-v1",
+      "tipo": "simulado",
+      "titulo": "Raciocínio Lógico: equivalências e negações (treino 2)",
+      "descricao": "20 questões: equivalente ou não, negação do \"se… então\", De Morgan, quantificadores e valor lógico. Cada alternativa conferida por tabela-verdade.",
+      "arquivo": "banestes-rl-treino2.json",
+      "data": "2026-11-25"
+    },
+    {
+      "id": "banestes-missao5-v6",
+      "tipo": "missao",
+      "titulo": "Missão: + Lógica, equivalências e negações (23/11 a 06/12)",
+      "descricao": "A Missão 5 com o treino de equivalências e negações. O que você já fez continua marcado.",
+      "arquivo": "banestes-missao5-v6.json",
+      "data": "2026-11-25",
+      "versaoMinima": "0.1.23"
+    },
+    {
+      "id": "banestes-prova1-v1",
+      "tipo": "simulado",
+      "titulo": "Prova modelo 1: Banestes TB (70 questões, 4 h)",
+      "descricao": "Prova completa no formato do edital 2026 (FCC), com os temas que caíram no TB Banestes 2023. A nota sai como a banca calcula: Gerais ×1, Específicos ×2.",
+      "arquivo": "banestes-prova1.json",
+      "data": "2026-11-26",
+      "versaoMinima": "0.1.27"
+    },
+    {
+      "id": "banestes-missao5-v7",
+      "tipo": "missao",
+      "titulo": "Missão: + Prova modelo 1 (23/11 a 06/12)",
+      "descricao": "A Missão 5 com a prova modelo de 70 questões. O que você já fez continua marcado.",
+      "arquivo": "banestes-missao5-v7.json",
+      "data": "2026-11-26",
+      "versaoMinima": "0.1.27"
+    },
+    {
+      "id": "banestes-lacunas1-v1",
+      "tipo": "simulado",
+      "titulo": "Lacunas 1: desconto, SAC/Price, valor presente, dispersão, lógica e MDC",
+      "descricao": "25 questões dos pontos que você errou em 26/11, misturadas; as erradas imitam os seus enganos. Contas conferidas em Python.",
+      "arquivo": "banestes-lacunas1.json",
+      "data": "2026-11-26"
+    },
+    {
+      "id": "banestes-missao5-v8",
+      "tipo": "missao",
+      "titulo": "Missão: + Lacunas 1 (23/11 a 06/12)",
+      "descricao": "A Missão 5 com o treino das lacunas de 26/11. O que você já fez continua marcado.",
+      "arquivo": "banestes-missao5-v8.json",
+      "data": "2026-11-26",
+      "versaoMinima": "0.1.27"
+    },
+    {
+      "id": "banestes-etica-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Ética, Compliance e ESG (Guia de Conduta do Banestes, LGPD, anticorrupção)",
+      "descricao": "20 anotações para a matéria que estava vazia: o Guia de Conduta Ética do Banestes (presentes até R$ 100 no ano, conflito de interesse, canais de denúncia), compliance, controles internos, riscos, Lei Anticorrupção, PRSAC, ODS e LGPD com a ANPD agora Agência. Cada uma com o item da norma. Só entram onde está vazio.",
+      "arquivo": "banestes-etica-anotacoes.json",
+      "data": "2026-11-27",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-vendas-anotacoes-v1",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Vendas, Negociação e Atendimento (com o que a banca já cobrou)",
+      "descricao": "19 anotações: características dos serviços, satisfação × valor, momentos da verdade, 4 Ps, adequação ao perfil (Res. 4.949), SAC pelo decreto novo de 2026, ouvidoria, CDC e negociação por princípios. Os conceitos vêm com as questões e os gabaritos oficiais das provas Banestes 2018 e 2023. Só entram onde está vazio.",
+      "arquivo": "banestes-vendas-anotacoes.json",
+      "data": "2026-11-27",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-bancarios-anotacoes-3",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Bancários parte 3 (SFN, Copom e metas, IPs, seguros pelo Marco Legal, portabilidade, contas, suitability, Res. 4.966)",
+      "descricao": "17 anotações para os tópicos vazios de Bancários. Novidades que derrubam questão antiga: o seguro saiu do Código Civil (Lei 15.040/2024, em vigor) e a meta de inflação agora é contínua (6 meses seguidos fora = descumprimento). Cada uma com o artigo. Só entram onde está vazio.",
+      "arquivo": "banestes-bancarios-anotacoes-3.json",
+      "data": "2026-11-27",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-mf-anotacoes-2",
+      "tipo": "anotacoes",
+      "titulo": "Anotações: Matemática Financeira parte 2 (fundamentos, desconto composto, séries, SAM, VPL, TIR, payback, IR)",
+      "descricao": "14 anotações para os tópicos vazios de Matemática Financeira, cada uma com fórmula, exemplo resolvido (contas conferidas) e pegadinha. Inclui a tabela regressiva do IR da renda fixa. Só entram onde está vazio.",
+      "arquivo": "banestes-mf-anotacoes-2.json",
+      "data": "2026-11-27",
+      "versaoMinima": "0.1.19"
+    },
+    {
+      "id": "banestes-mrl-nivel1-v1",
+      "tipo": "simulado",
+      "titulo": "Matemática e Raciocínio Lógico · nível 1 (simples): cada item do edital",
+      "descricao": "39 questões diretas, na ordem do edital: lógica (associação, sequências, orientação, negações, se… então, silogismo), números, MMC/MDC, frações, razão, regra de três simples e composta, porcentagem, estatística (média, mediana, moda, dispersão, gráficos) e contagem. Serve para ver o que você já sabe; os níveis médio e difícil vêm depois. Contas conferidas em Python.",
+      "arquivo": "banestes-mrl-nivel1.json",
+      "data": "2026-12-02"
+    },
+    {
+      "id": "banestes-mrl-nivel2-v1",
+      "tipo": "simulado",
+      "titulo": "Matemática e Raciocínio Lógico · nível 2 (médio): aplicação, com reforço nos seus erros",
+      "descricao": "42 questões de aplicação no edital inteiro, com reforço no que você errou no nível 1: orientação espacial (direções, caminhos, relógio), se… então (equivalência, negação, valor lógico), regra de três composta, gráfico de setores, tabela e contagem com e sem ordem. Contas conferidas em Python.",
+      "arquivo": "banestes-mrl-nivel2.json",
+      "data": "2026-12-02"
+    },
+    {
+      "id": "banestes-macetes-logica-v1",
+      "tipo": "simulado",
+      "titulo": "Lógica: os 5 macetes (ciclos, pior caso, calendários, verdade/mentira, soma de termos)",
+      "descricao": "23 questões novas para fixar os macetes do vídeo do Wagner Aguiar: ciclos pelo resto da divisão, pior caso (mínimo para ter certeza), calendários, só um diz a verdade (ou só um mente) e soma de termos. Cada resolução mostra o passo do macete. Contas conferidas em Python.",
+      "arquivo": "banestes-macetes-logica.json",
+      "data": "2026-12-03"
+    }
+  ]
+}

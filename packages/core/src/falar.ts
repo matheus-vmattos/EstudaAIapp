@@ -170,6 +170,20 @@ function argumento(s: string, i: number): { dentro: string; fim: number } {
 }
 
 const SIMBOLOS: [RegExp, string][] = [
+  // lógica e conjuntos viram o símbolo; as regras do texto corrido leem
+  [/\\Leftrightarrow|\\leftrightarrow|\\iff/g, ' ↔ '],
+  [/\\Rightarrow|\\rightarrow|\\to\b/g, ' → '],
+  [/\\equiv/g, ' ≡ '],
+  [/\\neg\s?/g, ' ~'],
+  [/\\wedge/g, ' ∧ '],
+  [/\\vee/g, ' ∨ '],
+  [/\\cap/g, ' ∩ '],
+  [/\\cup/g, ' ∪ '],
+  [/\\ln\b/g, ' logaritmo natural de '],
+  [/\\cdots|\\ldots|\\dots/g, ' e assim por diante '],
+  [/\\sigma/g, ' sigma '],
+  [/\\mu/g, ' mi '],
+  [/\\Delta/g, ' delta '],
   [/\\times|\\cdot/g, ' vezes '],
   [/\\div/g, ' dividido por '],
   [/\\approx|\\cong/g, ' aproximadamente igual a '],
@@ -190,12 +204,14 @@ const SIMBOLOS: [RegExp, string][] = [
 
 /** "M = C(1+i)^n" → "M igual a C abre parênteses um mais i fecha parênteses elevado a n" */
 export function formulaParaFala(latex: string): string {
-  let s = latex.replace(/\\left|\\right|\\,|\\;|\\!|\\quad/g, ' ').replace(/\{,\}/g, ',')
+  let s = latex
+    .replace(/\\qquad/g, ', ')
+    .replace(/\\left|\\right|\\,|\\;|\\!|\\quad/g, ' ').replace(/\{,\}/g, ',')
   let saida = ''
   let i = 0
   while (i < s.length) {
-    if (s.startsWith('\\frac', i) || s.startsWith('\\dfrac', i)) {
-      const a = argumento(s, i + (s.startsWith('\\dfrac', i) ? 6 : 5))
+    if (s.startsWith('\\frac', i) || s.startsWith('\\dfrac', i) || s.startsWith('\\tfrac', i)) {
+      const a = argumento(s, i + (s.startsWith('\\frac', i) ? 5 : 6))
       const b = argumento(s, a.fim)
       saida += ` ${formulaParaFala(a.dentro)} sobre ${formulaParaFala(b.dentro)} `
       i = b.fim
@@ -219,6 +235,10 @@ export function formulaParaFala(latex: string): string {
     } else if (s.startsWith('\\text', i) || s.startsWith('\\mathrm', i)) {
       const a = argumento(s, i + (s.startsWith('\\text', i) ? 5 : 7))
       saida += ` ${a.dentro} `
+      i = a.fim
+    } else if (s.startsWith('\\bar', i)) {
+      const a = argumento(s, i + 4)
+      saida += ` ${formulaParaFala(a.dentro)} barra `
       i = a.fim
     } else if (s[i] === '^') {
       const a = argumento(s, i + 1)
