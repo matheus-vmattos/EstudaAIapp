@@ -65,8 +65,9 @@ export function useLeitor(): Leitor {
           onDone: () => {
             espera.current = setTimeout(() => passo(i + 1), PAUSA_MS)
           },
+          // sem voz no aparelho (ou erro dela): segue, para o fone não travar
           onError: () => {
-            if (minha === vez.current) setFalando(false)
+            espera.current = setTimeout(() => passo(i + 1), PAUSA_MS)
           }
         })
       }

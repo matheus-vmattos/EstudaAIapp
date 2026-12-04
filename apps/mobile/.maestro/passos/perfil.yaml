@@ -1,0 +1,16 @@
+appId: app.estudaai
+---
+# chega no apagar conta e confere que o botão só age com APAGAR (não apaga)
+- tapOn: "(?i)início"
+- tapOn: "Perfil e configurações"
+- tapOn: "Apagar conta"
+- assertVisible: "Apagar sua conta"
+# sem digitar, tocar não faz nada
+- tapOn: "Apagar minha conta"
+- assertVisible: "Apagar sua conta"
+- tapOn: "Digite APAGAR para confirmar"
+- inputText: "APAGAR"
+- hideKeyboard
+- takeScreenshot: 10-apagar-conta
+- tapOn: "Cancelar"
+- assertVisible: "(?i)próximo passo"

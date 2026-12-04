@@ -1,0 +1,17 @@
+appId: app.estudaai
+---
+- tapOn: "(?i)cartões"
+- extendedWaitUntil:
+    visible: "(?i)hoje"
+    timeout: 45000
+- assertVisible: "Buscar matéria ou cartão"
+- assertVisible: "Conhecimentos Bancários.*"
+- takeScreenshot: 03-cartoes
+# busca sem acento acha "crédito"
+- tapOn: "Buscar matéria ou cartão"
+- inputText: "credito"
+- hideKeyboard
+- assertVisible: "(?i)cartões · [1-9][0-9]*"
+- takeScreenshot: 04-busca
+- tapOn: "Limpar busca"
+- assertVisible: "(?i)hoje"

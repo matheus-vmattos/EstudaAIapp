@@ -514,7 +514,12 @@ function Segundos({
         <View style={[estilos.valor, { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }]}>
           <TextInput
             value={texto}
-            onChangeText={setTexto}
+            onChangeText={(novo) => {
+              setTexto(novo)
+              // vale na hora (sem depender de Enter): quem toca Pronto já leva o novo tempo
+              const n = Number(novo.replace(/\D/g, ''))
+              if (n) mudar(n)
+            }}
             onBlur={confirmar}
             onSubmitEditing={confirmar}
             keyboardType="number-pad"
