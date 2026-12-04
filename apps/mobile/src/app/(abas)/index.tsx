@@ -15,6 +15,7 @@ import { Icone } from '../../componentes/Icone'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
+import { useAtualizacao } from '../../dados/atualizacao'
 import { useEstudo } from '../../dados/Estudo'
 import { useSessao } from '../../dados/Sessao'
 import type { Preferencia } from '../../tema/TemaProvider'
@@ -68,6 +69,8 @@ export default function Inicio(): React.JSX.Element {
           <Icone nome="perfil" cor={t.medio} tamanho={20} />
         </Pressable>
       </View>
+
+      <FaixaDeAtualizacao />
 
       <View style={estilos.chips}>
         <Chip rotulo="Prova" valor={dias !== null && dias >= 0 ? `${dias} dias` : '—'} brilha />
@@ -305,7 +308,49 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
   )
 }
 
+/** Aparece só no Android, quando saiu APK novo */
+function FaixaDeAtualizacao(): React.JSX.Element | null {
+  const { t } = useTema()
+  const { estado, atualizar } = useAtualizacao()
+  if (estado === 'nada') return null
+  const baixando = estado === 'baixando'
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={baixando}
+      onPress={atualizar}
+      style={({ pressed }) => [
+        estilos.faixa,
+        { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo, opacity: pressed ? 0.85 : 1 }
+      ]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Texto>Nova versão do app</Texto>
+        <Texto tom="fraco" style={{ fontSize: 13 }}>
+          {estado === 'erro'
+            ? 'Não deu para baixar. Toque para tentar de novo.'
+            : 'Baixa e abre o instalador do Android.'}
+        </Texto>
+      </View>
+      {baixando ? (
+        <ActivityIndicator color={t.destaque} />
+      ) : (
+        <Rotulo style={{ color: t.destaque }}>ATUALIZAR</Rotulo>
+      )}
+    </Pressable>
+  )
+}
+
 const estilos = StyleSheet.create({
+  faixa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14
+  },
   topo: {
     flexDirection: 'row',
     alignItems: 'center',
