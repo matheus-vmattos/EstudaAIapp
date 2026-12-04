@@ -1,0 +1,11 @@
+{
+  "name": "estudaai-app",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "test": "npm test -w @estudaai/core",
+    "typecheck": "npm run typecheck -w @estudaai/core && npm run typecheck -w @estudaai/mobile",
+    "web": "npm run web -w @estudaai/mobile",
+    "start": "npm start -w @estudaai/mobile"
+  }
+}
