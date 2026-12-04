@@ -17,24 +17,27 @@ import { TemaProvider, useTema } from '../tema/TemaProvider'
 function Pilha(): React.JSX.Element {
   const { t } = useTema()
   const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
+  const destino = !sessao ? '/entrar' : !objetivo ? '/cadastro' : '/'
   // a pilha monta sempre (o Expo Router exige); enquanto carrega ou se deu
   // erro, uma camada cobre a tela
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.fundo } }}>
-        {/* abrem com ou sem conta */}
-        <Stack.Screen name="termos" />
-        <Stack.Screen name="privacidade" />
-        <Stack.Protected guard={!sessao}>
+        {/* redirectTo diz para onde ir quando a tela fecha; sem ele, o Expo
+            Router escolhe outra tela liberada, e caía em Termos */}
+        <Stack.Protected guard={!sessao} redirectTo={destino}>
           <Stack.Screen name="entrar" />
         </Stack.Protected>
-        <Stack.Protected guard={!!sessao && !objetivo}>
+        <Stack.Protected guard={!!sessao && !objetivo} redirectTo={destino}>
           <Stack.Screen name="cadastro" />
         </Stack.Protected>
-        <Stack.Protected guard={!!sessao && !!objetivo}>
+        <Stack.Protected guard={!!sessao && !!objetivo} redirectTo={destino}>
           <Stack.Screen name="(abas)" />
           <Stack.Screen name="estudar" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
+        {/* abrem com ou sem conta */}
+        <Stack.Screen name="termos" />
+        <Stack.Screen name="privacidade" />
       </Stack>
       {!pronto ? (
         <View
