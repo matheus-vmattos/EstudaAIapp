@@ -258,7 +258,7 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
   const { t, preferencia, mudarPreferencia } = useTema()
   const { sessao, sair } = useSessao()
   const router = useRouter()
-  const abrir = (rota: '/termos' | '/privacidade'): void => {
+  const abrir = (rota: '/termos' | '/privacidade' | '/apagar-conta'): void => {
     fechar()
     router.push(rota)
   }
@@ -302,6 +302,14 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
               Privacidade
             </Texto>
           </View>
+          <Texto
+            tom="vermelho"
+            accessibilityRole="button"
+            style={{ fontSize: 14, alignSelf: 'center', paddingVertical: 6 }}
+            onPress={() => abrir('/apagar-conta')}
+          >
+            Apagar conta
+          </Texto>
         </View>
       </View>
     </Modal>

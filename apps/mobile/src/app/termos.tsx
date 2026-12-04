@@ -36,7 +36,7 @@ const SECOES: SecaoDoDocumento[] = [
   {
     titulo: 'Mudanças e fim da conta',
     texto: [
-      'O app está em desenvolvimento e pode mudar. Você pode deixar de usar e pedir para apagar a conta quando quiser. Podemos suspender uma conta que viole estes termos, com aviso por e-mail.'
+      'O app está em desenvolvimento e pode mudar. Você pode deixar de usar e apagar a conta quando quiser, em Perfil › Apagar conta. Podemos suspender uma conta que viole estes termos, com aviso por e-mail.'
     ]
   },
   {

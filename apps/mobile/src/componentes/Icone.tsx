@@ -21,6 +21,7 @@ export type NomeDoIcone =
   | 'pular'
   | 'grade'
   | 'bussola'
+  | 'relogio'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -125,6 +126,12 @@ export function Icone({
           <Rect x={14} y={4} width={6} height={6} {...p} />
           <Rect x={4} y={14} width={6} height={6} {...p} />
           <Rect x={14} y={14} width={6} height={6} {...p} />
+        </>
+      )}
+      {nome === 'relogio' && (
+        <>
+          <Circle cx={12} cy={13} r={8} {...p} />
+          <Path d="M12 9v4l2 2M9 2h6" {...p} />
         </>
       )}
       {nome === 'bussola' && (
