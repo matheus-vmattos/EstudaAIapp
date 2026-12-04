@@ -1,4 +1,4 @@
-import type { ColorValue } from 'react-native'
+import { Platform, type ColorValue } from 'react-native'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 
 export type NomeDoIcone =
@@ -9,6 +9,19 @@ export type NomeDoIcone =
   | 'links'
   | 'voltar'
   | 'seguir'
+  | 'busca'
+  | 'mais'
+  | 'feito'
+  | 'marca'
+
+// ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
+const ESCONDIDO =
+  Platform.OS === 'web'
+    ? { 'aria-hidden': true }
+    : {
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants' as const
+      }
 
 /** ícones de traço, os mesmos do canvas aprovado */
 export function Icone({
@@ -28,13 +41,7 @@ export function Icone({
     strokeLinejoin: 'round'
   } as const
   return (
-    <Svg
-      width={tamanho}
-      height={tamanho}
-      viewBox="0 0 24 24"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" {...ESCONDIDO}>
       {nome === 'inicio' && (
         <>
           <Circle cx={12} cy={12} r={9} {...p} />
@@ -68,6 +75,20 @@ export function Icone({
       )}
       {nome === 'voltar' && <Path d="M15 18l-6-6 6-6" {...p} strokeWidth={2} />}
       {nome === 'seguir' && <Path d="M9 6l6 6-6 6" {...p} strokeWidth={2} />}
+      {nome === 'busca' && (
+        <>
+          <Circle cx={11} cy={11} r={7} {...p} />
+          <Path d="M20 20l-4-4" {...p} />
+        </>
+      )}
+      {nome === 'mais' && <Path d="M12 5v14M5 12h14" {...p} />}
+      {nome === 'feito' && <Path d="M5 12l5 5 9-10" {...p} />}
+      {nome === 'marca' && (
+        <>
+          <Path d="M12 2l9 5v10l-9 5-9-5V7z" {...p} />
+          <Path d="M12 22V12M21 7l-9 5-9-5" {...p} />
+        </>
+      )}
     </Svg>
   )
 }

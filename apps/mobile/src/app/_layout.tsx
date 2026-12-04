@@ -3,14 +3,54 @@ import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { Botao } from '../componentes/Painel'
+import { Tela } from '../componentes/Tela'
+import { Texto } from '../componentes/Texto'
+import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
+/** Quem vê o quê: sem conta → entrar; com conta e sem objetivo → cadastro;
+ *  com objetivo → as abas. Ao mudar (entrou, salvou, saiu), o Expo Router
+ *  troca de tela sozinho. */
 function Pilha(): React.JSX.Element {
   const { t } = useTema()
+  const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
+  // a pilha monta sempre (o Expo Router exige); enquanto carrega ou se deu
+  // erro, uma camada cobre a tela
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.fundo } }}>
-      <Stack.Screen name="(abas)" />
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.fundo } }}>
+        <Stack.Protected guard={!sessao}>
+          <Stack.Screen name="entrar" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!sessao && !objetivo}>
+          <Stack.Screen name="cadastro" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!sessao && !!objetivo}>
+          <Stack.Screen name="(abas)" />
+        </Stack.Protected>
+      </Stack>
+      {!pronto ? (
+        <View
+          style={[StyleSheet.absoluteFill, { backgroundColor: t.fundo, justifyContent: 'center' }]}
+        >
+          <ActivityIndicator color={t.destaque} />
+        </View>
+      ) : sessao && erro ? (
+        <View style={StyleSheet.absoluteFill}>
+          <Tela abas={false}>
+            <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
+              <Texto style={{ textAlign: 'center' }}>{erro}</Texto>
+              <Botao titulo="Tentar de novo" aoTocar={() => void recarregar()} />
+              <Texto tom="fraco" style={{ textAlign: 'center' }} onPress={() => void sair()}>
+                Sair da conta
+              </Texto>
+            </View>
+          </Tela>
+        </View>
+      ) : null}
+    </>
   )
 }
 
@@ -24,7 +64,9 @@ export default function RootLayout(): React.JSX.Element | null {
   if (!prontas) return null
   return (
     <TemaProvider>
-      <Pilha />
+      <SessaoProvider>
+        <Pilha />
+      </SessaoProvider>
     </TemaProvider>
   )
 }
