@@ -1,4 +1,5 @@
 import type { AuthError } from '@supabase/supabase-js'
+import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
 import { Platform } from 'react-native'
@@ -15,6 +16,11 @@ WebBrowser.maybeCompleteAuthSession()
 
 /** para onde o Supabase manda de volta (precisa estar na lista de URLs do projeto) */
 export function enderecoDeVolta(): string {
+  // na web, o site pode morar numa subpasta (github.io/EstudaAIapp)
+  if (Platform.OS === 'web') {
+    const base = Constants.expoConfig?.experiments?.baseUrl ?? ''
+    return `${window.location.origin}${base}/entrar`
+  }
   return Linking.createURL('/entrar')
 }
 
