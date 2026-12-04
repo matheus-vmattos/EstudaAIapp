@@ -133,3 +133,59 @@ describe('falas da questão', () => {
     ])
   })
 })
+
+describe('contas escritas sem fórmula', () => {
+  it('lê potência, divisão, vezes, igual, mais e menos', () => {
+    expect(paraFala('(Use (1 + 0,1)^2 = 1,21.)')).toBe(
+      '(Use (um mais zero vírgula um) elevado a dois igual a um vírgula vinte e um.)'
+    )
+    expect(paraFala('24.000 ÷ 12 = R$ 2.000,00.')).toBe(
+      'vinte e quatro mil dividido por doze igual a dois mil reais.'
+    )
+    expect(paraFala('2 × 2.000 − 500 ✔')).toBe('dois vezes dois mil menos quinhentos')
+  })
+
+  it('não mexe em hífen de palavra nem em faixa', () => {
+    expect(paraFala('pós-fixado')).toBe('pós-fixado')
+  })
+})
+
+describe('símbolos do banco de questões', () => {
+  it('potências, raiz e comparações', () => {
+    expect(paraFala('11² = 121')).toBe('onze ao quadrado igual a cento e vinte e um')
+    expect(paraFala('7²⁰²⁶')).toBe('sete elevado a dois mil e vinte e seis')
+    expect(paraFala('√9 = 3')).toBe('raiz de nove igual a três')
+    expect(paraFala('(≈ 2,24)')).toBe('(aproximadamente dois vírgula vinte e quatro)')
+    expect(paraFala('n − 1 = 3')).toBe('n menos um igual a três')
+    expect(paraFala('média ± 2 desvios')).toBe('média mais ou menos dois desvios')
+    expect(paraFala('o resultado é ≤ os números')).toBe('o resultado é menor ou igual a os números')
+  })
+
+  it('probabilidade e lógica', () => {
+    expect(paraFala('P(A ∪ B) = P(A) + P(B) − P(A ∩ B)')).toBe(
+      'P(A união B) igual a P(A) mais P(B) menos P(A interseção B)'
+    )
+    expect(paraFala('P(A | B)')).toBe('P(A dado B)')
+    expect(paraFala('~(p ∧ q) ≡ ~p ∨ ~q')).toBe('não (p e q) equivale a não p ou não q')
+    expect(paraFala('p → q, ~q ⊢ ~p')).toBe('p implica q, não q, logo, não p')
+    expect(paraFala('p ↔ q')).toBe('p se e somente se q')
+  })
+
+  it('horas, graus, frações e índices', () => {
+    expect(paraFala('às 8h00 e às 8h50')).toBe('às oito horas e às oito e cinquenta')
+    expect(paraFala('gira 180°')).toBe('gira cento e oitenta graus')
+    expect(paraFala('(1/2)³ = 1/8')).toBe('(um sobre dois) ao cubo igual a um sobre oito')
+    expect(paraFala('(1 − d₁)(1 − d₂)')).toBe('(um menos d um)(um menos d dois)')
+    expect(paraFala('p% de um valor')).toBe('p por cento de um valor')
+  })
+})
+
+describe('sinais e horas cheias', () => {
+  it('lê negativos, módulo e horas sem minutos', () => {
+    expect(paraFala('Desvios: −2, 0, +2.')).toBe('Desvios: menos dois, zero, mais dois.')
+    expect(paraFala('o desvio por |k|')).toBe('o desvio por módulo de k')
+    expect(paraFala('das 6h às 22h')).toBe('das seis horas às vinte e duas horas')
+    expect(paraFala('Variação % = 3')).toBe('Variação por cento igual a três')
+    expect(paraFala('pós-fixado e 10-12')).toBe('pós-fixado e dez-doze')
+  })
+})

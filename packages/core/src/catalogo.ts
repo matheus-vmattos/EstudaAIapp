@@ -1,3 +1,4 @@
+import { CAIXA_DO_BANESTES } from './banco'
 import { lerPacoteDeEdital, type PacoteDeEdital } from './edital'
 import banestesTb from '../catalogo/banestes-tb.json'
 import enem from '../catalogo/enem.json'
@@ -13,6 +14,8 @@ export interface ItemDoCatalogo {
   edital: PacoteDeEdital
   /** onde cada fato foi conferido */
   fontes: string[]
+  /** endereço da caixa com as questões prontas (sem: ainda não há questões) */
+  banco?: string
 }
 
 function pacote(json: unknown): PacoteDeEdital {
@@ -39,6 +42,7 @@ export const CATALOGO: ItemDoCatalogo[] = [
     tipo: 'concurso',
     titulo: 'Banestes · Técnico Bancário',
     edital: pacote(banestesTb),
+    banco: CAIXA_DO_BANESTES,
     fontes: [
       'https://banestes.com.br/publicacoes_legais/editais_concurso/2026/concurso2026-banestes-edital-abertura-retificado-01_2026.pdf (capítulos 9, 11 e 12; Anexo IV)'
     ]
