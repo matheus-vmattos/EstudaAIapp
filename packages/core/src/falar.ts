@@ -1,0 +1,399 @@
+/** Leitura em voz alta: deixa o texto da questão pronto para a voz do celular
+ *  (TTS), que tropeça em "art. 3º", "R$ 4.552,43", fórmulas e CAIXA ALTA.
+ *  Tudo aqui é determinístico e testado; a voz em si fica no app. */
+
+import { lerEnunciado } from './leitura'
+import type { Questao } from './tipos'
+
+// ---------- números por extenso ----------
+
+const UNIDADES = [
+  'zero',
+  'um',
+  'dois',
+  'três',
+  'quatro',
+  'cinco',
+  'seis',
+  'sete',
+  'oito',
+  'nove',
+  'dez',
+  'onze',
+  'doze',
+  'treze',
+  'quatorze',
+  'quinze',
+  'dezesseis',
+  'dezessete',
+  'dezoito',
+  'dezenove'
+]
+const DEZENAS = [
+  '',
+  '',
+  'vinte',
+  'trinta',
+  'quarenta',
+  'cinquenta',
+  'sessenta',
+  'setenta',
+  'oitenta',
+  'noventa'
+]
+const CENTENAS = [
+  '',
+  'cento',
+  'duzentos',
+  'trezentos',
+  'quatrocentos',
+  'quinhentos',
+  'seiscentos',
+  'setecentos',
+  'oitocentos',
+  'novecentos'
+]
+const GRUPOS: [string, string][] = [
+  ['', ''],
+  ['mil', 'mil'],
+  ['milhão', 'milhões'],
+  ['bilhão', 'bilhões']
+]
+
+function ate999(n: number): string {
+  if (n < 20) return UNIDADES[n]
+  if (n < 100) {
+    const d = Math.floor(n / 10)
+    const u = n % 10
+    return u ? `${DEZENAS[d]} e ${UNIDADES[u]}` : DEZENAS[d]
+  }
+  if (n === 100) return 'cem'
+  const c = Math.floor(n / 100)
+  const resto = n % 100
+  return resto ? `${CENTENAS[c]} e ${ate999(resto)}` : CENTENAS[c]
+}
+
+/** 4552 → "quatro mil quinhentos e cinquenta e dois" (inteiros de 0 a 999 bilhões) */
+export function porExtenso(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n >= 1e12) return String(n)
+  if (n === 0) return 'zero'
+  const grupos: number[] = []
+  for (let r = n; r > 0; r = Math.floor(r / 1000)) grupos.push(r % 1000)
+  const partes: { texto: string; valor: number }[] = []
+  for (let i = grupos.length - 1; i >= 0; i--) {
+    const g = grupos[i]
+    if (!g) continue
+    // "mil", não "um mil"
+    const numero = i === 1 && g === 1 ? '' : ate999(g)
+    const nome = i ? GRUPOS[i][g === 1 ? 0 : 1] : ''
+    partes.push({ texto: [numero, nome].filter(Boolean).join(' '), valor: g })
+  }
+  // o "e" entra antes de um grupo menor que 100 (um milhão e mil) e, no último,
+  // também antes de centena redonda (mil e duzentos); senão, sem (mil duzentos e trinta)
+  return partes
+    .map((p, i) => {
+      const ultimo = i === partes.length - 1
+      const pedeE = i > 0 && (p.valor < 100 || (ultimo && p.valor % 100 === 0))
+      return pedeE ? `e ${p.texto}` : p.texto
+    })
+    .join(' ')
+}
+
+const MESES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro'
+]
+
+const ORDINAIS_M = [
+  '',
+  'primeiro',
+  'segundo',
+  'terceiro',
+  'quarto',
+  'quinto',
+  'sexto',
+  'sétimo',
+  'oitavo',
+  'nono',
+  'décimo'
+]
+const ORDINAIS_F = ORDINAIS_M.map((o) => o.replace(/o$/, 'a'))
+
+/** "1.234" → 1234; "12,5" fica para decimal() */
+const inteiro = (s: string): number => Number(s.replace(/\./g, ''))
+
+/** "12,5" → "doze vírgula cinco"; "0,05" → "zero vírgula zero cinco" */
+function decimal(int: string, frac: string): string {
+  const zeros = frac.match(/^0*/)![0].length
+  const resto = frac.slice(zeros)
+  const depois = [...Array(zeros).fill('zero'), ...(resto ? [porExtenso(Number(resto))] : [])]
+  return `${porExtenso(inteiro(int))} vírgula ${depois.join(' ')}`
+}
+
+function reais(int: string, cent?: string): string {
+  const r = inteiro(int)
+  const c = cent ? Number(cent.padEnd(2, '0').slice(0, 2)) : 0
+  const pReais = r
+    ? `${porExtenso(r)}${r >= 1e6 && r % 1e6 === 0 ? ' de' : ''} ${r === 1 ? 'real' : 'reais'}`
+    : ''
+  const pCent = c ? `${porExtenso(c)} ${c === 1 ? 'centavo' : 'centavos'}` : ''
+  return [pReais, pCent].filter(Boolean).join(' e ') || 'zero real'
+}
+
+// ---------- fórmulas (LaTeX entre cifrões) ----------
+
+/** acha o conteúdo do grupo {…} que começa em i (i aponta para "{") */
+function grupo(s: string, i: number): { dentro: string; fim: number } {
+  let nivel = 0
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '{') nivel++
+    else if (s[j] === '}' && --nivel === 0) return { dentro: s.slice(i + 1, j), fim: j + 1 }
+  }
+  return { dentro: s.slice(i + 1), fim: s.length }
+}
+
+/** argumento de ^, _ ou comando: {…} ou um caractere */
+function argumento(s: string, i: number): { dentro: string; fim: number } {
+  while (s[i] === ' ') i++
+  if (s[i] === '{') return grupo(s, i)
+  return { dentro: s[i] ?? '', fim: i + 1 }
+}
+
+const SIMBOLOS: [RegExp, string][] = [
+  [/\\times|\\cdot/g, ' vezes '],
+  [/\\div/g, ' dividido por '],
+  [/\\approx|\\cong/g, ' aproximadamente igual a '],
+  [/\\leq?|≤/g, ' menor ou igual a '],
+  [/\\geq?|≥/g, ' maior ou igual a '],
+  [/\\neq|≠/g, ' diferente de '],
+  [/\\%|%/g, ' por cento '],
+  [/\\pm/g, ' mais ou menos '],
+  [/=/g, ' igual a '],
+  [/</g, ' menor que '],
+  [/>/g, ' maior que '],
+  [/\+/g, ' mais '],
+  [/(?<=\S\s*)-|−/g, ' menos '],
+  [/^\s*-/g, ' menos '],
+  [/\(/g, ' abre parênteses '],
+  [/\)/g, ' fecha parênteses ']
+]
+
+/** "M = C(1+i)^n" → "M igual a C abre parênteses um mais i fecha parênteses elevado a n" */
+export function formulaParaFala(latex: string): string {
+  let s = latex.replace(/\\left|\\right|\\,|\\;|\\!|\\quad/g, ' ').replace(/\{,\}/g, ',')
+  let saida = ''
+  let i = 0
+  while (i < s.length) {
+    if (s.startsWith('\\frac', i) || s.startsWith('\\dfrac', i)) {
+      const a = argumento(s, i + (s.startsWith('\\dfrac', i) ? 6 : 5))
+      const b = argumento(s, a.fim)
+      saida += ` ${formulaParaFala(a.dentro)} sobre ${formulaParaFala(b.dentro)} `
+      i = b.fim
+    } else if (s.startsWith('\\sqrt', i)) {
+      let j = i + 5
+      let indice = ''
+      if (s[j] === '[') {
+        const f = s.indexOf(']', j)
+        indice = s.slice(j + 1, f)
+        j = f + 1
+      }
+      const a = argumento(s, j)
+      const nome =
+        indice === '3'
+          ? 'raiz cúbica de'
+          : indice
+            ? `raiz de índice ${formulaParaFala(indice)} de`
+            : 'raiz quadrada de'
+      saida += ` ${nome} ${formulaParaFala(a.dentro)} `
+      i = a.fim
+    } else if (s.startsWith('\\text', i) || s.startsWith('\\mathrm', i)) {
+      const a = argumento(s, i + (s.startsWith('\\text', i) ? 5 : 7))
+      saida += ` ${a.dentro} `
+      i = a.fim
+    } else if (s[i] === '^') {
+      const a = argumento(s, i + 1)
+      const e = a.dentro.trim()
+      saida +=
+        e === '2' ? ' ao quadrado ' : e === '3' ? ' ao cubo ' : ` elevado a ${formulaParaFala(e)} `
+      i = a.fim
+    } else if (s[i] === '_') {
+      const a = argumento(s, i + 1)
+      saida += ` ${formulaParaFala(a.dentro)} `
+      i = a.fim
+    } else if (s[i] === '{' || s[i] === '}') {
+      i++
+    } else {
+      saida += s[i]
+      i++
+    }
+  }
+  for (const [re, fala] of SIMBOLOS) saida = saida.replace(re, fala)
+  return numeros(saida.replace(/\\[a-zA-Z]+/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// ---------- texto corrido ----------
+
+/** números com vírgula ou ponto de milhar viram palavras (os simples a voz lê bem) */
+function numeros(t: string): string {
+  return t
+    .replace(/(\d{1,3}(?:\.\d{3})+|\d+),(\d+)/g, (_, a: string, b: string) => decimal(a, b))
+    .replace(/\b\d{1,3}(?:\.\d{3})+\b/g, (m) => porExtenso(inteiro(m)))
+    .replace(/\b\d+\b/g, (m) => (m.length <= 4 ? porExtenso(Number(m)) : m))
+}
+
+/** "XXXV" → 35; null se não é romano válido */
+export function romano(r: string): number | null {
+  const v: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 }
+  let n = 0
+  for (let i = 0; i < r.length; i++) {
+    const a = v[r[i]]
+    const b = v[r[i + 1]] ?? 0
+    if (!a) return null
+    n += a < b ? -a : a
+  }
+  // confere a grafia (IIII, VX não valem)
+  const volta = (k: number): string =>
+    [
+      [100, 'C'],
+      [90, 'XC'],
+      [50, 'L'],
+      [40, 'XL'],
+      [10, 'X'],
+      [9, 'IX'],
+      [5, 'V'],
+      [4, 'IV'],
+      [1, 'I']
+    ].reduce((acc, [val, sim]) => {
+      while (k >= (val as number)) {
+        acc += sim
+        k -= val as number
+      }
+      return acc
+    }, '')
+  return n > 0 && volta(n) === r ? n : null
+}
+
+const ordinal = (n: string, fem: boolean): string => {
+  const k = Number(n)
+  return k >= 1 && k <= 10 ? (fem ? ORDINAIS_F : ORDINAIS_M)[k] : porExtenso(k)
+}
+
+/** Texto pronto para a voz. Mantém frases e pontuação (a voz faz as pausas). */
+export function paraFala(texto: string): string {
+  let t = texto
+    // marcação: sublinhado e negrito do enunciado
+    .replace(/<\/?u>/g, '')
+    .replace(/\*\*|__/g, '')
+    // datas: 24/01/2027
+    .replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (_, d: string, m: string, a: string) => {
+      const mes = MESES[Number(m) - 1]
+      return mes
+        ? `${Number(d) === 1 ? 'primeiro' : porExtenso(Number(d))} de ${mes} de ${porExtenso(Number(a))}`
+        : _
+    })
+    // dinheiro: "R$ 2 mil", "R$ 1,5 milhão"
+    .replace(
+      /R\$\s?(\d+)(?:,(\d+))?\s(mil|milhão|milhões|bilhão|bilhões)\b/g,
+      (_, i: string, d: string | undefined, escala: string) =>
+        `${d ? decimal(i, d) : porExtenso(Number(i))} ${escala} ${escala === 'mil' ? 'reais' : 'de reais'}`
+    )
+    .replace(/R\$\s?(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/g, (_, i: string, c?: string) =>
+      reais(i, c)
+    )
+    // fórmulas (depois do dinheiro, para o "R$" não abrir uma fórmula)
+    .replace(/\$\$([^$]+)\$\$|\$([^$]+)\$/g, (_, a?: string, b?: string) =>
+      formulaParaFala(a ?? b ?? '')
+    )
+    // "Lei nº 9.613/1998" → "Lei número nove mil..., de mil novecentos..."
+    .replace(/\bn\.?\s?[º°](?=\s*\d)/gi, 'número')
+    .replace(
+      /(\d{1,3}(?:\.\d{3})*|\d+)\/(\d{4})\b/g,
+      (_, n: string, a: string) => `${porExtenso(inteiro(n))}, de ${porExtenso(Number(a))}`
+    )
+    // artigos, parágrafos e incisos: ordinal até o nono, cardinal do 10 em diante
+    .replace(
+      /\barts?\.\s?(\d+)[º°o]?/gi,
+      (m, n: string) =>
+        `${/^arts/i.test(m) ? 'artigos' : 'artigo'} ${Number(n) <= 9 ? ordinal(n, false) : porExtenso(Number(n))}`
+    )
+    .replace(/§§/g, 'parágrafos')
+    .replace(
+      /§\s?(\d+)[º°o]?/g,
+      (_, n: string) => `parágrafo ${Number(n) <= 9 ? ordinal(n, false) : porExtenso(Number(n))}`
+    )
+    .replace(/§\s?único/gi, 'parágrafo único')
+    .replace(/\binc\.\s?/gi, 'inciso ')
+    // "inciso XXXV", "itens I e II": o romano vira número
+    .replace(
+      /\b(incisos?|itens|item|alíneas?)\s+([IVXLC]+(?:\s*(?:,|e)\s*[IVXLC]+)*)\b/g,
+      (_, palavra: string, lista: string) =>
+        `${palavra} ${lista.replace(/[IVXLC]+/g, (r) => porExtenso(romano(r) ?? 0))}`
+    )
+    // ordinais soltos: 1º, 2ª
+    .replace(/\b(\d{1,2})\s?([º°ª])/g, (_, n: string, s: string) => ordinal(n, s === 'ª'))
+    // porcentagem
+    .replace(
+      /(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d+))?\s?%/g,
+      (_, i: string, d?: string) => `${d ? decimal(i, d) : porExtenso(inteiro(i))} por cento`
+    )
+    // CAIXA ALTA de comando ("NÃO", "EXCETO") a voz pode soletrar: vira minúscula.
+    // Siglas curtas ou com uma vogal só (IOF, IPCA, BNDES, ANPD) continuam soletradas;
+    // as que se leem como palavra (SELIC, BACEN) a voz lê igual em minúscula.
+    .replace(/\bNÃO\b|\b[A-ZÀ-Ý]{5,}\b/g, (p) =>
+      p === 'NÃO' || (!/^[IVXLCDM]+$/.test(p) && (p.match(/[AEIOUÀ-ÖÙ-Ý]/g) ?? []).length >= 2)
+        ? p.toLowerCase()
+        : p
+    )
+  t = numeros(t)
+  return t
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ([,.;:])/g, '$1')
+    .trim()
+}
+
+// ---------- a questão inteira ----------
+
+const ROMANOS: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8 }
+
+/** O que a voz lê, em falas separadas (entre elas, uma pausa): o texto de
+ *  apoio, o enunciado, cada item e cada alternativa ("Alternativa A. …"). */
+export function falasDaQuestao(q: Questao): string[] {
+  const e = lerEnunciado(q.enunciado)
+  const falas: string[] = []
+  if (e.apoio) falas.push(`Texto de apoio. ${paraFala(e.apoio)}`)
+  if (e.antes) falas.push(paraFala(e.antes))
+  e.itens.forEach((it, i) => {
+    const n = ROMANOS[it.marca.replace('.', '')] ?? i + 1
+    const nome = it.marca === '( )' ? 'Afirmação' : 'Item'
+    falas.push(`${nome} ${porExtenso(n)}. ${paraFala(it.texto)}`)
+  })
+  if (e.depois) falas.push(paraFala(e.depois))
+  // com itens I, II, III, as alternativas ("I e II, apenas") falam os números
+  const comRomanos = e.itens.some((it) => it.marca !== '( )' && it.marca !== '•')
+  const alternativa = (t: string): string =>
+    comRomanos ? t.replace(/\b[IVX]+\b/g, (r) => (romano(r) ? porExtenso(romano(r)!) : r)) : t
+  for (const a of q.alternativas)
+    falas.push(`Alternativa ${a.letra}. ${paraFala(alternativa(a.texto))}`)
+  return falas.filter((f) => f.trim())
+}
+
+/** A resolução em voz: o gabarito, o porquê e, se errou, o engano da marcada */
+export function falasDaResolucao(q: Questao, marcada?: string | null): string[] {
+  const falas = [`Gabarito: alternativa ${q.gabarito}.`, paraFala(q.resolucao)]
+  const engano = marcada && marcada !== q.gabarito ? q.comentarios?.[marcada] : undefined
+  if (engano) falas.push(`Você marcou ${marcada}. ${paraFala(engano)}`)
+  if (q.conceito) falas.push(paraFala(q.conceito))
+  return falas.filter((f) => f.trim())
+}

@@ -1,0 +1,64 @@
+{
+  "descricao": "Pré-requisitos de Matemática Financeira e Matemática básica: o que precisa estar firme antes de cada tópico. Os nomes seguem os tópicos das questões do conteudo/ (ex.: \"Desconto simples: comercial x racional\" casa com \"Desconto simples\").",
+  "fontes": [
+    "Definições das próprias fórmulas: juros simples J = C·i·t (porcentagem e equação do 1º grau); juros compostos M = C(1+i)^n (potenciação); taxa equivalente (1+i_a) = (1+i_m)^12 (potenciação e radiciação); valor presente VP = M/(1+i)^n; desconto comercial D = N·d·t; SAC: juros = saldo devedor × i; Price: prestação pelo valor presente de uma série"
+  ],
+  "nos": [
+    { "id": "juros-simples", "nome": "Juros simples", "base": ["porcentagem", "equacao-1-grau"] },
+    { "id": "juros-compostos", "nome": "Juros compostos", "base": ["porcentagem", "potenciacao"] },
+    {
+      "id": "taxas",
+      "nome": "Taxas: proporcional, equivalente, nominal e real",
+      "apelidos": [
+        "taxas",
+        "taxa equivalente",
+        "taxa nominal",
+        "taxa real",
+        "taxa proporcional",
+        "taxa efetiva"
+      ],
+      "base": ["juros-compostos", "radiciacao"]
+    },
+    {
+      "id": "desconto-simples",
+      "nome": "Desconto simples",
+      "apelidos": ["desconto comercial", "desconto racional"],
+      "base": ["juros-simples", "porcentagem"]
+    },
+    {
+      "id": "valor-presente",
+      "nome": "Valor presente e equivalência",
+      "apelidos": ["valor presente", "equivalencia de capitais"],
+      "base": ["juros-compostos", "fracoes"]
+    },
+    {
+      "id": "amortizacao",
+      "nome": "Sistemas de amortização",
+      "apelidos": ["sac", "price", "tabela price", "amortizacao"],
+      "base": ["porcentagem", "valor-presente"]
+    },
+    {
+      "id": "porcentagem",
+      "nome": "Porcentagem, acréscimos e descontos",
+      "apelidos": ["porcentagem", "acrescimos e descontos"],
+      "base": ["fracoes", "regra-de-tres"]
+    },
+    {
+      "id": "regra-de-tres",
+      "nome": "Regra de três",
+      "apelidos": ["direta ou inversa", "grandezas proporcionais"],
+      "base": ["fracoes", "equacao-1-grau"]
+    },
+    { "id": "potenciacao", "nome": "Potenciação", "apelidos": ["potencias"], "base": ["inteiros"] },
+    { "id": "radiciacao", "nome": "Radiciação", "apelidos": ["raizes"], "base": ["potenciacao"] },
+    {
+      "id": "equacao-1-grau",
+      "nome": "Equação do 1º grau",
+      "apelidos": ["equacao de primeiro grau", "equacoes do 1º grau", "equacao do primeiro grau"],
+      "base": ["expressoes"]
+    },
+    { "id": "expressoes", "nome": "Expressões numéricas", "base": ["inteiros", "fracoes"] },
+    { "id": "fracoes", "nome": "Frações", "base": ["inteiros"] },
+    { "id": "inteiros", "nome": "Inteiros e racionais", "base": [] }
+  ]
+}
