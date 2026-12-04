@@ -1,0 +1,64 @@
+name: Android
+
+# APK para instalar direto no celular (sem loja). No main, ele fica em
+# Releases › "android-teste", sempre o mais novo. Nos PRs, só confere que
+# o build passa e guarda o APK como artefato.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/core/**'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Gerar o projeto Android
+        run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      # só arm64: é o que os celulares de hoje usam, e o build fica bem mais rápido.
+      # Assina com a chave de teste do modelo do Expo: instala por cima nas
+      # próximas versões; para a Play Store, troca pela chave de upload.
+      - name: Build do APK
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+        working-directory: apps/mobile/android
+      - run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk EstudaAI.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EstudaAI-apk
+          path: EstudaAI.apk
+          retention-days: 14
+      - name: Publicar para baixar no celular
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-teste --cleanup-tag --yes || true
+          gh release create android-teste EstudaAI.apk --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "EstudaAI para Android (teste)" \
+            --notes "Versão de teste, gerada a cada mudança no main (${GITHUB_SHA::7}). No celular: baixe o EstudaAI.apk, abra e permita instalar de fontes desconhecidas."

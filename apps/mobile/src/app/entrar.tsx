@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
@@ -17,6 +18,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** Entrar ou criar conta. Depois daqui, o cadastro (objetivo, prova, ritmo). */
 export default function Entrar(): React.JSX.Element {
   const { t } = useTema()
+  const router = useRouter()
   const [modo, setModo] = useState<Modo>('inicio')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -86,7 +88,19 @@ export default function Entrar(): React.JSX.Element {
           </Pressable>
           {erro ? <Texto tom="vermelho">{erro}</Texto> : null}
           <Texto tom="fraco" style={estilos.termos}>
-            Ao continuar, você aceita os Termos de Uso e a Política de Privacidade.
+            Ao continuar, você aceita os{' '}
+            <Texto tom="destaque" style={estilos.termos} onPress={() => router.push('/termos')}>
+              Termos de Uso
+            </Texto>{' '}
+            e a{' '}
+            <Texto
+              tom="destaque"
+              style={estilos.termos}
+              onPress={() => router.push('/privacidade')}
+            >
+              Política de Privacidade
+            </Texto>
+            .
           </Texto>
         </View>
       ) : (

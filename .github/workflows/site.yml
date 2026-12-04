@@ -1,0 +1,56 @@
+name: Site
+
+# O app na web, mais as páginas de Termos e Privacidade, em
+# https://matheus-vmattos.github.io/EstudaAIapp/ (a cada push no main)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build web
+        run: npx expo export --platform web --output-dir dist
+        working-directory: apps/mobile
+        env:
+          EXPO_BASE_URL: /EstudaAIapp
+      # o site é estático: cada rota vira uma página (o app abre nela) e o
+      # resto cai no 404.html, que também é o app
+      - name: Rotas como páginas
+        working-directory: apps/mobile/dist
+        run: |
+          for rota in entrar termos privacidade estudar cadastro; do
+            mkdir -p "$rota" && cp index.html "$rota/index.html"
+          done
+          cp index.html 404.html
+          touch .nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/mobile/dist
+
+  publicar:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

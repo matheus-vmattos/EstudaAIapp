@@ -254,6 +254,11 @@ const TEMAS: { valor: Preferencia; nome: string }[] = [
 function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): React.JSX.Element {
   const { t, preferencia, mudarPreferencia } = useTema()
   const { sessao, sair } = useSessao()
+  const router = useRouter()
+  const abrir = (rota: '/termos' | '/privacidade'): void => {
+    fechar()
+    router.push(rota)
+  }
   return (
     <Modal visible={aberto} transparent animationType="fade" onRequestClose={fechar}>
       <View style={estilos.veu}>
@@ -286,6 +291,14 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
               <Texto tom="vermelho">Sair da conta</Texto>
             </Pressable>
           </Painel>
+          <View style={estilos.legais}>
+            <Texto tom="fraco" style={{ fontSize: 14 }} onPress={() => abrir('/termos')}>
+              Termos de Uso
+            </Texto>
+            <Texto tom="fraco" style={{ fontSize: 14 }} onPress={() => abrir('/privacidade')}>
+              Privacidade
+            </Texto>
+          </View>
         </View>
       </View>
     </Modal>
@@ -375,5 +388,6 @@ const estilos = StyleSheet.create({
     alignSelf: 'center'
   },
   alca: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  legais: { flexDirection: 'row', justifyContent: 'center', gap: 24, paddingTop: 4 },
   sair: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }
 })

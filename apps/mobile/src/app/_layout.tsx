@@ -22,6 +22,9 @@ function Pilha(): React.JSX.Element {
   return (
     <>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.fundo } }}>
+        {/* abrem com ou sem conta */}
+        <Stack.Screen name="termos" />
+        <Stack.Screen name="privacidade" />
         <Stack.Protected guard={!sessao}>
           <Stack.Screen name="entrar" />
         </Stack.Protected>
