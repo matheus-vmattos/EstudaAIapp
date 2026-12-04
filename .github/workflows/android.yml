@@ -25,6 +25,10 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # número do APK (versionCode): sobe a cada execução; o app compara com
+      # o versao.json do release para oferecer a atualização
+      ESTUDAAI_BUILD: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,7 +50,9 @@ jobs:
       - name: Build do APK
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
         working-directory: apps/mobile/android
-      - run: cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk EstudaAI.apk
+      - run: |
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk EstudaAI.apk
+          echo "{\"build\": $ESTUDAAI_BUILD}" > versao.json
       - uses: actions/upload-artifact@v4
         with:
           name: EstudaAI-apk
@@ -58,7 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-teste --cleanup-tag --yes || true
-          gh release create android-teste EstudaAI.apk --prerelease \
+          gh release create android-teste EstudaAI.apk versao.json --prerelease \
             --target "$GITHUB_SHA" \
             --title "EstudaAI para Android (teste)" \
-            --notes "Versão de teste, gerada a cada mudança no main (${GITHUB_SHA::7}). No celular: baixe o EstudaAI.apk, abra e permita instalar de fontes desconhecidas."
+            --notes "Versão de teste nº $ESTUDAAI_BUILD, gerada a cada mudança no main (${GITHUB_SHA::7}). O app avisa quando sai uma nova. No celular: baixe o EstudaAI.apk, abra e permita instalar de fontes desconhecidas."
