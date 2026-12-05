@@ -1,5 +1,8 @@
 import { BlurView } from 'expo-blur'
-import { Tabs } from 'expo-router'
+import { linkDoCompartilhado } from '@estudaai/core/links'
+import { Tabs, useRouter, type Href } from 'expo-router'
+import { useShareIntentContext } from 'expo-share-intent'
+import { useEffect } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
 import { useTema } from '../../tema/TemaProvider'
@@ -13,8 +16,30 @@ const ABAS: { nome: string; titulo: string; icone: NomeDoIcone }[] = [
   { nome: 'links', titulo: 'Links', icone: 'links' }
 ]
 
+/** chegou um link compartilhado de outro app: abre Links já com ele para guardar.
+ *  Fica nas abas, então só age depois do login (o compartilhado espera). */
+function useCompartilhado(): void {
+  const router = useRouter()
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext()
+  useEffect(() => {
+    if (!hasShareIntent) return
+    const achado = linkDoCompartilhado(
+      shareIntent.webUrl ?? null,
+      shareIntent.text ?? null,
+      shareIntent.meta?.title ?? null
+    )
+    resetShareIntent()
+    if (achado)
+      router.navigate({
+        pathname: '/links',
+        params: { novo: achado.url, nome: achado.nome }
+      } as unknown as Href)
+  }, [hasShareIntent, shareIntent, resetShareIntent, router])
+}
+
 export default function LayoutDasAbas(): React.JSX.Element {
   const { t } = useTema()
+  useCompartilhado()
   return (
     <Tabs
       screenOptions={{

@@ -11,7 +11,8 @@ import {
   type TipoDoLink
 } from '@estudaai/core/links'
 import * as Clipboard from 'expo-clipboard'
-import { useMemo, useState } from 'react'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -49,6 +50,17 @@ export default function Links(): React.JSX.Element {
   // undefined = folha fechada; null = link novo
   const [editando, setEditando] = useState<LinkGuardado | null | undefined>(undefined)
   const [opcoes, setOpcoes] = useState<LinkGuardado | null>(null)
+  // compartilhado de outro app (YouTube, navegador): abre a folha já preenchida
+  const router = useRouter()
+  const params = useLocalSearchParams<{ novo?: string; nome?: string }>()
+  const [inicial, setInicial] = useState<{ url: string; titulo: string } | null>(null)
+  useEffect(() => {
+    if (!params.novo) return
+    setInicial({ url: params.novo, titulo: params.nome ?? '' })
+    setOpcoes(null)
+    setEditando(null)
+    router.setParams({ novo: undefined, nome: undefined })
+  }, [params.novo, params.nome, router])
 
   const grupos = useMemo(
     () => (links ? agruparLinks(filtrarLinks(links, materias, busca, filtro), materias) : []),
@@ -204,8 +216,12 @@ export default function Links(): React.JSX.Element {
       <FolhaDoLink
         visivel={editando !== undefined}
         link={editando ?? null}
+        inicial={inicial}
         materias={materias}
-        fechar={() => setEditando(undefined)}
+        fechar={() => {
+          setEditando(undefined)
+          setInicial(null)
+        }}
         guardar={guardar}
       />
       <FolhaDeOpcoes
@@ -243,12 +259,15 @@ function Selo({ tipo, pequeno }: { tipo: TipoDoLink; pequeno?: boolean }): React
 function FolhaDoLink({
   visivel,
   link,
+  inicial,
   materias,
   fechar,
   guardar
 }: {
   visivel: boolean
   link: LinkGuardado | null
+  /** veio de outro app: link e nome já preenchidos */
+  inicial: { url: string; titulo: string } | null
   materias: MateriaDoLink[]
   fechar: () => void
   guardar: (l: NovoLink, id?: string) => Promise<string | null>
@@ -265,8 +284,8 @@ function FolhaDoLink({
   if (visivel !== aberta) {
     setAberta(visivel)
     if (visivel) {
-      setUrl(link?.url ?? '')
-      setTitulo(link?.titulo ?? '')
+      setUrl(link?.url ?? inicial?.url ?? '')
+      setTitulo(link?.titulo ?? inicial?.titulo ?? '')
       setMateriaId(link?.materiaId ?? null)
       setErro(null)
       setSalvando(false)
