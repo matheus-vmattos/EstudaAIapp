@@ -1,0 +1,24 @@
+appId: app.estudaai
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Usar e-mail"
+    timeout: 60000
+- takeScreenshot: 01-entrar
+- tapOn: "Usar e-mail"
+- tapOn: "Já tenho conta.*"
+- tapOn: "voce@exemplo.com"
+- inputText: ${EMAIL}
+- tapOn: "mínimo 8 caracteres"
+- inputText: ${SENHA}
+- hideKeyboard
+- tapOn: "(?i)entrar"
+- extendedWaitUntil:
+    visible: "(?i)próximo passo"
+    timeout: 45000
+# o Android pode oferecer salvar a senha
+- tapOn:
+    text: "(?i)(not now|never|agora não|nunca)"
+    optional: true
+- takeScreenshot: 02-inicio

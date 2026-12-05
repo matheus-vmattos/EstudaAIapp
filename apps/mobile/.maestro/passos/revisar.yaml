@@ -1,0 +1,15 @@
+appId: app.estudaai
+---
+- tapOn: "(?i)revisar"
+- extendedWaitUntil:
+    visible: "(?i)pergunta"
+    timeout: 20000
+- assertVisible: "1/[0-9]+ · Cartões"
+- takeScreenshot: 05-pergunta
+- tapOn: "Virar o cartão"
+- assertVisible: "(?i)resposta"
+- assertVisible: "Bom: volta em .*"
+- takeScreenshot: 06-resposta
+- tapOn: "Bom: volta em .*"
+- assertVisible: "(?i)pergunta"
+- assertVisible: "2/[0-9]+ · Cartões"

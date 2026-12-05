@@ -1,0 +1,74 @@
+name: Teste no Android
+
+# Abre o app de verdade num emulador Android, entra com a conta de teste
+# (secrets E2E_EMAIL e E2E_SENHA, sem dado de ninguém) e percorre as telas
+# com o Maestro (apps/mobile/.maestro). Guarda as capturas de cada passo.
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/core/**'
+      - 'package-lock.json'
+      - '.github/workflows/e2e-android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+      E2E_SENHA: ${{ secrets.E2E_SENHA }}
+    steps:
+      - name: Conta de teste configurada?
+        if: env.E2E_EMAIL == '' || env.E2E_SENHA == ''
+        run: |
+          echo "::error::Faltam os secrets E2E_EMAIL e E2E_SENHA (Settings › Secrets › Actions)."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Gerar o projeto Android
+        run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      # o emulador do GitHub é x86_64 (o APK do celular é só arm64)
+      - name: Build do APK para o emulador
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+        working-directory: apps/mobile/android
+      - name: Liberar a aceleração do emulador (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instalar o Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Rodar no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash apps/mobile/.maestro/rodar.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teste-android
+          path: saida-e2e
+          retention-days: 14
