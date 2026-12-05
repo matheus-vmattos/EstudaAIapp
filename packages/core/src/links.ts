@@ -118,3 +118,26 @@ export function agruparLinks(links: LinkGuardado[], materias: MateriaDoLink[]): 
   })
   return grupos.filter((g) => g.links.length > 0)
 }
+
+/** O que outro app compartilhou ("Assista a "Juros" no YouTube https://youtu.be/x")
+ *  → o link e um nome sugerido. null se não veio link de site. */
+export function linkDoCompartilhado(
+  webUrl: string | null,
+  texto: string | null,
+  titulo: string | null
+): { url: string; nome: string } | null {
+  const bruto = webUrl ?? /https?:\/\/\S+/i.exec(texto ?? '')?.[0] ?? null
+  const url = bruto ? linkCerto(bruto) : null
+  if (!url) return null
+  const resto = (texto ?? '').replace(bruto ?? '', ' ')
+  const candidato = (titulo ?? '').trim() || resto.replace(/\s+/g, ' ').trim()
+  // "Watch "X" on YouTube" / "Assista a "X" no YouTube" → X
+  const nome = candidato
+    .replace(
+      /^(?:watch|assista(?: a| ao)?|assistir|veja)\s+["“](.+)["”]\s+(?:on|no)\s+youtube$/i,
+      '$1'
+    )
+    .replace(/[\s:–-]+$/, '')
+    .slice(0, 200)
+  return { url, nome }
+}

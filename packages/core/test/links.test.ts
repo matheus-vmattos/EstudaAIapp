@@ -3,6 +3,7 @@ import {
   agruparLinks,
   filtrarLinks,
   linkCerto,
+  linkDoCompartilhado,
   siteDoLink,
   tipoDoLink,
   type LinkGuardado,
@@ -92,5 +93,38 @@ describe('lista', () => {
     expect(filtrarLinks(links, materias, 'planalto', null).map((x) => x.id)).toEqual(['2'])
     expect(filtrarLinks(links, materias, 'sem materia', null).map((x) => x.id)).toEqual(['3', '5'])
     expect(filtrarLinks(links, materias, 'orfao', 'pdf')).toEqual([])
+  })
+})
+
+describe('link compartilhado', () => {
+  it.each([
+    [null, 'https://youtu.be/abc?si=x', null, 'https://youtu.be/abc?si=x', ''],
+    [
+      'https://youtu.be/abc',
+      'https://youtu.be/abc',
+      'Juros compostos em 10 min',
+      'https://youtu.be/abc',
+      'Juros compostos em 10 min'
+    ],
+    [
+      null,
+      'Assista a "Pix: tudo" no YouTube https://youtu.be/p',
+      null,
+      'https://youtu.be/p',
+      'Pix: tudo'
+    ],
+    [null, 'Watch "Crase" on YouTube https://youtu.be/c', null, 'https://youtu.be/c', 'Crase'],
+    [
+      null,
+      'Lei do SFN - https://www.planalto.gov.br/l4595.htm',
+      null,
+      'https://www.planalto.gov.br/l4595.htm',
+      'Lei do SFN'
+    ]
+  ])('%s | %s | %s', (webUrl, texto, titulo, url, nome) => {
+    expect(linkDoCompartilhado(webUrl, texto, titulo)).toEqual({ url, nome })
+  })
+  it('sem link, nada', () => {
+    expect(linkDoCompartilhado(null, 'só um texto', null)).toBeNull()
   })
 })
