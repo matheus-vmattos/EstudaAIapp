@@ -3,7 +3,7 @@ import { Redirect, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fundo } from '../componentes/Fundo'
 import { Icone } from '../componentes/Icone'
@@ -53,9 +53,24 @@ function Sessao(): React.JSX.Element {
   const emProva = !!prova && !entregue
   const limite = prova?.minutos ? prova.minutos * 60_000 : null
   const tempos = useRef<number[]>(questoes.map(() => 0))
-  // cronômetro da sessão, que pausa
-  const [decorrido, setDecorrido] = useState(0)
+  // cronômetro da sessão, que pausa. Conta pelo relógio, não pelos tiques:
+  // com o celular travado os tiques param, o tempo da prova não
   const [parado, setParado] = useState(false)
+  const [acumulado, setAcumulado] = useState(0)
+  const [desde, setDesde] = useState(() => Date.now())
+  const [agora, setAgora] = useState(() => Date.now())
+  const decorrido = parado ? acumulado : acumulado + Math.max(0, agora - desde)
+  const pausar = (): void => {
+    if (parado) return
+    setAcumulado((a) => a + Math.max(0, Date.now() - desde))
+    setParado(true)
+  }
+  const continuar = (): void => {
+    if (!parado) return
+    setDesde(Date.now())
+    setAgora(Date.now())
+    setParado(false)
+  }
   const inicioDaQuestao = useRef(Date.now())
   const rolagem = useRef<React.ComponentRef<typeof ScrollView>>(null)
 
@@ -71,8 +86,15 @@ function Sessao(): React.JSX.Element {
 
   useEffect(() => {
     if (parado) return
-    const id = setInterval(() => setDecorrido((d) => d + 1000), 1000)
-    return () => clearInterval(id)
+    const id = setInterval(() => setAgora(Date.now()), 1000)
+    // voltou do segundo plano: acerta na hora
+    const volta = AppState.addEventListener('change', (e) => {
+      if (e === 'active') setAgora(Date.now())
+    })
+    return () => {
+      clearInterval(id)
+      volta.remove()
+    }
   }, [parado])
 
   // nova questão: volta a ler do começo (se o fone está ligado)
@@ -128,7 +150,7 @@ function Sessao(): React.JSX.Element {
     tempos.current[i] += Date.now() - inicioDaQuestao.current
     inicioDaQuestao.current = Date.now()
     setEntregue(true)
-    setParado(true)
+    pausar()
     setConferidas(questoes.map(() => true))
     // em branco não vai para o banco (não há letra); no placar, conta como erro
     questoes.forEach((x, k) => {
@@ -211,13 +233,13 @@ function Sessao(): React.JSX.Element {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={parado ? 'Continuar o cronômetro' : 'Pausar o cronômetro'}
-              onPress={() => setParado((p) => !p)}
+              onPress={parado ? continuar : pausar}
               style={estilos.cronometro}
             >
               <Numero tom={parado ? 'fraco' : 'destaque'} brilha={!parado} style={{ fontSize: 15 }}>
                 {limite !== null && !entregue
                   ? relogio(Math.max(0, limite - decorrido))
-                  : relogio(decorrido)}
+                  : relogio(limite !== null ? Math.min(decorrido, limite) : decorrido)}
               </Numero>
             </Pressable>
           </View>
