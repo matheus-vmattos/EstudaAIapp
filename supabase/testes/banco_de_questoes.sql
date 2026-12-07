@@ -143,8 +143,22 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- ---------- a impressão guarda sinais e números ----------
+select pg_temp.como(pg_temp.gente(31));
+create temp table imp as select public.guardar_questoes(jsonb_build_array(
+  pg_temp.questao('Calcule o resultado de 2 + 3.'),
+  pg_temp.questao('Calcule o resultado de 2 - 3.'),
+  pg_temp.questao('Calcule o resultado de 2,5 x 2.'),
+  pg_temp.questao('Calcule o resultado de 25 x 2.'),
+  pg_temp.questao('  CALCULE o resultado   de 2 + 3. ')
+)) j;
+select pg_temp.confere((select count(distinct e ->> 'id') = 4 and min(imp.j -> 0 ->> 'id') = min(imp.j -> 4 ->> 'id')
+  from imp, jsonb_array_elements(imp.j) e),
+  'sinais e vírgula separam questões; espaço e maiúscula não');
+
 -- ---------- a vida da questão ----------
 create temp table q1 as select (j -> 0 ->> 'id')::uuid id from r;
+grant select on q1 to authenticated;
 -- A responde a própria: vai para o teste
 select pg_temp.responder(1, (select id from q1), 'B');
 select pg_temp.confere((select situacao = 'em_teste' and respostas_n = 1 and acertos_n = 1
@@ -158,6 +172,24 @@ select pg_temp.responder(2, (select id from q1), 'C');
 select pg_temp.responder(2, (select id from q1), 'B');
 select pg_temp.confere((select respostas_n = 2 and acertos_n = 1 and marcadas = '{"B":1,"C":1}'::jsonb
   from public.questoes where id = (select id from q1)), 'segunda resposta de B não conta');
+-- B apaga as respostas e responde de novo: continua contando uma
+select pg_temp.como(pg_temp.gente(2));
+set local role authenticated;
+delete from public.respostas where questao_id = (select id::text from q1);
+reset role;
+select pg_temp.responder(2, (select id from q1), 'B');
+select pg_temp.responder(2, (select id from q1), 'B');
+select pg_temp.confere((select respostas_n = 2 and acertos_n = 1
+  from public.questoes where id = (select id from q1)), 'apagar e responder de novo não vira voto novo');
+select pg_temp.como(pg_temp.gente(2));
+set local role authenticated;
+do $$
+begin
+  perform 1 from public.votos_de_questao;
+  raise exception 'FALHOU: aluno leu os votos';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
 -- mais 18 pessoas, quase todas no gabarito: pública
 select pg_temp.responder(n, (select id from q1), case when n % 6 = 0 then 'C' else 'B' end)
 from generate_series(3, 20) n;

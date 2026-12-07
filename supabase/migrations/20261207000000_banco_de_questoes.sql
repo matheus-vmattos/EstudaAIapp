@@ -14,6 +14,14 @@
 
 -- ---------- chave de texto: sem acento, minúscula, só letras e números ----------
 -- A mesma regra de chaveDeTexto() em packages/core/src/bancoCompartilhado.ts.
+-- o texto que entra na impressão (achar a mesma questão gerada de novo): só
+-- junta espaços e maiúsculas; sinais, números e vírgulas ficam, porque
+-- "2 + 3" e "2 - 3" são questões diferentes
+create function public.texto_da_impressao(t text) returns text
+language sql immutable parallel safe set search_path = '' as $$
+  select lower(regexp_replace(btrim(coalesce(t, '')), '\s+', ' ', 'g'))
+$$;
+
 create function public.chave_de_texto(t text) returns text
 language sql immutable parallel safe set search_path = '' as $$
   -- tira o que não é A–Z/0–9 antes do lower(): assim o resultado não
@@ -208,9 +216,18 @@ begin
   end if;
 end $$;
 
+-- quem já votou em cada questão. Fica à parte das respostas (que a pessoa
+-- pode apagar) e fora da API: apagar a resposta não abre um voto novo
+create table public.votos_de_questao (
+  questao_id uuid not null references public.questoes (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  primary key (questao_id, user_id)
+);
+alter table public.votos_de_questao enable row level security;
+revoke all on public.votos_de_questao from anon, authenticated;
+
 -- cada resposta a uma questão do banco entra na contagem (só a primeira de
 -- cada pessoa; o acerto é conferido aqui, pelo gabarito, não pelo app)
-create index respostas_por_questao on public.respostas (questao_id, user_id);
 create function public.contar_resposta() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -223,10 +240,10 @@ begin
   if not found then
     return null;
   end if;
-  if exists (
-    select 1 from public.respostas r
-    where r.questao_id = new.questao_id and r.user_id = new.user_id and r.id <> new.id
-  ) then
+  insert into public.votos_de_questao (questao_id, user_id)
+  values (q.id, new.user_id)
+  on conflict do nothing;
+  if not found then
     return null;
   end if;
   update public.questoes set
@@ -297,12 +314,12 @@ begin
         raise exception 'item' using errcode = '23514';
       end if;
       imp := md5(concat_ws('|',
-        public.chave_de_texto(item ->> 'enunciado'),
-        public.chave_de_texto(item #>> '{alternativas,A}'),
-        public.chave_de_texto(item #>> '{alternativas,B}'),
-        public.chave_de_texto(item #>> '{alternativas,C}'),
-        public.chave_de_texto(item #>> '{alternativas,D}'),
-        public.chave_de_texto(item #>> '{alternativas,E}')
+        public.texto_da_impressao(item ->> 'enunciado'),
+        public.texto_da_impressao(item #>> '{alternativas,A}'),
+        public.texto_da_impressao(item #>> '{alternativas,B}'),
+        public.texto_da_impressao(item #>> '{alternativas,C}'),
+        public.texto_da_impressao(item #>> '{alternativas,D}'),
+        public.texto_da_impressao(item #>> '{alternativas,E}')
       ));
       select id, situacao, autor_id into achada from public.questoes where impressao = imp;
       if found then
