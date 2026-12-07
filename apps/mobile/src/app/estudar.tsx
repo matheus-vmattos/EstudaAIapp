@@ -496,7 +496,7 @@ function Sessao(): React.JSX.Element {
                   : `${respondidas} respondidas · ${questoes.length - respondidas} em branco`}
               </Numero>
             </View>
-            <View style={estilos.grade}>
+            <ScrollView style={estilos.rolagemDaGrade} contentContainerStyle={estilos.grade}>
               {questoes.map((x, k) => {
                 const feita = conferidas[k]
                 const acertou = feita && marcadas[k] === x.gabarito
@@ -533,7 +533,7 @@ function Sessao(): React.JSX.Element {
                   </Pressable>
                 )
               })}
-            </View>
+            </ScrollView>
             {emProva ? (
               <>
                 <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
@@ -676,7 +676,9 @@ const estilos = StyleSheet.create({
     gap: 14,
     width: '100%',
     maxWidth: 720,
-    alignSelf: 'center'
+    alignSelf: 'center',
+    // o simulado completo (70) não cabe em celular pequeno: a grade rola
+    maxHeight: '92%'
   },
   alca: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
   cabecalhoDoMapa: {
@@ -684,6 +686,7 @@ const estilos = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'baseline'
   },
+  rolagemDaGrade: { flexGrow: 0, flexShrink: 1 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   celula: {
     width: '14.5%',
