@@ -6,9 +6,18 @@ import { semAcento } from './texto'
 import type { Questao } from './tipos'
 
 export interface QuestaoDoBanco extends Questao {
-  /** estável entre aberturas: "<arquivo sem .json>#<n>" (n a partir de 1) */
+  /** estável entre aberturas: "<arquivo sem .json>#<n>" (n a partir de 1) no
+   *  conteúdo curado; o uuid de public.questoes no banco compartilhado */
   id: string
   materia: string
+  /** o engano que cada letra errada testa (banco compartilhado) */
+  enganos?: Record<string, string>
+  /** só no banco compartilhado; sem isso, é o conteúdo curado do GitHub */
+  origem?: 'curada' | 'prova_oficial' | 'ia_do_aluno'
+  situacao?: 'privada' | 'em_teste' | 'publica' | 'retirada'
+  /** quantas pessoas já responderam e quantas acertaram (primeira resposta) */
+  respondidaPor?: number
+  acertosDeTodos?: number
 }
 
 export const CAIXA_DO_BANESTES =
