@@ -31,6 +31,8 @@ export interface SessaoDeEstudo {
   questoes: QuestaoDoBanco[]
   /** abre já lendo em voz alta */
   ouvir: boolean
+  /** simulado: sem gabarito até entregar; minutos de prova (null: sem limite) */
+  prova?: { minutos: number | null }
 }
 
 interface ValorDoEstudo {
@@ -47,7 +49,7 @@ interface ValorDoEstudo {
   /** conta hoje na sequência (estudou cartões, por exemplo) */
   marcarDia: () => Promise<void>
   sessao: SessaoDeEstudo | null
-  abrir: (passo: Passo, ouvir: boolean) => void
+  abrir: (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => void
 }
 
 const Contexto = createContext<ValorDoEstudo | null>(null)
@@ -236,10 +238,10 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
   )
 
   const abrir = useCallback(
-    (passo: Passo, ouvir: boolean) => {
+    (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => {
       const porId = new Map((banco ?? []).map((q) => [q.id, q]))
       const questoes = passo.questoes.flatMap((id) => porId.get(id) ?? [])
-      setSessao({ titulo: passo.titulo, questoes, ouvir })
+      setSessao({ titulo: passo.titulo, questoes, ouvir, prova })
     },
     [banco]
   )

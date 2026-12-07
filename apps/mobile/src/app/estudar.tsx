@@ -47,6 +47,12 @@ function Sessao(): React.JSX.Element {
   const [ouvindo, setOuvindo] = useState(sessao!.ouvir)
   const [lendo, setLendo] = useState<Lendo>('questao')
   const [mapa, setMapa] = useState(false)
+  // simulado: nada de gabarito até entregar; o tempo da prova corre para baixo
+  const prova = sessao!.prova
+  const [entregue, setEntregue] = useState(false)
+  const emProva = !!prova && !entregue
+  const limite = prova?.minutos ? prova.minutos * 60_000 : null
+  const tempos = useRef<number[]>(questoes.map(() => 0))
   // cronômetro da sessão, que pausa
   const [decorrido, setDecorrido] = useState(0)
   const [parado, setParado] = useState(false)
@@ -71,10 +77,17 @@ function Sessao(): React.JSX.Element {
 
   // nova questão: volta a ler do começo (se o fone está ligado)
   useEffect(() => {
+    const k = i
     inicioDaQuestao.current = Date.now()
+    // no simulado, soma o tempo de cada visita à questão
+    const comeco = Date.now()
+    const somar = (): void => {
+      tempos.current[k] += Date.now() - comeco
+    }
     setLendo('questao')
     if (ouvindo) leitor.falar(falasDaQuestao(questoes[i]))
     else leitor.parar()
+    return somar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i])
 
@@ -110,6 +123,27 @@ function Sessao(): React.JSX.Element {
     }
   }
 
+  const entregar = (): void => {
+    if (!emProva) return
+    tempos.current[i] += Date.now() - inicioDaQuestao.current
+    inicioDaQuestao.current = Date.now()
+    setEntregue(true)
+    setParado(true)
+    setConferidas(questoes.map(() => true))
+    // em branco não vai para o banco (não há letra); no placar, conta como erro
+    questoes.forEach((x, k) => {
+      const m = marcadas[k]
+      if (m) void responder(x, m, tempos.current[k] / 1000)
+    })
+    setMapa(true)
+  }
+
+  // acabou o tempo: entrega sozinho
+  useEffect(() => {
+    if (emProva && limite !== null && decorrido >= limite) entregar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decorrido])
+
   const ouvirResolucao = (): void => {
     setOuvindo(true)
     setLendo('resolucao')
@@ -132,7 +166,9 @@ function Sessao(): React.JSX.Element {
     else router.replace('/')
   }
 
-  const respondidas = conferidas.filter(Boolean).length
+  // no simulado conta o que foi marcado; no treino, o que foi conferido
+  const respondidas = prova ? marcadas.filter(Boolean).length : conferidas.filter(Boolean).length
+  const certas = questoes.filter((x, k) => marcadas[k] === x.gabarito).length
   const certa = marcada === q.gabarito
   const engano = conferida && !certa && marcada ? q.comentarios?.[marcada] : undefined
 
@@ -179,7 +215,9 @@ function Sessao(): React.JSX.Element {
               style={estilos.cronometro}
             >
               <Numero tom={parado ? 'fraco' : 'destaque'} brilha={!parado} style={{ fontSize: 15 }}>
-                {relogio(decorrido)}
+                {limite !== null && !entregue
+                  ? relogio(Math.max(0, limite - decorrido))
+                  : relogio(decorrido)}
               </Numero>
             </Pressable>
           </View>
@@ -389,7 +427,7 @@ function Sessao(): React.JSX.Element {
               <Icone nome="voltar" cor={t.texto} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              {conferida ? (
+              {conferida || emProva ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setMapa(true)}
@@ -431,36 +469,39 @@ function Sessao(): React.JSX.Element {
             <View style={estilos.cabecalhoDoMapa}>
               <Rotulo style={{ fontSize: 15 }}>Questões</Rotulo>
               <Numero tom="fraco">
-                {respondidas} respondidas · {questoes.length - respondidas} em branco
+                {prova && entregue
+                  ? `${certas} certas de ${questoes.length}`
+                  : `${respondidas} respondidas · ${questoes.length - respondidas} em branco`}
               </Numero>
             </View>
             <View style={estilos.grade}>
               {questoes.map((x, k) => {
                 const feita = conferidas[k]
                 const acertou = feita && marcadas[k] === x.gabarito
+                const marcou = emProva && !!marcadas[k]
                 const cor = feita
                   ? acertou
                     ? t.verde
                     : t.vermelho
-                  : k === i
+                  : k === i || marcou
                     ? t.destaque
                     : t.medio
                 return (
                   <Pressable
                     key={x.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Questão ${k + 1}${feita ? (acertou ? ', certa' : ', errada') : ''}`}
+                    accessibilityLabel={`Questão ${k + 1}${feita ? (acertou ? ', certa' : ', errada') : marcou ? `, marcou ${marcadas[k]}` : ''}`}
                     onPress={() => ir(k)}
                     style={[
                       estilos.celula,
                       {
-                        borderColor: feita || k === i ? cor : t.borda,
+                        borderColor: feita || k === i || marcou ? cor : t.borda,
                         borderWidth: k === i ? 1.5 : 1,
                         backgroundColor: feita
                           ? acertou
                             ? t.verdeFundo
                             : t.vermelhoFundo
-                          : k === i
+                          : k === i || marcou
                             ? t.destaqueFundo
                             : 'transparent'
                       }
@@ -471,13 +512,24 @@ function Sessao(): React.JSX.Element {
                 )
               })}
             </View>
-            <Botao
-              titulo="Terminar sessão"
-              aoTocar={() => {
-                setMapa(false)
-                sair()
-              }}
-            />
+            {emProva ? (
+              <>
+                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+                  {questoes.length - respondidas
+                    ? `${questoes.length - respondidas} em branco: contam como erro.`
+                    : 'Todas marcadas. Depois de entregar, você vê o gabarito e a resolução.'}
+                </Texto>
+                <Botao titulo="Entregar simulado" aoTocar={entregar} />
+              </>
+            ) : (
+              <Botao
+                titulo="Terminar sessão"
+                aoTocar={() => {
+                  setMapa(false)
+                  sair()
+                }}
+              />
+            )}
           </View>
         </View>
       </Modal>
