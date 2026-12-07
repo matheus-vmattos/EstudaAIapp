@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { carregarBanco, juntarBanco, type QuestaoDoBanco } from '@estudaai/core/banco'
 import {
-  chaveDeTexto,
   COLUNAS_DO_BANCO,
   daLinha,
+  filtroDasMaterias,
   formatoDaBanca,
   type LinhaDoBanco
 } from '@estudaai/core/bancoCompartilhado'
@@ -111,8 +111,9 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     }
   }, [fonte, vez])
 
-  // o banco compartilhado: as questões públicas das matérias do edital, do
-  // mesmo tipo de objetivo e formato de prova. Falhou? Fica a cópia do aparelho.
+  // o banco compartilhado: as questões públicas das matérias do edital (pelo
+  // nome ou pela área geral), do mesmo tipo de objetivo ou de base, no formato
+  // da prova. Falhou? Fica a cópia do aparelho.
   const tipo = objetivo?.tipo
   const banca = objetivo?.banca
   const nomes = (objetivo?.edital as PacoteDeEdital | undefined)?.materias?.map((m) => m.nome)
@@ -135,9 +136,10 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
       const { data, error } = await supabase
         .from('questoes')
         .select(COLUNAS_DO_BANCO)
-        .eq('tipo', tipo)
+        // do mesmo tipo de objetivo, ou de base (serve a qualquer um)
+        .or(`tipo.eq.${tipo},tipo.is.null`)
         .eq('formato', formatoDaBanca(banca))
-        .in('materia_chave', [...new Set(materias.map(chaveDeTexto))])
+        .or(filtroDasMaterias(materias))
         .eq('situacao', 'publica')
         .limit(5000)
         .returns<LinhaDoBanco[]>()

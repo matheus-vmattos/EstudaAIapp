@@ -284,6 +284,43 @@ exception when invalid_parameter_value then null;
 end $$;
 reset role;
 
+-- ---------- conteúdo curado (semear_questoes) ----------
+create function pg_temp.curada(gabarito text default 'B') returns jsonb language sql as $$
+  select (pg_temp.questao('Questão curada de base: variância 4, desvio padrão?', gabarito) - 'tipo')
+    || '{"chave":"teste-base-01","areas":["matematica"],"fontes":["conta conferida em Python"]}'
+$$;
+select pg_temp.confere(public.semear_questoes(jsonb_build_array(pg_temp.curada())) = 1, 'semeia uma');
+create temp table c1 as select id from public.questoes where chave = 'teste-base-01';
+grant select on c1 to authenticated;
+select pg_temp.confere((select situacao = 'publica' and origem = 'curada' and tipo is null
+  and areas = '{matematica}' and autor_id is null from public.questoes where id = (select id from c1)),
+  'curada nasce pública, de base, sem autor');
+select pg_temp.como(pg_temp.gente(7));
+set local role authenticated;
+select pg_temp.confere((select count(*) = 1 from public.questoes
+  where tipo is null and areas && '{matematica,logica}' and id = (select id from c1)),
+  'aluno acha a de base pela área');
+do $$ begin
+  perform public.semear_questoes('[]'::jsonb);
+  raise exception 'FALHOU: aluno semeou';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+-- a turma contesta: a curada não sai, fica para revisar
+select pg_temp.responder(n, (select id from c1), 'D') from generate_series(21, 30) n;
+select pg_temp.confere((select situacao = 'publica' and revisar from public.questoes where id = (select id from c1)),
+  'curada contestada fica pública e marcada para revisar');
+-- semear de novo com outro gabarito: mesmo id, contagem zerada, revisão limpa
+select public.semear_questoes(jsonb_build_array(pg_temp.curada('D')));
+select pg_temp.confere((select id = (select id from c1) and gabarito = 'D' and respostas_n = 0
+  and marcadas = '{}'::jsonb and not revisar from public.questoes where chave = 'teste-base-01'),
+  'semear de novo mantém o id e zera a contagem se o gabarito mudou');
+do $$ begin
+  perform public.semear_questoes(jsonb_build_array(pg_temp.curada() - 'fontes' || '{"chave":"teste-base-02"}'));
+  raise exception 'FALHOU: curada sem fonte entrou';
+exception when check_violation then null;
+end $$;
+
 -- ---------- apagar a conta ----------
 select pg_temp.como(pg_temp.gente(1));
 set local role authenticated;

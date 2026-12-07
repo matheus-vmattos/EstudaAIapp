@@ -25,6 +25,31 @@ export function chaveDeTexto(t: string | null | undefined): string {
     .toLowerCase()
 }
 
+/** As áreas gerais de uma matéria do edital: o que liga uma questão de base
+ *  (ex.: o nivelamento de Matemática) a matérias de nomes diferentes, como
+ *  "Matemática e Raciocínio Lógico" e "Matemática e suas Tecnologias".
+ *  Matemática Financeira é área própria: não recebe questão de base. */
+export function areasDaMateria(nome: string): string[] {
+  const k = chaveDeTexto(nome)
+  if (/\bmatematica financeira\b/.test(k)) return ['matematica-financeira']
+  const areas: string[] = []
+  if (/\bmatematica\b/.test(k)) areas.push('matematica')
+  if (/\b(logic[ao]|raciocinio)\b/.test(k)) areas.push('logica')
+  if (/\b(estatistica|probabilidade)\b/.test(k)) areas.push('estatistica')
+  return areas
+}
+
+/** O filtro do PostgREST (dentro de .or()) que pega as questões das matérias
+ *  do edital: mesma matéria pelo nome, ou mesma área geral. */
+export function filtroDasMaterias(materias: string[]): string {
+  const chaves = [...new Set(materias.map(chaveDeTexto).filter(Boolean))]
+  const areas = [...new Set(materias.flatMap(areasDaMateria))]
+  // chaves e áreas só têm a–z, 0–9, espaço e hífen: as aspas bastam
+  const partes = [`materia_chave.in.(${chaves.map((c) => `"${c}"`).join(',')})`]
+  if (areas.length) partes.push(`areas.ov.{${areas.join(',')}}`)
+  return partes.join(',')
+}
+
 /** Cebraspe (antigo Cespe) cobra certo/errado; as outras bancas, A–E. */
 export function formatoDaBanca(banca: string | null | undefined): FormatoNoBanco {
   return /\b(cebraspe|cespe)\b/.test(chaveDeTexto(banca)) ? 'certo_errado' : 'multipla'
@@ -48,6 +73,7 @@ export interface QuestaoParaGuardar {
   tipo: TipoDeObjetivo
   formato: FormatoNoBanco
   materia: string
+  areas: string[]
   assunto: string | null
   banca: string | null
   catalogo_id: string | null
@@ -95,6 +121,7 @@ export function paraGuardar(
     tipo: c.tipo,
     formato,
     materia: c.materia,
+    areas: areasDaMateria(c.materia),
     assunto: q.topico?.trim() || null,
     banca: c.banca?.trim() || null,
     catalogo_id: c.catalogoId ?? null,
@@ -116,16 +143,18 @@ export type ResultadoDoEnvio = { i: number; id: string } | { i: number; erro: 'i
 
 /** As colunas que o app lê (autor_id nunca sai na API) */
 export const COLUNAS_DO_BANCO =
-  'id, tipo, formato, materia, materia_chave, assunto, banca, catalogo_id, nivel, enunciado, ' +
+  'id, tipo, formato, materia, materia_chave, areas, assunto, banca, catalogo_id, nivel, enunciado, ' +
   'alternativas, gabarito, resolucao, comentarios, enganos, conceito, habilidade, origem, ' +
   'situacao, respostas_n, acertos_n'
 
 export interface LinhaDoBanco {
   id: string
-  tipo: TipoDeObjetivo
+  /** null: serve a qualquer objetivo (ex.: o nivelamento) */
+  tipo: TipoDeObjetivo | null
   formato: FormatoNoBanco
   materia: string
   materia_chave: string
+  areas: string[]
   assunto: string | null
   banca: string | null
   catalogo_id: string | null
@@ -145,9 +174,13 @@ export interface LinhaDoBanco {
 }
 
 /** A questão do banco compartilhado como questão do app. A matéria ganha o
- *  nome que ela tem no edital do aluno (o banco junta pela chave). */
+ *  nome que ela tem no edital do aluno: a de mesmo nome ou, se não houver, a
+ *  primeira da mesma área. */
 export function daLinha(l: LinhaDoBanco, materiasDoEdital: string[]): QuestaoDoBanco {
-  const nome = materiasDoEdital.find((m) => chaveDeTexto(m) === l.materia_chave) ?? l.materia
+  const nome =
+    materiasDoEdital.find((m) => chaveDeTexto(m) === l.materia_chave) ??
+    materiasDoEdital.find((m) => areasDaMateria(m).some((a) => l.areas?.includes(a))) ??
+    l.materia
   const letras = l.formato === 'certo_errado' ? LETRAS_CERTO_ERRADO : LETRAS_MULTIPLA
   return {
     id: l.id,

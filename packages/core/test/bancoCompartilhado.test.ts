@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { juntarBanco, type QuestaoDoBanco } from '../src/banco'
 import {
+  areasDaMateria,
   chaveDeTexto,
   daLinha,
+  filtroDasMaterias,
   formatoDaBanca,
   paraGuardar,
   type LinhaDoBanco
@@ -23,6 +25,27 @@ describe('chaveDeTexto (igual a public.chave_de_texto)', () => {
 
   it('junta grafias diferentes da mesma matéria', () => {
     expect(chaveDeTexto('Conhecimentos Bancários')).toBe(chaveDeTexto('CONHECIMENTOS BANCARIOS'))
+  })
+})
+
+describe('áreas das matérias', () => {
+  it('liga os nomes dos editais às áreas gerais', () => {
+    expect(areasDaMateria('Matemática e Raciocínio Lógico')).toEqual(['matematica', 'logica'])
+    expect(areasDaMateria('Matemática e suas Tecnologias')).toEqual(['matematica'])
+    expect(areasDaMateria('Raciocínio Lógico-Quantitativo')).toEqual(['logica'])
+    expect(areasDaMateria('Probabilidade e Estatística')).toEqual(['estatistica'])
+    expect(areasDaMateria('Português')).toEqual([])
+  })
+
+  it('Matemática Financeira não recebe questão de Matemática básica', () => {
+    expect(areasDaMateria('Matemática Financeira')).toEqual(['matematica-financeira'])
+  })
+
+  it('o filtro pega pelo nome ou pela área', () => {
+    expect(filtroDasMaterias(['Português', 'Matemática e Raciocínio Lógico', 'Português'])).toBe(
+      'materia_chave.in.("portugues","matematica e raciocinio logico"),areas.ov.{matematica,logica}'
+    )
+    expect(filtroDasMaterias(['Português'])).toBe('materia_chave.in.("portugues")')
   })
 })
 
@@ -124,6 +147,7 @@ const LINHA: LinhaDoBanco = {
   formato: 'multipla',
   materia: 'MATEMÁTICA FINANCEIRA',
   materia_chave: 'matematica financeira',
+  areas: ['matematica-financeira'],
   assunto: 'Juros compostos',
   banca: 'FCC',
   catalogo_id: 'banestes-tb-2026',
@@ -151,6 +175,14 @@ describe('daLinha', () => {
     expect(q).toMatchObject({ situacao: 'em_teste', respondidaPor: 12, acertosDeTodos: 9 })
     expect(q.enganos).toEqual({ A: 'usou juros simples' })
     expect(q.comentarios).toBeUndefined()
+  })
+
+  it('questão de base vai para a matéria da mesma área', () => {
+    const base = { ...LINHA, tipo: null, materia: 'Matemática', materia_chave: 'matematica', areas: ['matematica'] }
+    expect(daLinha(base, ['Português', 'Matemática e Raciocínio Lógico', 'Matemática Financeira']).materia).toBe(
+      'Matemática e Raciocínio Lógico'
+    )
+    expect(daLinha(base, ['Matemática e suas Tecnologias']).materia).toBe('Matemática e suas Tecnologias')
   })
 
   it('certo/errado mostra só C e E', () => {

@@ -8,8 +8,9 @@
 --             mais marcada
 --   retirada  denunciada, ou a turma marca outra letra mais que o gabarito
 -- O conteúdo curado do dono (conteudo/ do app de PC) continua no GitHub e não
--- passa por aqui. Questões curadas ou de prova oficial que entrarem nesta
--- tabela nunca saem sozinhas: ficam marcadas para revisar.
+-- passa por aqui. Questões curadas (semear_questoes, ex.: o nivelamento de
+-- Matemática e Lógica) ou de prova oficial nunca saem sozinhas: ficam
+-- marcadas para revisar.
 
 -- ---------- chave de texto: sem acento, minúscula, só letras e números ----------
 -- A mesma regra de chaveDeTexto() em packages/core/src/bancoCompartilhado.ts.
@@ -49,6 +50,16 @@ language sql immutable parallel safe set search_path = '' as $$
   end, false)
 $$;
 
+-- áreas gerais da questão (ex.: {matematica, logica}): o que liga uma questão
+-- de base às matérias de editais diferentes
+create function public.areas_validas(a text[]) returns boolean
+language sql immutable parallel safe set search_path = '' as $$
+  select cardinality(a) = 0 or (
+    cardinality(a) <= 5
+    and coalesce(array_to_string(a, ',') ~ '^[a-z][a-z-]{1,40}(,[a-z][a-z-]{1,40})*$', false)
+  )
+$$;
+
 -- um objeto { letra: texto } pequeno (comentários e enganos por letra)
 create function public.textos_por_letra(j jsonb) returns boolean
 language sql immutable parallel safe set search_path = '' as $$
@@ -63,11 +74,13 @@ $$;
 
 create table public.questoes (
   id uuid primary key default gen_random_uuid(),
-  -- a quem serve: tipo de objetivo, formato da prova e matéria
-  tipo public.tipo_objetivo not null,
+  -- a quem serve: tipo de objetivo (null: qualquer um), formato da prova,
+  -- matéria e áreas gerais
+  tipo public.tipo_objetivo,
   formato public.formato_da_questao not null,
   materia text not null check (char_length(materia) between 1 and 200),
   materia_chave text generated always as (public.chave_de_texto(materia)) stored,
+  areas text[] not null default '{}' check (public.areas_validas(areas)),
   assunto text check (char_length(assunto) <= 300),
   banca text check (char_length(banca) <= 100),
   -- de qual concurso do catálogo veio (ex.: 'banestes-tb-2026'): junta a turma
@@ -92,6 +105,8 @@ create table public.questoes (
   autor_id uuid references auth.users (id) on delete set null,
   -- a mesma questão gerada duas vezes vira uma só
   impressao text not null unique,
+  -- nome fixo da curada (ex.: 'nivelamento-mat-01'): atualizar não muda o id
+  chave text unique check (chave ~ '^[a-z0-9-]{3,80}$'),
   -- contagem da primeira resposta de cada pessoa
   respostas_n int not null default 0,
   acertos_n int not null default 0,
@@ -102,9 +117,14 @@ create table public.questoes (
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
   constraint bem_formada check (public.questao_bem_formada(formato, alternativas, gabarito)),
-  constraint privada_tem_autor check (situacao <> 'privada' or autor_id is not null)
+  constraint privada_tem_autor check (situacao <> 'privada' or autor_id is not null),
+  -- a do aluno sempre diz para qual tipo de objetivo foi gerada
+  constraint do_aluno_tem_tipo check (origem <> 'ia_do_aluno' or tipo is not null),
+  constraint curada_tem_fonte check (origem = 'ia_do_aluno' or cardinality(fontes) > 0)
 );
-create index questoes_por_materia on public.questoes (tipo, formato, materia_chave)
+create index questoes_por_materia on public.questoes (formato, materia_chave)
+  where situacao <> 'retirada';
+create index questoes_por_area on public.questoes using gin (areas)
   where situacao <> 'retirada';
 create index questoes_por_autor on public.questoes (autor_id) where autor_id is not null;
 create trigger marcar_atualizado before update on public.questoes
@@ -116,7 +136,7 @@ create policy "todos leem as abertas, o autor as dele" on public.questoes for se
 -- escrever, só pelas funções abaixo
 revoke all on public.questoes from anon, authenticated;
 grant select (
-  id, tipo, formato, materia, materia_chave, assunto, banca, catalogo_id, nivel, enunciado, alternativas,
+  id, tipo, formato, materia, materia_chave, areas, assunto, banca, catalogo_id, nivel, enunciado, alternativas,
   gabarito, resolucao, comentarios, enganos, conceito, habilidade, fontes, origem, situacao,
   respostas_n, acertos_n, marcadas, denuncias_n, criado_em
 ) on public.questoes to authenticated;
@@ -298,13 +318,14 @@ begin
         continue;
       end if;
       insert into public.questoes (
-        tipo, formato, materia, assunto, banca, catalogo_id, nivel, enunciado, alternativas, gabarito,
+        tipo, formato, materia, areas, assunto, banca, catalogo_id, nivel, enunciado, alternativas, gabarito,
         resolucao, comentarios, enganos, conceito, habilidade, origem, situacao, autor_id,
         impressao
       ) values (
         (item ->> 'tipo')::public.tipo_objetivo,
         (item ->> 'formato')::public.formato_da_questao,
         trim(item ->> 'materia'),
+        coalesce(array(select jsonb_array_elements_text(item -> 'areas')), '{}'),
         nullif(trim(item ->> 'assunto'), ''),
         nullif(trim(item ->> 'banca'), ''),
         nullif(trim(item ->> 'catalogo_id'), ''),
@@ -332,6 +353,62 @@ begin
   end loop;
   return saida;
 end $$;
+
+-- ---------- semear o conteúdo curado (só o dono do banco, fora da API) ----------
+-- Recebe a lista do arquivo supabase/semente/*.json. Cada questão tem uma
+-- chave fixa: semear de novo atualiza o texto sem mudar o id (as respostas
+-- continuam valendo). Se o gabarito mudar, a contagem recomeça. Tudo ou nada.
+create function public.semear_questoes(lote jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  item jsonb;
+  n int := 0;
+begin
+  for item in select value from jsonb_array_elements(lote) loop
+    insert into public.questoes as q (
+      chave, tipo, formato, materia, areas, assunto, banca, catalogo_id, nivel, enunciado,
+      alternativas, gabarito, resolucao, comentarios, enganos, conceito, habilidade, fontes,
+      origem, situacao, impressao
+    ) values (
+      item ->> 'chave',
+      (item ->> 'tipo')::public.tipo_objetivo,
+      (item ->> 'formato')::public.formato_da_questao,
+      item ->> 'materia',
+      array(select jsonb_array_elements_text(coalesce(item -> 'areas', '[]'))),
+      item ->> 'assunto',
+      item ->> 'banca',
+      item ->> 'catalogo_id',
+      item ->> 'nivel',
+      item ->> 'enunciado',
+      item -> 'alternativas',
+      item ->> 'gabarito',
+      item ->> 'resolucao',
+      item -> 'comentarios',
+      item -> 'enganos',
+      item ->> 'conceito',
+      item ->> 'habilidade',
+      array(select jsonb_array_elements_text(item -> 'fontes')),
+      coalesce((item ->> 'origem')::public.origem_da_questao, 'curada'),
+      'publica',
+      md5('curada|' || (item ->> 'chave'))
+    )
+    on conflict (chave) do update set
+      tipo = excluded.tipo, formato = excluded.formato, materia = excluded.materia,
+      areas = excluded.areas, assunto = excluded.assunto, banca = excluded.banca,
+      catalogo_id = excluded.catalogo_id, nivel = excluded.nivel,
+      enunciado = excluded.enunciado, alternativas = excluded.alternativas,
+      gabarito = excluded.gabarito, resolucao = excluded.resolucao,
+      comentarios = excluded.comentarios, enganos = excluded.enganos,
+      conceito = excluded.conceito, habilidade = excluded.habilidade,
+      fontes = excluded.fontes, origem = excluded.origem, situacao = 'publica', revisar = false,
+      respostas_n = case when q.gabarito = excluded.gabarito then q.respostas_n else 0 end,
+      acertos_n = case when q.gabarito = excluded.gabarito then q.acertos_n else 0 end,
+      marcadas = case when q.gabarito = excluded.gabarito then q.marcadas else '{}'::jsonb end;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.semear_questoes(jsonb) from public, anon, authenticated;
 
 revoke all on function public.guardar_questoes(jsonb) from public, anon;
 grant execute on function public.guardar_questoes(jsonb) to authenticated;
