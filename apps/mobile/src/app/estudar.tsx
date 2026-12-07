@@ -3,7 +3,7 @@ import { Redirect, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Fundo } from '../componentes/Fundo'
 import { Icone } from '../componentes/Icone'
@@ -47,9 +47,30 @@ function Sessao(): React.JSX.Element {
   const [ouvindo, setOuvindo] = useState(sessao!.ouvir)
   const [lendo, setLendo] = useState<Lendo>('questao')
   const [mapa, setMapa] = useState(false)
-  // cronômetro da sessão, que pausa
-  const [decorrido, setDecorrido] = useState(0)
+  // simulado: nada de gabarito até entregar; o tempo da prova corre para baixo
+  const prova = sessao!.prova
+  const [entregue, setEntregue] = useState(false)
+  const emProva = !!prova && !entregue
+  const limite = prova?.minutos ? prova.minutos * 60_000 : null
+  const tempos = useRef<number[]>(questoes.map(() => 0))
+  // cronômetro da sessão, que pausa. Conta pelo relógio, não pelos tiques:
+  // com o celular travado os tiques param, o tempo da prova não
   const [parado, setParado] = useState(false)
+  const [acumulado, setAcumulado] = useState(0)
+  const [desde, setDesde] = useState(() => Date.now())
+  const [agora, setAgora] = useState(() => Date.now())
+  const decorrido = parado ? acumulado : acumulado + Math.max(0, agora - desde)
+  const pausar = (): void => {
+    if (parado) return
+    setAcumulado((a) => a + Math.max(0, Date.now() - desde))
+    setParado(true)
+  }
+  const continuar = (): void => {
+    if (!parado) return
+    setDesde(Date.now())
+    setAgora(Date.now())
+    setParado(false)
+  }
   const inicioDaQuestao = useRef(Date.now())
   const rolagem = useRef<React.ComponentRef<typeof ScrollView>>(null)
 
@@ -65,16 +86,30 @@ function Sessao(): React.JSX.Element {
 
   useEffect(() => {
     if (parado) return
-    const id = setInterval(() => setDecorrido((d) => d + 1000), 1000)
-    return () => clearInterval(id)
+    const id = setInterval(() => setAgora(Date.now()), 1000)
+    // voltou do segundo plano: acerta na hora
+    const volta = AppState.addEventListener('change', (e) => {
+      if (e === 'active') setAgora(Date.now())
+    })
+    return () => {
+      clearInterval(id)
+      volta.remove()
+    }
   }, [parado])
 
   // nova questão: volta a ler do começo (se o fone está ligado)
   useEffect(() => {
+    const k = i
     inicioDaQuestao.current = Date.now()
+    // no simulado, soma o tempo de cada visita à questão
+    const comeco = Date.now()
+    const somar = (): void => {
+      tempos.current[k] += Date.now() - comeco
+    }
     setLendo('questao')
     if (ouvindo) leitor.falar(falasDaQuestao(questoes[i]))
     else leitor.parar()
+    return somar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i])
 
@@ -110,6 +145,27 @@ function Sessao(): React.JSX.Element {
     }
   }
 
+  const entregar = (): void => {
+    if (!emProva) return
+    tempos.current[i] += Date.now() - inicioDaQuestao.current
+    inicioDaQuestao.current = Date.now()
+    setEntregue(true)
+    pausar()
+    setConferidas(questoes.map(() => true))
+    // em branco não vai para o banco (não há letra); no placar, conta como erro
+    questoes.forEach((x, k) => {
+      const m = marcadas[k]
+      if (m) void responder(x, m, tempos.current[k] / 1000)
+    })
+    setMapa(true)
+  }
+
+  // acabou o tempo: entrega sozinho
+  useEffect(() => {
+    if (emProva && limite !== null && decorrido >= limite) entregar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decorrido])
+
   const ouvirResolucao = (): void => {
     setOuvindo(true)
     setLendo('resolucao')
@@ -132,7 +188,9 @@ function Sessao(): React.JSX.Element {
     else router.replace('/')
   }
 
-  const respondidas = conferidas.filter(Boolean).length
+  // no simulado conta o que foi marcado; no treino, o que foi conferido
+  const respondidas = prova ? marcadas.filter(Boolean).length : conferidas.filter(Boolean).length
+  const certas = questoes.filter((x, k) => marcadas[k] === x.gabarito).length
   const certa = marcada === q.gabarito
   const engano = conferida && !certa && marcada ? q.comentarios?.[marcada] : undefined
 
@@ -175,11 +233,13 @@ function Sessao(): React.JSX.Element {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={parado ? 'Continuar o cronômetro' : 'Pausar o cronômetro'}
-              onPress={() => setParado((p) => !p)}
+              onPress={parado ? continuar : pausar}
               style={estilos.cronometro}
             >
               <Numero tom={parado ? 'fraco' : 'destaque'} brilha={!parado} style={{ fontSize: 15 }}>
-                {relogio(decorrido)}
+                {limite !== null && !entregue
+                  ? relogio(Math.max(0, limite - decorrido))
+                  : relogio(limite !== null ? Math.min(decorrido, limite) : decorrido)}
               </Numero>
             </Pressable>
           </View>
@@ -389,7 +449,7 @@ function Sessao(): React.JSX.Element {
               <Icone nome="voltar" cor={t.texto} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              {conferida ? (
+              {conferida || emProva ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setMapa(true)}
@@ -431,36 +491,39 @@ function Sessao(): React.JSX.Element {
             <View style={estilos.cabecalhoDoMapa}>
               <Rotulo style={{ fontSize: 15 }}>Questões</Rotulo>
               <Numero tom="fraco">
-                {respondidas} respondidas · {questoes.length - respondidas} em branco
+                {prova && entregue
+                  ? `${certas} certas de ${questoes.length}`
+                  : `${respondidas} respondidas · ${questoes.length - respondidas} em branco`}
               </Numero>
             </View>
-            <View style={estilos.grade}>
+            <ScrollView style={estilos.rolagemDaGrade} contentContainerStyle={estilos.grade}>
               {questoes.map((x, k) => {
                 const feita = conferidas[k]
                 const acertou = feita && marcadas[k] === x.gabarito
+                const marcou = emProva && !!marcadas[k]
                 const cor = feita
                   ? acertou
                     ? t.verde
                     : t.vermelho
-                  : k === i
+                  : k === i || marcou
                     ? t.destaque
                     : t.medio
                 return (
                   <Pressable
                     key={x.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Questão ${k + 1}${feita ? (acertou ? ', certa' : ', errada') : ''}`}
+                    accessibilityLabel={`Questão ${k + 1}${feita ? (acertou ? ', certa' : ', errada') : marcou ? `, marcou ${marcadas[k]}` : ''}`}
                     onPress={() => ir(k)}
                     style={[
                       estilos.celula,
                       {
-                        borderColor: feita || k === i ? cor : t.borda,
+                        borderColor: feita || k === i || marcou ? cor : t.borda,
                         borderWidth: k === i ? 1.5 : 1,
                         backgroundColor: feita
                           ? acertou
                             ? t.verdeFundo
                             : t.vermelhoFundo
-                          : k === i
+                          : k === i || marcou
                             ? t.destaqueFundo
                             : 'transparent'
                       }
@@ -470,14 +533,25 @@ function Sessao(): React.JSX.Element {
                   </Pressable>
                 )
               })}
-            </View>
-            <Botao
-              titulo="Terminar sessão"
-              aoTocar={() => {
-                setMapa(false)
-                sair()
-              }}
-            />
+            </ScrollView>
+            {emProva ? (
+              <>
+                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+                  {questoes.length - respondidas
+                    ? `${questoes.length - respondidas} em branco: contam como erro.`
+                    : 'Todas marcadas. Depois de entregar, você vê o gabarito e a resolução.'}
+                </Texto>
+                <Botao titulo="Entregar simulado" aoTocar={entregar} />
+              </>
+            ) : (
+              <Botao
+                titulo="Terminar sessão"
+                aoTocar={() => {
+                  setMapa(false)
+                  sair()
+                }}
+              />
+            )}
           </View>
         </View>
       </Modal>
@@ -602,7 +676,9 @@ const estilos = StyleSheet.create({
     gap: 14,
     width: '100%',
     maxWidth: 720,
-    alignSelf: 'center'
+    alignSelf: 'center',
+    // o simulado completo (70) não cabe em celular pequeno: a grade rola
+    maxHeight: '92%'
   },
   alca: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
   cabecalhoDoMapa: {
@@ -610,6 +686,7 @@ const estilos = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'baseline'
   },
+  rolagemDaGrade: { flexGrow: 0, flexShrink: 1 },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   celula: {
     width: '14.5%',
