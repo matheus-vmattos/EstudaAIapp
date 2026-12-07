@@ -46,6 +46,14 @@ que continua separado e intocado.
   Esquema só por migração em `supabase/migrations/` (nunca à mão no painel).
   RLS em toda tabela: cada usuário só as próprias linhas. `perfis.plano` só o
   servidor muda. Áudios no Storage, bucket `audios/<user_id>/...`.
+- Exceção: `public.questoes`, o banco compartilhado. Todos leem as em teste e
+  as públicas; escrever, só por `guardar_questoes()`; as regras de qualidade
+  (privada → em teste → pública, ou retirada) moram no banco. Quem gerou
+  (`autor_id`) nunca sai na API. O conteúdo curado (conteudo/ do app de PC)
+  continua no GitHub e não passa por essa tabela.
+- Migração nova: teste em `supabase/testes/` e `supabase/testes/rodar.sh`
+  (Postgres local; roda no CI). Antes de aplicar, ensaie no banco real numa
+  transação desfeita (`begin; <migração>; <teste>; rollback;`).
 - O projeto `jkmgrwtsdusrwbkuvovm` (painelfin) guarda os dados do app pessoal
   do Matheus: nunca alterar nem apagar. Importar de lá só como cópia.
 - Chave publicável pode ir no app; chave secreta/service_role nunca.

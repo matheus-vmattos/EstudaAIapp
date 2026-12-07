@@ -20,3 +20,23 @@ jobs:
       - name: Build web
         run: npx expo export --platform web --output-dir dist
         working-directory: apps/mobile
+
+  banco:
+    # as migrações num Postgres 17 (o do Supabase) e os testes de supabase/testes
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: supabase/testes/rodar.sh
