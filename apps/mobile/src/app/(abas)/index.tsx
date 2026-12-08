@@ -9,7 +9,7 @@ import {
 } from '@estudaai/core/proximoPasso'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { Icone } from '../../componentes/Icone'
 import { Botao, Painel } from '../../componentes/Painel'
@@ -17,6 +17,7 @@ import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useAtualizacao } from '../../dados/atualizacao'
 import { useEstudo } from '../../dados/Estudo'
+import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
 import type { Preferencia } from '../../tema/TemaProvider'
 import { useTema } from '../../tema/TemaProvider'
@@ -257,6 +258,7 @@ const TEMAS: { valor: Preferencia; nome: string }[] = [
 function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): React.JSX.Element {
   const { t, preferencia, mudarPreferencia } = useTema()
   const { sessao, sair } = useSessao()
+  const { compartilha, mudarCompartilha } = useGerar()
   const router = useRouter()
   const abrir = (rota: '/termos' | '/privacidade' | '/apagar-conta'): void => {
     fechar()
@@ -282,6 +284,20 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
               <Radio marcada={preferencia === x.valor} />
             </Opcao>
           ))}
+          <Rotulo style={{ marginTop: 6 }}>Questões da sua IA</Rotulo>
+          <View style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}>
+            <Texto style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
+              Compartilhar as que passarem na conferência, sem o seu nome, com quem estuda o mesmo
+              edital
+            </Texto>
+            <Switch
+              accessibilityLabel="Compartilhar as questões da sua IA com quem estuda o mesmo edital"
+              value={compartilha !== false}
+              disabled={compartilha === null}
+              onValueChange={(v) => void mudarCompartilha(v)}
+              trackColor={{ true: t.destaque, false: t.trilho }}
+            />
+          </View>
           <Painel style={{ padding: 0 }}>
             <Pressable
               accessibilityRole="button"
@@ -429,6 +445,16 @@ const estilos = StyleSheet.create({
     borderWidth: 1
   },
   veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  compartilhar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1
+  },
   folha: {
     borderTopLeftRadius: RAIO.cartao,
     borderTopRightRadius: RAIO.cartao,

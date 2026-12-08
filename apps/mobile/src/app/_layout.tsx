@@ -3,12 +3,14 @@ import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
+import { ShareIntentProvider } from 'expo-share-intent'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Texto } from '../componentes/Texto'
 import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
+import { GerarProvider } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
@@ -74,14 +76,19 @@ export default function RootLayout(): React.JSX.Element | null {
   })
   if (!prontas) return null
   return (
-    <TemaProvider>
-      <SessaoProvider>
-        <EstudoProvider>
-          <CartoesProvider>
-            <Pilha />
-          </CartoesProvider>
-        </EstudoProvider>
-      </SessaoProvider>
-    </TemaProvider>
+    // link compartilhado de outro app (YouTube, navegador): vira um link guardado
+    <ShareIntentProvider>
+      <TemaProvider>
+        <SessaoProvider>
+          <EstudoProvider>
+            <GerarProvider>
+              <CartoesProvider>
+                <Pilha />
+              </CartoesProvider>
+            </GerarProvider>
+          </EstudoProvider>
+        </SessaoProvider>
+      </TemaProvider>
+    </ShareIntentProvider>
   )
 }

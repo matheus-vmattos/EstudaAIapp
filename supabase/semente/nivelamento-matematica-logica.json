@@ -1,0 +1,1553 @@
+{
+  "nome": "Nivelamento: Matemática básica e Raciocínio Lógico",
+  "fontes": [
+    "Contas conferidas em Python (supabase/semente/nivelamento.py)",
+    "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+  ],
+  "questoes": [
+    {
+      "chave": "nivelamento-mat-01",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Operações com frações",
+      "nivel": "facil",
+      "enunciado": "O resultado de 2/3 + 1/4 é",
+      "alternativas": {
+        "A": "1/6",
+        "B": "1/4",
+        "C": "3/7",
+        "D": "11/12",
+        "E": "11/7"
+      },
+      "gabarito": "D",
+      "resolucao": "Para somar frações, primeiro deixe os denominadores iguais (mmc de 3 e 4 = 12).\n2/3 = 8/12 e 1/4 = 3/12.\n8/12 + 3/12 = 11/12.",
+      "comentarios": {
+        "A": "É 2/3 × 1/4: multiplicou em vez de somar.",
+        "B": "É 3/12: somou os numeradores (2 + 1) e multiplicou os denominadores.",
+        "C": "Somou numerador com numerador e denominador com denominador, o que não vale.",
+        "D": "Certa: 8/12 + 3/12 = 11/12.",
+        "E": "Acertou o numerador (8 + 3) mas somou os denominadores (3 + 4)."
+      },
+      "enganos": {
+        "A": "multiplicou as frações",
+        "B": "somou só os numeradores",
+        "C": "somou em cima e embaixo",
+        "E": "somou os denominadores"
+      },
+      "conceito": "Só se somam numeradores quando os denominadores são iguais. Com denominadores diferentes, troque cada fração por uma equivalente com o mesmo denominador (o mmc).",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-02",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Operações com frações",
+      "nivel": "facil",
+      "enunciado": "Um tanque está com 3/5 da sua capacidade ocupados. Foi usado 1/3 da água que havia no tanque. A fração da capacidade total que continua ocupada é",
+      "alternativas": {
+        "A": "1/5",
+        "B": "4/15",
+        "C": "2/5",
+        "D": "2/3",
+        "E": "4/5"
+      },
+      "gabarito": "C",
+      "resolucao": "Usou 1/3 do que havia, então sobraram 2/3 do que havia.\n2/3 de 3/5 = 2/3 × 3/5 = 6/15 = 2/5.",
+      "comentarios": {
+        "A": "É a parte que foi usada (1/3 de 3/5), não a que sobrou.",
+        "B": "É 3/5 − 1/3: tirou 1/3 do tanque inteiro, mas o 1/3 é do que havia.",
+        "C": "Certa: sobraram 2/3 de 3/5, que é 2/5.",
+        "D": "É a parte do que havia que sobrou, não a parte da capacidade total.",
+        "E": "É 1 − 1/5: tratou o tanque como se estivesse cheio."
+      },
+      "enganos": {
+        "A": "deu a parte usada",
+        "B": "tirou 1/3 do total, não do que havia",
+        "D": "esqueceu de multiplicar por 3/5",
+        "E": "achou que o tanque estava cheio"
+      },
+      "conceito": "\"Fração de uma fração\" é multiplicação: 2/3 de 3/5 é 2/3 × 3/5. Leia com atenção se a fração é do total ou do que havia.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-03",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Números decimais",
+      "nivel": "facil",
+      "enunciado": "O resultado de 0,3 × 0,2 é",
+      "alternativas": {
+        "A": "0,006",
+        "B": "0,06",
+        "C": "0,5",
+        "D": "0,6",
+        "E": "6"
+      },
+      "gabarito": "B",
+      "resolucao": "Multiplique sem as vírgulas: 3 × 2 = 6.\nOs fatores têm 1 + 1 = 2 casas decimais, então o resultado tem 2 casas: 0,06.",
+      "comentarios": {
+        "A": "Colocou uma casa decimal a mais: são só 2.",
+        "B": "Certa: 6 com 2 casas decimais.",
+        "C": "É 0,3 + 0,2: somou em vez de multiplicar.",
+        "D": "Deixou só 1 casa decimal, mas são 2.",
+        "E": "Esqueceu as casas decimais."
+      },
+      "enganos": {
+        "A": "contou casas decimais a mais",
+        "C": "somou em vez de multiplicar",
+        "D": "contou só uma casa decimal",
+        "E": "esqueceu a vírgula"
+      },
+      "conceito": "Na multiplicação de decimais, o número de casas decimais do resultado é a soma das casas decimais dos fatores.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-04",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Números decimais",
+      "nivel": "facil",
+      "enunciado": "O resultado de 2,5 ÷ 0,5 é",
+      "alternativas": {
+        "A": "0,05",
+        "B": "0,5",
+        "C": "1,25",
+        "D": "5",
+        "E": "50"
+      },
+      "gabarito": "D",
+      "resolucao": "Multiplique os dois números por 10 para tirar a vírgula do divisor: 25 ÷ 5.\n25 ÷ 5 = 5.",
+      "comentarios": {
+        "A": "Colocou a vírgula no lugar errado.",
+        "B": "Dividir por 0,5 aumenta o número: o resultado tem que ser maior que 2,5.",
+        "C": "É 2,5 × 0,5: multiplicou em vez de dividir.",
+        "D": "Certa: 25 ÷ 5 = 5.",
+        "E": "Multiplicou só o dividendo por 10 (25 ÷ 0,5), ou o divisor por 100."
+      },
+      "enganos": {
+        "A": "errou a posição da vírgula",
+        "B": "achou que dividir sempre diminui",
+        "C": "multiplicou em vez de dividir",
+        "E": "tirou a vírgula de um número só"
+      },
+      "conceito": "Dividir por um número menor que 1 dá um resultado MAIOR que o dividendo. Para dividir decimais, multiplique dividendo e divisor pelo mesmo número até o divisor ficar inteiro.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-05",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Números decimais",
+      "nivel": "facil",
+      "enunciado": "Entre os números 0,5; 0,45; 0,405; 0,54 e 0,504, o MAIOR é",
+      "alternativas": {
+        "A": "0,405",
+        "B": "0,45",
+        "C": "0,5",
+        "D": "0,504",
+        "E": "0,54"
+      },
+      "gabarito": "E",
+      "resolucao": "Complete todos com o mesmo número de casas: 0,500; 0,450; 0,405; 0,540; 0,504.\nAgora compare como inteiros: 540 é o maior. Logo, 0,54.",
+      "comentarios": {
+        "A": "É o menor dos cinco (0,405 < 0,450).",
+        "B": "É 0,450, menor que 0,500.",
+        "C": "É 0,500, menor que 0,504 e 0,540.",
+        "D": "Tem mais algarismos, mas 0,504 < 0,540.",
+        "E": "Certa: 0,540 é o maior."
+      },
+      "enganos": {
+        "A": "leu 405 como maior que 54",
+        "B": "leu 45 como maior que 5",
+        "C": "achou que menos casas é maior",
+        "D": "achou que mais casas é maior"
+      },
+      "conceito": "Para comparar decimais, iguale o número de casas com zeros à direita. Ter mais algarismos depois da vírgula não faz o número ser maior.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-06",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Porcentagem",
+      "nivel": "facil",
+      "enunciado": "Um produto custava R$ 80,00 e teve um aumento de 15%. O novo preço é",
+      "alternativas": {
+        "A": "R$ 68,00",
+        "B": "R$ 80,15",
+        "C": "R$ 92,00",
+        "D": "R$ 95,00",
+        "E": "R$ 120,00"
+      },
+      "gabarito": "C",
+      "resolucao": "15% de 80 = 0,15 × 80 = 12.\nNovo preço: 80 + 12 = R$ 92,00 (ou direto: 80 × 1,15 = 92).",
+      "comentarios": {
+        "A": "É 80 − 12: aplicou desconto em vez de aumento.",
+        "B": "Somou 15 centavos: 15% não é R$ 0,15.",
+        "C": "Certa: 80 × 1,15 = 92.",
+        "D": "Somou R$ 15,00: 15% de 80 é 12, não 15.",
+        "E": "É 80 × 1,5: confundiu 15% com 50%."
+      },
+      "enganos": {
+        "A": "fez desconto em vez de aumento",
+        "B": "somou 15 centavos",
+        "D": "somou 15 reais",
+        "E": "multiplicou por 1,5"
+      },
+      "conceito": "Aumentar p% é multiplicar por (1 + p/100); descontar p% é multiplicar por (1 − p/100).",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-07",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Porcentagem",
+      "nivel": "facil",
+      "enunciado": "O preço de um produto subiu 10% e, depois, o novo preço baixou 10%. Em relação ao preço inicial, o preço final ficou",
+      "alternativas": {
+        "A": "2% menor",
+        "B": "1% menor",
+        "C": "igual",
+        "D": "1% maior",
+        "E": "2% maior"
+      },
+      "gabarito": "B",
+      "resolucao": "Aumento de 10%: × 1,10. Desconto de 10%: × 0,90.\n1,10 × 0,90 = 0,99, ou seja, 99% do preço inicial: 1% menor.",
+      "comentarios": {
+        "A": "Não há 2% a menos: 1,10 × 0,90 = 0,99.",
+        "B": "Certa: 1,10 × 0,90 = 0,99.",
+        "C": "Os 10% de desconto são sobre um valor maior, então tiram mais do que o aumento pôs.",
+        "D": "O desconto foi maior que o aumento em reais, então o preço caiu.",
+        "E": "Não há aumento no fim: o fator é 0,99."
+      },
+      "enganos": {
+        "C": "somou +10% e −10%",
+        "D": "trocou o sinal do resultado"
+      },
+      "conceito": "Porcentagens seguidas se multiplicam, não se somam. O desconto de 10% incide sobre um valor já aumentado, por isso não desfaz o aumento.",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-08",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Razão e proporção",
+      "nivel": "facil",
+      "enunciado": "Em uma turma há 12 meninas e 18 meninos. A razão entre o número de meninas e o número total de alunos é",
+      "alternativas": {
+        "A": "2/5",
+        "B": "3/5",
+        "C": "2/3",
+        "D": "3/2",
+        "E": "5/2"
+      },
+      "gabarito": "A",
+      "resolucao": "Total: 12 + 18 = 30 alunos.\nMeninas / total = 12/30 = 2/5.",
+      "comentarios": {
+        "A": "Certa: 12/30 = 2/5.",
+        "B": "É meninos/total (18/30).",
+        "C": "É meninas/meninos (12/18), mas a pergunta é sobre o total.",
+        "D": "É meninos/meninas (18/12).",
+        "E": "É total/meninas: a ordem ficou invertida."
+      },
+      "enganos": {
+        "B": "usou os meninos",
+        "C": "comparou com a outra parte, não com o total",
+        "D": "comparou meninos com meninas",
+        "E": "inverteu a razão"
+      },
+      "conceito": "Razão \"entre A e B\" é A/B, na ordem em que aparece. Confira se a comparação é com o total ou com a outra parte.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-09",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Razão e proporção",
+      "nivel": "facil",
+      "enunciado": "R$ 600,00 serão divididos entre Ana e Bruno na razão de 1 para 2, nessa ordem. Bruno receberá",
+      "alternativas": {
+        "A": "R$ 150,00",
+        "B": "R$ 200,00",
+        "C": "R$ 300,00",
+        "D": "R$ 360,00",
+        "E": "R$ 400,00"
+      },
+      "gabarito": "E",
+      "resolucao": "A razão 1 para 2 divide o total em 1 + 2 = 3 partes iguais: 600 ÷ 3 = 200.\nBruno fica com 2 partes: 2 × 200 = R$ 400,00.",
+      "comentarios": {
+        "A": "É 600 ÷ 4: não há 4 partes na razão 1 para 2.",
+        "B": "É a parte de Ana (1 parte de 200).",
+        "C": "É metade: dividiu igualmente, ignorando a razão.",
+        "D": "É 60% de 600; Bruno recebe 2/3 do total, não 60%.",
+        "E": "Certa: 2 partes de R$ 200,00."
+      },
+      "enganos": {
+        "B": "deu a parte da outra pessoa",
+        "C": "dividiu ao meio"
+      },
+      "conceito": "Dividir em partes proporcionais: some as partes da razão, ache quanto vale uma parte e multiplique pelas partes de cada um.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-10",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Regra de três simples",
+      "nivel": "facil",
+      "enunciado": "Se 3 kg de um produto custam R$ 12,60, então 5 kg do mesmo produto custam",
+      "alternativas": {
+        "A": "R$ 7,56",
+        "B": "R$ 14,60",
+        "C": "R$ 17,60",
+        "D": "R$ 21,00",
+        "E": "R$ 63,00"
+      },
+      "gabarito": "D",
+      "resolucao": "O preço do quilo é 12,60 ÷ 3 = 4,20.\n5 kg: 5 × 4,20 = R$ 21,00.",
+      "comentarios": {
+        "A": "É 12,60 × 3 ÷ 5: montou a regra de três invertida.",
+        "B": "Somou R$ 2,00 porque são 2 kg a mais, sem calcular o preço do quilo.",
+        "C": "Somou 5 ao preço: misturou quilos com reais.",
+        "D": "Certa: 5 × 4,20 = 21.",
+        "E": "É 12,60 × 5: esqueceu de dividir por 3."
+      },
+      "enganos": {
+        "A": "tratou como inversamente proporcional",
+        "B": "somou em vez de multiplicar",
+        "E": "esqueceu de dividir pelo 3"
+      },
+      "conceito": "Grandezas diretamente proporcionais: se uma aumenta, a outra aumenta na mesma razão. Ache o valor de 1 unidade e multiplique.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-11",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Regra de três simples",
+      "nivel": "facil",
+      "enunciado": "4 máquinas iguais fazem um serviço em 15 horas. Trabalhando no mesmo ritmo, 6 dessas máquinas fariam o mesmo serviço em",
+      "alternativas": {
+        "A": "9 horas",
+        "B": "10 horas",
+        "C": "13 horas",
+        "D": "17 horas",
+        "E": "22,5 horas"
+      },
+      "gabarito": "B",
+      "resolucao": "Mais máquinas, menos horas: as grandezas são inversamente proporcionais.\nO serviço vale 4 × 15 = 60 horas-máquina.\nCom 6 máquinas: 60 ÷ 6 = 10 horas.",
+      "comentarios": {
+        "A": "Tirou 6 horas: não existe essa relação de subtração.",
+        "B": "Certa: 60 horas-máquina ÷ 6 máquinas.",
+        "C": "Tirou 2 horas porque são 2 máquinas a mais.",
+        "D": "Mais máquinas não podem levar mais tempo.",
+        "E": "É 15 × 6 ÷ 4: tratou como diretamente proporcional."
+      },
+      "enganos": {
+        "C": "subtraiu em vez de dividir",
+        "D": "aumentou o tempo com mais máquinas",
+        "E": "tratou como diretamente proporcional"
+      },
+      "conceito": "Em grandezas inversamente proporcionais, o produto fica constante. Antes de montar a regra de três, pergunte: se uma aumenta, a outra aumenta ou diminui?",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-12",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Potenciação e radiciação",
+      "nivel": "facil",
+      "enunciado": "O valor de 2³ × 2² é",
+      "alternativas": {
+        "A": "5",
+        "B": "12",
+        "C": "32",
+        "D": "64",
+        "E": "1.024"
+      },
+      "gabarito": "C",
+      "resolucao": "Multiplicação de potências de mesma base: conserva a base e soma os expoentes.\n2³ × 2² = 2⁵ = 32 (ou 8 × 4 = 32).",
+      "comentarios": {
+        "A": "É só a soma dos expoentes; falta calcular 2⁵.",
+        "B": "É 2³ + 2² = 8 + 4: somou em vez de multiplicar.",
+        "C": "Certa: 2⁵ = 32.",
+        "D": "É 2⁶: multiplicou os expoentes, regra da potência de potência.",
+        "E": "É 4⁵: multiplicou as bases e somou os expoentes."
+      },
+      "enganos": {
+        "A": "parou na soma dos expoentes",
+        "B": "somou as potências",
+        "D": "multiplicou os expoentes",
+        "E": "multiplicou as bases"
+      },
+      "conceito": "aᵐ × aⁿ = aᵐ⁺ⁿ. Os expoentes se somam na multiplicação e se multiplicam na potência de potência: (aᵐ)ⁿ = aᵐ·ⁿ.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-13",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Potenciação e radiciação",
+      "nivel": "facil",
+      "enunciado": "O valor de √(16 + 9) é",
+      "alternativas": {
+        "A": "3",
+        "B": "5",
+        "C": "7",
+        "D": "12,5",
+        "E": "25"
+      },
+      "gabarito": "B",
+      "resolucao": "Resolva primeiro o que está dentro da raiz: 16 + 9 = 25.\n√25 = 5.",
+      "comentarios": {
+        "A": "É só √9.",
+        "B": "Certa: √25 = 5.",
+        "C": "É √16 + √9 = 4 + 3: separou a raiz da soma, o que não vale.",
+        "D": "É 25 ÷ 2: raiz quadrada não é metade.",
+        "E": "Esqueceu de tirar a raiz."
+      },
+      "enganos": {
+        "A": "usou só uma das parcelas",
+        "C": "separou a raiz da soma",
+        "D": "confundiu raiz com metade",
+        "E": "esqueceu a raiz"
+      },
+      "conceito": "A raiz de uma soma NÃO é a soma das raízes: √(a + b) ≠ √a + √b. Resolva primeiro o que está dentro do radical.",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-14",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Equação do 1º grau",
+      "nivel": "facil",
+      "enunciado": "O valor de x que satisfaz a equação 2x − 7 = 11 é",
+      "alternativas": {
+        "A": "2",
+        "B": "4",
+        "C": "5,5",
+        "D": "9",
+        "E": "18"
+      },
+      "gabarito": "D",
+      "resolucao": "Passe o −7 para o outro lado somando: 2x = 11 + 7 = 18.\nDivida por 2: x = 9.\nConfira: 2 × 9 − 7 = 11.",
+      "comentarios": {
+        "A": "É (11 − 7) ÷ 2: o −7 passou subtraindo, mas deveria passar somando.",
+        "B": "É 11 − 7: trocou o sinal e não dividiu por 2.",
+        "C": "É 11 ÷ 2: ignorou o −7.",
+        "D": "Certa: 2x = 18, x = 9.",
+        "E": "É o valor de 2x; falta dividir por 2."
+      },
+      "enganos": {
+        "A": "não trocou o sinal ao passar",
+        "B": "não trocou o sinal ao passar",
+        "C": "ignorou um termo",
+        "E": "esqueceu de dividir pelo coeficiente"
+      },
+      "conceito": "Para isolar x, faça a operação inversa dos dois lados: o que subtrai passa somando, o que multiplica passa dividindo. Sempre confira substituindo.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-15",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Equação do 1º grau",
+      "nivel": "facil",
+      "enunciado": "A soma de um número com o seu dobro é 45. Esse número é",
+      "alternativas": {
+        "A": "15",
+        "B": "22,5",
+        "C": "30",
+        "D": "43",
+        "E": "90"
+      },
+      "gabarito": "A",
+      "resolucao": "Chame o número de x. O dobro é 2x.\nx + 2x = 45 → 3x = 45 → x = 15.\nConfira: 15 + 30 = 45.",
+      "comentarios": {
+        "A": "Certa: 15 + 30 = 45.",
+        "B": "É 45 ÷ 2: esqueceu que o número aparece mais uma vez na soma.",
+        "C": "É o dobro do número, não o número.",
+        "D": "É 45 − 2: tratou \"dobro\" como \"mais 2\".",
+        "E": "É o dobro de 45."
+      },
+      "enganos": {
+        "B": "dividiu por 2 em vez de 3",
+        "C": "deu o dobro em vez do número",
+        "D": "trocou \"dobro\" por \"mais 2\"",
+        "E": "dobrou o total"
+      },
+      "conceito": "Transforme o texto em equação antes de calcular: \"o dobro\" é 2x, \"a metade\" é x/2, \"o triplo\" é 3x.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-16",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "MMC e MDC",
+      "nivel": "facil",
+      "enunciado": "Dois ônibus partem juntos de um terminal às 8h. Um deles volta a partir a cada 12 minutos e o outro, a cada 18 minutos. Eles voltarão a partir juntos, pela primeira vez, às",
+      "alternativas": {
+        "A": "8h06",
+        "B": "8h24",
+        "C": "8h30",
+        "D": "8h36",
+        "E": "11h36"
+      },
+      "gabarito": "D",
+      "resolucao": "Os encontros acontecem em múltiplos comuns de 12 e 18; o primeiro é o mmc.\nmmc(12, 18) = 36 minutos.\n8h + 36 min = 8h36.",
+      "comentarios": {
+        "A": "Usou o mdc (6): o mdc serve para dividir, não para coincidir.",
+        "B": "Em 24 min só o primeiro ônibus parte (24 não é múltiplo de 18).",
+        "C": "Somou 12 + 18 = 30, mas 30 não é múltiplo de nenhum dos dois.",
+        "D": "Certa: mmc(12, 18) = 36.",
+        "E": "É 12 × 18 = 216 min: é um múltiplo comum, mas não o primeiro."
+      },
+      "enganos": {
+        "A": "usou o mdc no lugar do mmc",
+        "B": "pegou o múltiplo de um só",
+        "C": "somou os intervalos",
+        "E": "multiplicou em vez de achar o mmc"
+      },
+      "conceito": "Quando a pergunta é \"quando voltam a coincidir\", use o MMC. Quando é \"dividir no maior pedaço igual possível\", use o MDC.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-17",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "MMC e MDC",
+      "nivel": "facil",
+      "enunciado": "Duas fitas, de 24 cm e de 36 cm, serão cortadas em pedaços todos do mesmo tamanho, o maior possível, sem sobrar nada. Cada pedaço terá",
+      "alternativas": {
+        "A": "3 cm",
+        "B": "6 cm",
+        "C": "12 cm",
+        "D": "60 cm",
+        "E": "72 cm"
+      },
+      "gabarito": "C",
+      "resolucao": "O tamanho do pedaço tem que dividir 24 e 36 ao mesmo tempo, e ser o maior possível: é o mdc.\nmdc(24, 36) = 12 cm.",
+      "comentarios": {
+        "A": "Divide as duas, mas não é o maior possível.",
+        "B": "Divide as duas, mas não é o maior possível (12 também divide).",
+        "C": "Certa: mdc(24, 36) = 12.",
+        "D": "É a soma das fitas; um pedaço não pode ser maior que a fita.",
+        "E": "É o mmc: maior que as duas fitas."
+      },
+      "enganos": {
+        "A": "achou um divisor comum, não o maior",
+        "B": "achou um divisor comum, não o maior",
+        "D": "somou as medidas",
+        "E": "usou o mmc no lugar do mdc"
+      },
+      "conceito": "MDC (maior divisor comum) resolve problemas de dividir em partes iguais do maior tamanho possível, sem sobra.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-18",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Médias",
+      "nivel": "facil",
+      "enunciado": "Um aluno tirou as notas 5, 6, 8 e 9. A média aritmética dessas notas é",
+      "alternativas": {
+        "A": "5,6",
+        "B": "7",
+        "C": "8",
+        "D": "14",
+        "E": "28"
+      },
+      "gabarito": "B",
+      "resolucao": "Some as notas: 5 + 6 + 8 + 9 = 28.\nDivida pela quantidade de notas: 28 ÷ 4 = 7.",
+      "comentarios": {
+        "A": "Dividiu por 5, mas são 4 notas.",
+        "B": "Certa: 28 ÷ 4 = 7.",
+        "C": "Escolheu uma das notas; a média é calculada.",
+        "D": "Dividiu por 2, mas são 4 notas.",
+        "E": "É a soma; falta dividir por 4."
+      },
+      "enganos": {
+        "A": "dividiu pela quantidade errada",
+        "D": "dividiu pela quantidade errada",
+        "E": "esqueceu de dividir"
+      },
+      "conceito": "Média aritmética = soma dos valores ÷ quantidade de valores. Ela fica sempre entre o menor e o maior valor.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-19",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Médias",
+      "nivel": "facil",
+      "enunciado": "Em um curso, a prova 1 tem peso 1 e a prova 2 tem peso 2. Um aluno tirou 9 na prova 1 e 6 na prova 2. A média ponderada dele é",
+      "alternativas": {
+        "A": "7",
+        "B": "7,5",
+        "C": "10,5",
+        "D": "15",
+        "E": "21"
+      },
+      "gabarito": "A",
+      "resolucao": "Multiplique cada nota pelo peso: 9 × 1 = 9 e 6 × 2 = 12.\nSome e divida pela soma dos pesos: (9 + 12) ÷ (1 + 2) = 21 ÷ 3 = 7.",
+      "comentarios": {
+        "A": "Certa: 21 ÷ 3 = 7.",
+        "B": "É a média simples (9 + 6) ÷ 2: ignorou os pesos.",
+        "C": "Dividiu 21 por 2 (o número de provas), e não pela soma dos pesos.",
+        "D": "É só 9 + 6.",
+        "E": "É a soma ponderada; falta dividir pela soma dos pesos."
+      },
+      "enganos": {
+        "B": "ignorou os pesos",
+        "C": "dividiu pelo número de provas",
+        "D": "só somou as notas",
+        "E": "esqueceu de dividir pela soma dos pesos"
+      },
+      "conceito": "Na média ponderada, cada valor pesa conforme o seu peso: soma de (valor × peso) ÷ soma dos pesos. A nota de maior peso puxa a média para perto dela.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-20",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Unidades de medida",
+      "nivel": "facil",
+      "enunciado": "Uma distância de 1,5 km corresponde a",
+      "alternativas": {
+        "A": "0,15 m",
+        "B": "15 m",
+        "C": "150 m",
+        "D": "1.500 m",
+        "E": "15.000 m"
+      },
+      "gabarito": "D",
+      "resolucao": "1 km = 1.000 m.\n1,5 × 1.000 = 1.500 m.",
+      "comentarios": {
+        "A": "Dividiu por 10: de km para m o número aumenta.",
+        "B": "Multiplicou só por 10.",
+        "C": "Multiplicou só por 100.",
+        "D": "Certa: 1,5 × 1.000.",
+        "E": "Multiplicou por 10.000."
+      },
+      "enganos": {
+        "A": "dividiu em vez de multiplicar",
+        "B": "usou o fator 10",
+        "C": "usou o fator 100",
+        "E": "usou o fator 10.000"
+      },
+      "conceito": "Para passar de km para m, multiplique por 1.000 (desloque a vírgula 3 casas para a direita). De m para km, divida por 1.000.",
+      "habilidade": "lembrar conceito",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-21",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Unidades de medida",
+      "nivel": "facil",
+      "enunciado": "Uma viagem durou 2,25 horas. Em minutos, essa duração é",
+      "alternativas": {
+        "A": "22,5 minutos",
+        "B": "125 minutos",
+        "C": "135 minutos",
+        "D": "150 minutos",
+        "E": "225 minutos"
+      },
+      "gabarito": "C",
+      "resolucao": "Hora não é decimal como o metro: 1 h = 60 min.\n2,25 h = 2 h + 0,25 h = 120 min + 15 min = 135 min (ou 2,25 × 60 = 135).",
+      "comentarios": {
+        "A": "Multiplicou por 10: 1 h tem 60 min.",
+        "B": "Leu 2,25 h como 2 h 25 min; 0,25 h é 15 min.",
+        "C": "Certa: 2,25 × 60 = 135.",
+        "D": "É 2,5 h, não 2,25 h.",
+        "E": "Multiplicou por 100, como se 1 h tivesse 100 min."
+      },
+      "enganos": {
+        "A": "usou o fator 10",
+        "B": "leu a parte decimal como minutos",
+        "D": "arredondou para 2,5 h",
+        "E": "tratou a hora como base 100"
+      },
+      "conceito": "O tempo é contado de 60 em 60: 0,25 h é um quarto de hora (15 min), e não 25 min; 0,5 h é meia hora (30 min).",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-22",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Expressões numéricas",
+      "nivel": "facil",
+      "enunciado": "O valor da expressão 10 − 2 × 3 + 4 é",
+      "alternativas": {
+        "A": "−4",
+        "B": "0",
+        "C": "8",
+        "D": "28",
+        "E": "56"
+      },
+      "gabarito": "C",
+      "resolucao": "A multiplicação vem antes: 2 × 3 = 6.\nDepois, soma e subtração da esquerda para a direita: 10 − 6 + 4 = 8.",
+      "comentarios": {
+        "A": "É 10 − 2 × (3 + 4): colocou parênteses que não existem.",
+        "B": "É 10 − (6 + 4): fez a soma antes da subtração, mas é da esquerda para a direita.",
+        "C": "Certa: 10 − 6 + 4 = 8.",
+        "D": "É (10 − 2) × 3 + 4: fez a conta na ordem em que aparece.",
+        "E": "É (10 − 2) × (3 + 4)."
+      },
+      "enganos": {
+        "A": "inventou parênteses",
+        "B": "fez a soma antes da subtração",
+        "D": "fez da esquerda para a direita sem prioridade",
+        "E": "inventou parênteses"
+      },
+      "conceito": "Ordem das operações: parênteses; potências e raízes; multiplicação e divisão; por último, soma e subtração, sempre da esquerda para a direita.",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-23",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Sistema de equações do 1º grau",
+      "nivel": "facil",
+      "enunciado": "Em um estacionamento há 20 veículos, entre carros e motos, e um total de 70 rodas. O número de motos é",
+      "alternativas": {
+        "A": "5",
+        "B": "10",
+        "C": "15",
+        "D": "17,5",
+        "E": "35"
+      },
+      "gabarito": "A",
+      "resolucao": "Se todos fossem motos, seriam 20 × 2 = 40 rodas. Sobram 70 − 40 = 30 rodas.\nCada carro tem 2 rodas a mais que uma moto: 30 ÷ 2 = 15 carros.\nMotos: 20 − 15 = 5. Confira: 15 × 4 + 5 × 2 = 70.",
+      "comentarios": {
+        "A": "Certa: 15 carros e 5 motos dão 70 rodas.",
+        "B": "Dividiu os veículos ao meio: 10 carros e 10 motos dariam 60 rodas.",
+        "C": "É o número de carros, não de motos.",
+        "D": "É 70 ÷ 4: supôs que todos eram carros.",
+        "E": "É 70 ÷ 2: supôs que todos eram motos."
+      },
+      "enganos": {
+        "B": "dividiu ao meio sem conferir",
+        "C": "respondeu a outra incógnita",
+        "D": "usou só um dos totais",
+        "E": "usou só um dos totais"
+      },
+      "conceito": "Problemas com duas quantidades e dois totais viram um sistema: c + m = 20 e 4c + 2m = 70. Confira a resposta nos dois totais.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-mat-24",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Matemática",
+      "areas": [
+        "matematica"
+      ],
+      "assunto": "Sistema de equações do 1º grau",
+      "nivel": "facil",
+      "enunciado": "Duas camisetas e uma calça custam juntas R$ 150,00. Uma camiseta e uma calça custam juntas R$ 110,00. O preço de uma camiseta é",
+      "alternativas": {
+        "A": "R$ 30,00",
+        "B": "R$ 40,00",
+        "C": "R$ 50,00",
+        "D": "R$ 70,00",
+        "E": "R$ 110,00"
+      },
+      "gabarito": "B",
+      "resolucao": "A diferença entre as duas compras é exatamente uma camiseta: 150 − 110 = 40.\nConfira: a calça custa 110 − 40 = 70, e 2 × 40 + 70 = 150.",
+      "comentarios": {
+        "A": "Não confere: com camiseta a 30, a calça seria 80, e 2 × 30 + 80 = 140.",
+        "B": "Certa: 150 − 110 = 40.",
+        "C": "É 150 ÷ 3: supôs que as três peças custam o mesmo.",
+        "D": "É o preço da calça.",
+        "E": "É o preço de uma camiseta mais uma calça."
+      },
+      "enganos": {
+        "C": "supôs preços iguais",
+        "D": "respondeu a outra incógnita",
+        "E": "confundiu o total com a peça"
+      },
+      "conceito": "Compare as duas situações: o que muda de uma para a outra explica a diferença de preço. Subtrair uma equação da outra elimina uma incógnita.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-01",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Conectivos e valor lógico",
+      "nivel": "facil",
+      "enunciado": "Assinale a única proposição VERDADEIRA.",
+      "alternativas": {
+        "A": "2 + 2 = 4 e 3 é um número par.",
+        "B": "Se 5 é maior que 3, então 5 é um número par.",
+        "C": "7 é um número par e 7 é um número primo.",
+        "D": "Não é verdade que 10 é maior que 2.",
+        "E": "4 é um número ímpar ou 9 é múltiplo de 3."
+      },
+      "gabarito": "E",
+      "resolucao": "Uma proposição com \"ou\" é verdadeira se pelo menos uma parte for verdadeira.\n\"4 é ímpar\" é falsa, mas \"9 é múltiplo de 3\" é verdadeira; logo, a frase toda é verdadeira.",
+      "comentarios": {
+        "A": "Falsa: com \"e\", basta uma parte falsa (3 não é par).",
+        "B": "Falsa: a primeira parte é verdadeira e a segunda é falsa.",
+        "C": "Falsa: 7 não é par, e com \"e\" basta uma parte falsa.",
+        "D": "Falsa: 10 > 2 é verdadeira, e a negação a torna falsa.",
+        "E": "Certa: com \"ou\", basta uma parte verdadeira."
+      },
+      "enganos": {
+        "A": "achou que \"e\" precisa de uma parte só",
+        "B": "não sabe quando o \"se... então\" é falso",
+        "C": "achou que \"e\" precisa de uma parte só",
+        "D": "ignorou a negação"
+      },
+      "conceito": "\"P e Q\" só é verdadeira se as duas forem verdadeiras. \"P ou Q\" só é falsa se as duas forem falsas. \"Se P, então Q\" só é falsa quando P é verdadeira e Q é falsa.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-02",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Conectivos e valor lógico",
+      "nivel": "facil",
+      "enunciado": "Sabe-se que a proposição P é falsa e a proposição Q é verdadeira. Entre as proposições abaixo, a única FALSA é",
+      "alternativas": {
+        "A": "P ou Q",
+        "B": "não P",
+        "C": "Se P, então Q",
+        "D": "não P e Q",
+        "E": "Se Q, então P"
+      },
+      "gabarito": "E",
+      "resolucao": "O condicional \"Se A, então B\" só é falso quando A é verdadeira e B é falsa.\nEm \"Se Q, então P\", Q é verdadeira e P é falsa: é o único caso falso.",
+      "comentarios": {
+        "A": "Verdadeira: Q é verdadeira, e com \"ou\" basta uma.",
+        "B": "Verdadeira: P é falsa, então \"não P\" é verdadeira.",
+        "C": "Verdadeira: o antecedente P é falso, e assim o condicional é verdadeiro.",
+        "D": "Verdadeira: \"não P\" e Q são as duas verdadeiras.",
+        "E": "Certa: verdadeira levando a falsa, o único caso falso do condicional."
+      },
+      "enganos": {
+        "A": "achou que \"ou\" exige as duas",
+        "B": "esqueceu de inverter com o \"não\"",
+        "C": "achou que antecedente falso torna o condicional falso",
+        "D": "esqueceu de inverter com o \"não\""
+      },
+      "conceito": "Tabela do condicional: V→V = V; V→F = F; F→V = V; F→F = V. Começar de algo falso nunca torna o \"se... então\" falso.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-03",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Negação de proposições compostas",
+      "nivel": "facil",
+      "enunciado": "A negação da proposição \"Ana estuda e Bruno trabalha\" é",
+      "alternativas": {
+        "A": "Ana não estuda ou Bruno não trabalha.",
+        "B": "Ana não estuda e Bruno não trabalha.",
+        "C": "Ana estuda ou Bruno trabalha.",
+        "D": "Ana não estuda e Bruno trabalha.",
+        "E": "Se Ana estuda, então Bruno trabalha."
+      },
+      "gabarito": "A",
+      "resolucao": "Para negar \"P e Q\", basta que uma das partes falhe: \"não P ou não Q\".\nLogo: \"Ana não estuda ou Bruno não trabalha\".",
+      "comentarios": {
+        "A": "Certa: nega as duas partes e troca \"e\" por \"ou\".",
+        "B": "Negou as partes, mas esqueceu de trocar \"e\" por \"ou\".",
+        "C": "Trocou o conectivo, mas não negou as partes.",
+        "D": "É só um dos casos em que a frase original é falsa.",
+        "E": "Não é negação: é outra proposição, verdadeira inclusive quando a original é verdadeira."
+      },
+      "enganos": {
+        "B": "não trocou o conectivo",
+        "C": "não negou as partes",
+        "D": "negou só uma parte",
+        "E": "trocou por condicional"
+      },
+      "conceito": "Leis de De Morgan: a negação de \"P e Q\" é \"não P ou não Q\"; a negação de \"P ou Q\" é \"não P e não Q\". Nega as partes e troca o conectivo.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-04",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Negação de proposições compostas",
+      "nivel": "facil",
+      "enunciado": "A negação da proposição \"Chove ou faz frio\" é",
+      "alternativas": {
+        "A": "Não chove ou não faz frio.",
+        "B": "Chove e faz frio.",
+        "C": "Não chove ou faz frio.",
+        "D": "Se não chove, então não faz frio.",
+        "E": "Não chove e não faz frio."
+      },
+      "gabarito": "E",
+      "resolucao": "\"Chove ou faz frio\" só é falsa quando as duas partes são falsas.\nEntão a negação é: \"Não chove e não faz frio\".",
+      "comentarios": {
+        "A": "Negou as partes, mas manteve o \"ou\".",
+        "B": "Trocou o conectivo, mas não negou as partes.",
+        "C": "Negou só uma parte e manteve o \"ou\".",
+        "D": "Não é negação: é um condicional diferente.",
+        "E": "Certa: nega as partes e troca \"ou\" por \"e\"."
+      },
+      "enganos": {
+        "A": "não trocou o conectivo",
+        "B": "não negou as partes",
+        "C": "negou só uma parte",
+        "D": "trocou por condicional"
+      },
+      "conceito": "Negação de \"P ou Q\" = \"não P e não Q\" (De Morgan). Nega cada parte e troca \"ou\" por \"e\".",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-05",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Negação de quantificadores",
+      "nivel": "facil",
+      "enunciado": "A negação da afirmação \"Todos os alunos passaram na prova\" é",
+      "alternativas": {
+        "A": "Nenhum aluno passou na prova.",
+        "B": "Todos os alunos não passaram na prova.",
+        "C": "Algum aluno passou na prova.",
+        "D": "Pelo menos um aluno não passou na prova.",
+        "E": "A maioria dos alunos não passou na prova."
+      },
+      "gabarito": "D",
+      "resolucao": "Para \"todos passaram\" ser falsa, basta UM aluno que não passou.\nPor isso a negação é \"pelo menos um (algum) aluno não passou\".",
+      "comentarios": {
+        "A": "É o extremo oposto, não a negação: basta um não ter passado.",
+        "B": "Diz o mesmo que \"nenhum passou\"; vai além da negação.",
+        "C": "Pode ser verdadeira junto com a original; não a nega.",
+        "D": "Certa: um contraexemplo basta para negar o \"todos\".",
+        "E": "Exige mais do que o necessário: um aluno já basta."
+      },
+      "enganos": {
+        "A": "confundiu negação com o contrário",
+        "B": "confundiu negação com o contrário",
+        "C": "trocou o quantificador sem negar",
+        "E": "exigiu mais que um contraexemplo"
+      },
+      "conceito": "Negação de \"Todo A é B\" = \"Algum A não é B\". Negação de \"Algum A é B\" = \"Nenhum A é B\". \"Nenhum\" não é a negação de \"todo\": é o extremo oposto.",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-06",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Negação de quantificadores",
+      "nivel": "facil",
+      "enunciado": "A negação da afirmação \"Algum cliente reclamou do atendimento\" é",
+      "alternativas": {
+        "A": "Algum cliente não reclamou do atendimento.",
+        "B": "Todo cliente reclamou do atendimento.",
+        "C": "Nenhum cliente reclamou do atendimento.",
+        "D": "Pelo menos um cliente reclamou do atendimento.",
+        "E": "Nem todo cliente reclamou do atendimento."
+      },
+      "gabarito": "C",
+      "resolucao": "\"Algum cliente reclamou\" quer dizer \"pelo menos um reclamou\".\nPara ser falsa, nenhum cliente pode ter reclamado: \"Nenhum cliente reclamou\".",
+      "comentarios": {
+        "A": "Pode ser verdadeira junto com a original (uns reclamaram, outros não).",
+        "B": "Reforça a original em vez de negá-la.",
+        "C": "Certa: é o único caso em que \"algum reclamou\" é falsa.",
+        "D": "Diz o mesmo que a original.",
+        "E": "Pode ser verdadeira junto com a original."
+      },
+      "enganos": {
+        "A": "negou o verbo e manteve o \"algum\"",
+        "B": "trocou o quantificador sem negar",
+        "D": "repetiu a original com outras palavras",
+        "E": "usou a negação de \"todo\""
+      },
+      "conceito": "Negação de \"Algum A é B\" = \"Nenhum A é B\". Negação de \"Todo A é B\" = \"Algum A não é B\".",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-07",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Condicional (se... então)",
+      "nivel": "facil",
+      "enunciado": "Considere a afirmação: \"Se chover, então a rua fica molhada\". Ela é FALSA na situação em que",
+      "alternativas": {
+        "A": "Não choveu e a rua ficou molhada.",
+        "B": "Choveu e a rua não ficou molhada.",
+        "C": "Choveu e a rua ficou molhada.",
+        "D": "Não choveu e a rua não ficou molhada.",
+        "E": "Em todas as situações acima a frase é verdadeira."
+      },
+      "gabarito": "B",
+      "resolucao": "O \"se... então\" é uma promessa: se a condição acontecer, o resultado acontece.\nA promessa só é quebrada quando a condição acontece (choveu) e o resultado não (a rua não molhou).",
+      "comentarios": {
+        "A": "Verdadeira: a rua pode molhar por outro motivo; a frase não falou disso.",
+        "B": "Certa: a condição aconteceu e o resultado não.",
+        "C": "Verdadeira: a promessa foi cumprida.",
+        "D": "Verdadeira: sem chuva, a frase não é quebrada.",
+        "E": "Há uma situação falsa: chover e a rua não molhar."
+      },
+      "enganos": {
+        "A": "leu o condicional como \"só se\"",
+        "D": "achou que condição falsa torna a frase falsa",
+        "E": "não conhece o caso falso do condicional"
+      },
+      "conceito": "P → Q só é falsa com P verdadeira e Q falsa. Se P não acontece, a afirmação não é quebrada, aconteça Q ou não.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-08",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Condicional (se... então)",
+      "nivel": "facil",
+      "enunciado": "Uma proposição logicamente equivalente a \"Se estudo, então passo\" é",
+      "alternativas": {
+        "A": "Se passo, então estudo.",
+        "B": "Se não estudo, então não passo.",
+        "C": "Estudo e não passo.",
+        "D": "Não estudo ou não passo.",
+        "E": "Se não passo, então não estudo."
+      },
+      "gabarito": "E",
+      "resolucao": "A contrapositiva troca a ordem e nega as duas partes: \"Se não Q, então não P\".\nEla tem sempre o mesmo valor lógico do condicional original.",
+      "comentarios": {
+        "A": "É a recíproca: inverteu a ordem sem negar.",
+        "B": "É a inversa: negou sem inverter a ordem.",
+        "C": "É a negação da frase, o oposto de equivalente.",
+        "D": "A equivalente com \"ou\" é \"Não estudo ou passo\".",
+        "E": "Certa: é a contrapositiva."
+      },
+      "enganos": {
+        "A": "usou a recíproca",
+        "B": "usou a inversa",
+        "C": "confundiu equivalência com negação",
+        "D": "negou o consequente por engano"
+      },
+      "conceito": "\"Se P, então Q\" equivale a \"Se não Q, então não P\" e a \"não P ou Q\". A recíproca (Se Q, então P) e a inversa (Se não P, então não Q) NÃO são equivalentes.",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-09",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Sequências numéricas",
+      "nivel": "facil",
+      "enunciado": "Na sequência 2, 5, 11, 23, 47, ..., o próximo termo é",
+      "alternativas": {
+        "A": "70",
+        "B": "71",
+        "C": "94",
+        "D": "95",
+        "E": "141"
+      },
+      "gabarito": "D",
+      "resolucao": "Cada termo é o anterior vezes 2, mais 1: 2×2+1 = 5; 5×2+1 = 11; 11×2+1 = 23; 23×2+1 = 47.\nPróximo: 47 × 2 + 1 = 95.\n(As diferenças 3, 6, 12, 24 também dobram: a próxima é 48, e 47 + 48 = 95.)",
+      "comentarios": {
+        "A": "É 47 + 23: somou os dois últimos termos, regra que não vale aqui.",
+        "B": "É 47 + 24: repetiu a última diferença, mas as diferenças dobram.",
+        "C": "É 47 × 2: esqueceu o \"+1\".",
+        "D": "Certa: 47 × 2 + 1.",
+        "E": "É 47 × 3: a regra é dobrar e somar 1."
+      },
+      "enganos": {
+        "A": "aplicou uma regra que não confere",
+        "B": "repetiu a diferença",
+        "C": "pegou só parte da regra",
+        "E": "aplicou uma regra que não confere"
+      },
+      "conceito": "Em sequências, olhe as diferenças entre os termos e a razão entre eles. Se as diferenças crescem, veja se elas mesmas formam um padrão.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-10",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Sequências numéricas",
+      "nivel": "facil",
+      "enunciado": "Na sequência 1, 1, 2, 3, 5, 8, ..., o próximo termo é",
+      "alternativas": {
+        "A": "13",
+        "B": "16",
+        "C": "18",
+        "D": "21",
+        "E": "24"
+      },
+      "gabarito": "A",
+      "resolucao": "A partir do terceiro, cada termo é a soma dos dois anteriores: 1+1 = 2; 1+2 = 3; 2+3 = 5; 3+5 = 8.\nPróximo: 5 + 8 = 13.",
+      "comentarios": {
+        "A": "Certa: 5 + 8 = 13.",
+        "B": "É 8 × 2: a sequência não dobra (5 → 8 não é dobro).",
+        "C": "Não segue a regra: 5 + 8 = 13.",
+        "D": "É o termo depois do próximo (8 + 13).",
+        "E": "É 8 × 3."
+      },
+      "enganos": {
+        "B": "supôs que a sequência dobra",
+        "D": "pulou um termo",
+        "E": "supôs uma multiplicação"
+      },
+      "conceito": "Quando as diferenças não seguem um padrão simples, teste se cada termo depende dos dois anteriores (soma, diferença ou produto).",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-11",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Sequências de letras",
+      "nivel": "facil",
+      "enunciado": "Na sequência de letras A, C, F, J, O, ..., considerando o alfabeto de 26 letras, a próxima letra é",
+      "alternativas": {
+        "A": "Q",
+        "B": "R",
+        "C": "S",
+        "D": "T",
+        "E": "U"
+      },
+      "gabarito": "E",
+      "resolucao": "Os saltos no alfabeto aumentam de 1 em 1: A→C (+2), C→F (+3), F→J (+4), J→O (+5).\nO próximo salto é +6: O→U.",
+      "comentarios": {
+        "A": "É O + 2: repetiu o primeiro salto.",
+        "B": "É O + 3.",
+        "C": "É O + 4.",
+        "D": "É O + 5: repetiu o último salto, mas os saltos crescem.",
+        "E": "Certa: O + 6."
+      },
+      "enganos": {
+        "A": "não viu que os saltos crescem",
+        "D": "repetiu o último salto"
+      },
+      "conceito": "Em sequências de letras, troque cada letra pela posição no alfabeto (A = 1, B = 2...) e procure o padrão nos números.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-12",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Calendário e restos",
+      "nivel": "facil",
+      "enunciado": "Hoje é terça-feira. Daqui a 100 dias será",
+      "alternativas": {
+        "A": "domingo",
+        "B": "segunda-feira",
+        "C": "terça-feira",
+        "D": "quarta-feira",
+        "E": "quinta-feira"
+      },
+      "gabarito": "E",
+      "resolucao": "A semana se repete a cada 7 dias: 100 ÷ 7 = 14 semanas e resto 2.\nAs 14 semanas voltam a uma terça; os 2 dias que sobram levam a quinta-feira.",
+      "comentarios": {
+        "A": "Andou 2 dias para trás; o resto 2 manda andar 2 dias para a frente.",
+        "B": "Andou 1 dia para trás; o certo é andar 2 dias para a frente.",
+        "C": "Achou que 100 é múltiplo de 7, mas sobra 2.",
+        "D": "Andou só 1 dia: o resto é 2.",
+        "E": "Certa: resto 2, terça + 2 = quinta."
+      },
+      "enganos": {
+        "A": "contou para trás",
+        "B": "contou para trás",
+        "C": "ignorou o resto",
+        "D": "errou o resto da divisão"
+      },
+      "conceito": "Em problemas de dias da semana (e outros ciclos), só o resto da divisão pelo tamanho do ciclo importa.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-13",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Princípio da contagem",
+      "nivel": "facil",
+      "enunciado": "Uma pessoa tem 3 camisas e 4 calças, todas diferentes. O número de trajes diferentes (uma camisa e uma calça) que ela pode montar é",
+      "alternativas": {
+        "A": "7",
+        "B": "12",
+        "C": "14",
+        "D": "64",
+        "E": "81"
+      },
+      "gabarito": "B",
+      "resolucao": "Para cada uma das 3 camisas há 4 calças possíveis.\nTotal: 3 × 4 = 12 trajes.",
+      "comentarios": {
+        "A": "É 3 + 4: somou, mas o traje junta uma camisa E uma calça.",
+        "B": "Certa: 3 × 4.",
+        "C": "É 2 × 7: não corresponde à escolha de camisa e calça.",
+        "D": "É 4³: não há três escolhas de calça.",
+        "E": "É 3⁴: não há quatro escolhas de camisa."
+      },
+      "enganos": {
+        "A": "somou em vez de multiplicar",
+        "D": "usou potência no lugar do produto",
+        "E": "usou potência no lugar do produto"
+      },
+      "conceito": "Princípio multiplicativo: escolhas feitas em sequência (uma E outra) se multiplicam. Escolhas que se excluem (uma OU outra) se somam.",
+      "habilidade": "aplicar regra",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-14",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Princípio da contagem",
+      "nivel": "facil",
+      "enunciado": "Quantas senhas de 3 algarismos DISTINTOS podem ser formadas usando apenas os algarismos 1, 2, 3, 4 e 5?",
+      "alternativas": {
+        "A": "10",
+        "B": "15",
+        "C": "60",
+        "D": "120",
+        "E": "125"
+      },
+      "gabarito": "C",
+      "resolucao": "Primeiro algarismo: 5 opções. Segundo: 4 (não pode repetir). Terceiro: 3.\nTotal: 5 × 4 × 3 = 60.",
+      "comentarios": {
+        "A": "É o número de grupos de 3 algarismos sem contar a ordem; numa senha, 123 ≠ 321.",
+        "B": "É 5 × 3: não corresponde às escolhas.",
+        "C": "Certa: 5 × 4 × 3.",
+        "D": "É 5 × 4 × 3 × 2 × 1: a senha tem só 3 algarismos.",
+        "E": "É 5 × 5 × 5: permitiu repetir, mas os algarismos são distintos."
+      },
+      "enganos": {
+        "A": "ignorou a ordem",
+        "D": "usou todas as posições",
+        "E": "permitiu repetição"
+      },
+      "conceito": "Quando a ordem importa e não há repetição, cada posição tem uma opção a menos. Leia com atenção se pode repetir (aí seria 5 × 5 × 5) e se a ordem importa.",
+      "habilidade": "identificar exceção ou pegadinha",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-15",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Conjuntos",
+      "nivel": "facil",
+      "enunciado": "Em uma turma de 40 alunos, 25 gostam de futebol e 20 gostam de vôlei. Todos gostam de pelo menos um dos dois esportes. O número de alunos que gostam dos dois é",
+      "alternativas": {
+        "A": "5",
+        "B": "15",
+        "C": "20",
+        "D": "45",
+        "E": "65"
+      },
+      "gabarito": "A",
+      "resolucao": "Somando 25 + 20 = 45, quem gosta dos dois foi contado duas vezes.\nComo a turma tem 40, os contados duas vezes são 45 − 40 = 5.",
+      "comentarios": {
+        "A": "Certa: 25 + 20 − 40 = 5.",
+        "B": "É 40 − 25: são os que não gostam de futebol (que gostam só de vôlei).",
+        "C": "É o total de quem gosta de vôlei, incluindo quem gosta dos dois.",
+        "D": "É a soma; ela conta duas vezes quem gosta dos dois.",
+        "E": "É 25 + 40: não corresponde ao que se pede."
+      },
+      "enganos": {
+        "B": "achou só uma das partes",
+        "C": "usou o total de um grupo",
+        "D": "não descontou a interseção"
+      },
+      "conceito": "n(A ∪ B) = n(A) + n(B) − n(A ∩ B). Quem está nos dois grupos aparece duas vezes na soma, por isso se subtrai uma vez.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    },
+    {
+      "chave": "nivelamento-log-16",
+      "tipo": null,
+      "formato": "multipla",
+      "materia": "Raciocínio Lógico",
+      "areas": [
+        "logica"
+      ],
+      "assunto": "Ordenação",
+      "nivel": "facil",
+      "enunciado": "Pedro é mais alto que João. João é mais alto que Luís. Marcos é mais baixo que Luís. O segundo mais baixo dos quatro é",
+      "alternativas": {
+        "A": "Luís",
+        "B": "João",
+        "C": "Marcos",
+        "D": "Pedro",
+        "E": "Não é possível saber"
+      },
+      "gabarito": "A",
+      "resolucao": "Do mais alto ao mais baixo: Pedro > João > Luís > Marcos.\nO mais baixo é Marcos; o segundo mais baixo é Luís.",
+      "comentarios": {
+        "A": "Certa: só Marcos é mais baixo que Luís.",
+        "B": "É o segundo mais ALTO.",
+        "C": "É o mais baixo.",
+        "D": "É o mais alto.",
+        "E": "As três frases bastam para montar a fila inteira."
+      },
+      "enganos": {
+        "B": "contou a partir do mais alto",
+        "C": "deu o mais baixo",
+        "E": "não montou a fila"
+      },
+      "conceito": "Em problemas de ordenação, monte a fila com as informações, uma por vez, e confira todas no fim.",
+      "habilidade": "interpretar texto",
+      "fontes": [
+        "Tabelas-verdade e contagens conferidas em Python (supabase/semente/nivelamento.py)"
+      ]
+    }
+  ]
+}

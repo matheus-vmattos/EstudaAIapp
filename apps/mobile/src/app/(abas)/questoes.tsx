@@ -1,10 +1,632 @@
-import { EmConstrucao } from '../../componentes/EmConstrucao'
+import {
+  MINI_SIMULADO,
+  QUANTAS,
+  duracaoEscrita,
+  materiasDaAba,
+  porqueDoTreino,
+  proximoTreino,
+  sessaoDaMateria,
+  sessaoDeErros,
+  simulado,
+  valeEscrito,
+  type MateriaDaAba
+} from '@estudaai/core/abaQuestoes'
+import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { notaEstimada, type Passo } from '@estudaai/core/proximoPasso'
+import { LinearGradient } from 'expo-linear-gradient'
+import { useRouter } from 'expo-router'
+import { useMemo, useState } from 'react'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FolhaChegou, FolhaGerar } from '../../componentes/GerarComIa'
+import { Icone } from '../../componentes/Icone'
+import { Botao } from '../../componentes/Painel'
+import { Tela } from '../../componentes/Tela'
+import { Numero, Rotulo, Texto } from '../../componentes/Texto'
+import { useEstudo } from '../../dados/Estudo'
+import { useGerar } from '../../dados/Gerar'
+import { useSessao } from '../../dados/Sessao'
+import { useTema } from '../../tema/TemaProvider'
+import { FONTES, RAIO } from '../../tema/tokens'
 
+const umaCasa = (n: number): string => n.toFixed(1).replace('.', ',')
+const duasCasas = (n: number): string => n.toFixed(2).replace('.', ',')
+const pct = (x: number): string => `${Math.round(x * 100)}%`
+
+/** Questões: a nota estimada, o próximo treino (o que mais rende ponto), os
+ *  simulados, os erros por refazer e cada matéria do edital. */
 export default function Questoes(): React.JSX.Element {
+  const { t } = useTema()
+  const router = useRouter()
+  const { objetivo } = useSessao()
+  const estudo = useEstudo()
+  const { banco, respostas } = estudo
+  const [aberta, setAberta] = useState<string | null>(null)
+  const [quantas, setQuantas] = useState<number>(10)
+  const [gerarDe, setGerarDe] = useState<string | null>(null)
+  const gerar = useGerar()
+
+  const edital =
+    objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
+  const notaDe0a10 = objetivo?.nota_minima != null && objetivo.nota_minima <= 10
+  const materias = useMemo(
+    () =>
+      banco && respostas && edital ? materiasDaAba(banco, respostas, edital, notaDe0a10) : null,
+    [banco, respostas, edital, notaDe0a10]
+  )
+  const treino = materias ? proximoTreino(materias) : null
+  const sessaoDoTreino = treino ? sessaoDaMateria(treino, 10) : null
+  const nota = edital && respostas ? notaEstimada(edital, respostas) : null
+  const medidas = materias?.filter((m) => m.acerto !== null).length ?? 0
+  const erros = materias?.reduce((a, m) => a + m.erros.length, 0) ?? 0
+  const naProva = edital?.materias.reduce((a, m) => a + m.questoes, 0) ?? 0
+  const mini = Math.min(MINI_SIMULADO, naProva)
+  const materia = materias?.find((m) => m.nome === aberta) ?? null
+  const materiaDoGerar = edital?.materias.find((m) => m.nome === gerarDe) ?? null
+
+  const ir = (passo: Passo | null, prova?: { minutos: number | null }): void => {
+    if (!passo?.questoes.length) return
+    setAberta(null)
+    estudo.abrir(passo, false, prova)
+    router.push('/estudar')
+  }
+  const abrirSimulado = (total: number): void => {
+    if (!banco || !respostas || !edital) return
+    const s = simulado(banco, respostas, edital, total)
+    ir(s, { minutos: s.minutos })
+  }
+
   return (
-    <EmConstrucao
-      titulo="Questões"
-      plano="Simulados no estilo da banca: uma questão por tela, alternativas em largura total e o mapa numa gaveta."
-    />
+    <Tela>
+      <View style={estilos.topo}>
+        <Text accessibilityRole="header" style={[estilos.marca, { color: t.texto }]}>
+          QUESTÕES
+        </Text>
+        <Numero tom="fraco" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {[objetivo?.titulo, objetivo?.banca].filter(Boolean).join(' · ')}
+        </Numero>
+      </View>
+
+      {!estudo.temBanco ? (
+        <Texto>
+          Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app acompanha a
+          contagem e o plano; as questões chegam nas próximas versões.
+        </Texto>
+      ) : !materias ? (
+        estudo.erroDoBanco && !banco ? (
+          <View style={{ gap: 12 }}>
+            <Texto>{estudo.erroDoBanco}</Texto>
+            <Botao titulo="Tentar de novo" aoTocar={estudo.recarregar} />
+          </View>
+        ) : (
+          <View style={estilos.carregando}>
+            <ActivityIndicator color={t.destaque} />
+            <Texto tom="medio">Preparando suas questões…</Texto>
+          </View>
+        )
+      ) : (
+        <>
+          <Nota
+            nota={nota}
+            minima={notaDe0a10 ? objetivo!.nota_minima! : null}
+            medidas={medidas}
+            total={materias.length}
+          />
+
+          <View
+            style={[
+              estilos.heroi,
+              { borderColor: t.bordaForte, backgroundColor: t.painel },
+              t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+            ]}
+          >
+            <View style={estilos.linha}>
+              <Icone nome="bussola" cor={t.destaque} tamanho={16} />
+              <Rotulo style={{ fontSize: 13 }}>Próximo treino</Rotulo>
+            </View>
+            {treino ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[estilos.tituloDoTreino, { color: t.texto }]}
+                >
+                  {treino.nome}
+                </Text>
+                <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+                  {porqueDoTreino(treino)}
+                </Texto>
+                <Botao
+                  titulo={`${treino.acerto === null ? 'Medir com' : 'Começar'} ${sessaoDoTreino!.questoes.length} questões`}
+                  aoTocar={() => ir(sessaoDoTreino)}
+                />
+              </>
+            ) : (
+              <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
+            )}
+          </View>
+
+          <View style={estilos.dupla}>
+            <CartaoDeSimulado
+              rotulo="Mini-simulado"
+              titulo={`${mini} questões`}
+              meta={
+                edital?.duracaoMin && naProva
+                  ? `${duracaoEscrita(Math.round((edital.duracaoMin * mini) / naProva))} · proporção da prova`
+                  : 'proporção da prova'
+              }
+              aoTocar={() => abrirSimulado(MINI_SIMULADO)}
+            />
+            <CartaoDeSimulado
+              rotulo={edital?.banca ? `Simulado ${edital.banca}` : 'Simulado completo'}
+              titulo={`${naProva} questões`}
+              meta={
+                edital?.duracaoMin
+                  ? `${duracaoEscrita(edital.duracaoMin)} · como no dia`
+                  : 'a prova inteira'
+              }
+              aoTocar={() => abrirSimulado(naProva)}
+            />
+          </View>
+
+          {erros > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => ir(sessaoDeErros(materias))}
+              style={({ pressed }) => [
+                estilos.linhaDeToque,
+                {
+                  borderColor: t.ambarBorda,
+                  backgroundColor: t.ambarFundo,
+                  opacity: pressed ? 0.8 : 1
+                }
+              ]}
+            >
+              <Texto style={{ flex: 1 }}>Refazer as que errei</Texto>
+              <Numero tom="ambar" style={{ fontSize: 13 }}>
+                {erros}
+              </Numero>
+              <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+            </Pressable>
+          ) : null}
+
+          <View style={estilos.cabecalho}>
+            <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+              Por matéria
+            </Rotulo>
+            <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+              Vale · acerto
+            </Rotulo>
+          </View>
+          <View style={{ gap: 6 }}>
+            {materias.map((m) => (
+              <LinhaDaMateria
+                key={m.nome}
+                m={m}
+                aoTocar={() => {
+                  setQuantas(10)
+                  setAberta(m.nome)
+                }}
+              />
+            ))}
+          </View>
+        </>
+      )}
+
+      <Modal
+        visible={!!materia}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAberta(null)}
+      >
+        {materia ? (
+          <FolhaDaMateria
+            m={materia}
+            quantas={quantas}
+            trocarQuantas={setQuantas}
+            fechar={() => setAberta(null)}
+            praticar={() => ir(sessaoDaMateria(materia, quantas))}
+            refazer={() => ir(sessaoDeErros([materia], quantas))}
+            gerar={() => {
+              setAberta(null)
+              setGerarDe(materia.nome)
+            }}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        visible={!!materiaDoGerar && !gerar.recebido}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGerarDe(null)}
+      >
+        {materiaDoGerar ? (
+          <FolhaGerar
+            materia={materiaDoGerar}
+            banca={edital?.banca || objetivo?.banca || null}
+            fechar={() => setGerarDe(null)}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        visible={!!gerar.recebido}
+        transparent
+        animationType="fade"
+        onRequestClose={gerar.fecharRecebido}
+      >
+        {gerar.recebido ? (
+          <FolhaChegou
+            recebido={gerar.recebido}
+            fechar={gerar.fecharRecebido}
+            comecar={(ids, titulo) => {
+              gerar.fecharRecebido()
+              ir({ motivo: 'materia', titulo, detalhe: '', questoes: ids })
+            }}
+          />
+        ) : null}
+      </Modal>
+    </Tela>
   )
 }
+
+function Nota({
+  nota,
+  minima,
+  medidas,
+  total
+}: {
+  nota: number | null
+  minima: number | null
+  medidas: number
+  total: number
+}): React.JSX.Element {
+  const { t } = useTema()
+  const cor = nota === null ? t.fraco : minima === null || nota >= minima ? t.verde : t.ambar
+  return (
+    <View style={estilos.nota}>
+      <Numero brilha style={{ fontSize: 44, lineHeight: 50, color: cor }}>
+        {nota === null ? '—' : umaCasa(nota)}
+      </Numero>
+      <View style={{ flex: 1, gap: 6 }}>
+        <Texto tom="medio" style={{ fontSize: 14, lineHeight: 19 }}>
+          Nota estimada
+          {minima !== null ? (
+            <Text style={{ fontFamily: FONTES.textoMedio, color: t.texto }}>
+              {' '}
+              · aprova com {duasCasas(minima)}
+            </Text>
+          ) : null}
+        </Texto>
+        <View style={[estilos.trilho, { backgroundColor: t.trilho }]}>
+          {nota !== null ? (
+            <View
+              style={[
+                estilos.trilho,
+                { width: `${Math.min(100, nota * 10)}%`, backgroundColor: cor }
+              ]}
+            />
+          ) : null}
+          {minima !== null ? (
+            <View
+              style={[
+                estilos.marcaDaMinima,
+                { left: `${Math.min(100, minima * 10)}%`, backgroundColor: t.texto }
+              ]}
+            />
+          ) : null}
+        </View>
+        <Numero tom="fraco" style={{ fontSize: 11 }}>
+          {nota === null
+            ? `${medidas} de ${total} matérias medidas · responda mais para ver a nota`
+            : medidas < total
+              ? `${medidas} de ${total} matérias medidas · faltam ${total - medidas}`
+              : 'todas as matérias medidas'}
+        </Numero>
+      </View>
+    </View>
+  )
+}
+
+function CartaoDeSimulado({
+  rotulo,
+  titulo,
+  meta,
+  aoTocar
+}: {
+  rotulo: string
+  titulo: string
+  meta: string
+  aoTocar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${rotulo}: ${titulo}, ${meta}`}
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.simulado,
+        { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+      ]}
+    >
+      <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+        {rotulo}
+      </Rotulo>
+      <Text style={[estilos.tituloDoSimulado, { color: t.texto }]}>{titulo}</Text>
+      <Numero tom="fraco" style={{ fontSize: 11 }}>
+        {meta}
+      </Numero>
+    </Pressable>
+  )
+}
+
+function LinhaDaMateria({
+  m,
+  aoTocar
+}: {
+  m: MateriaDaAba
+  aoTocar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const cor =
+    m.acerto === null ? t.ambar : m.acerto >= 0.7 ? t.verde : m.acerto >= 0.6 ? t.medio : t.vermelho
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.linhaDeToque,
+        { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+      ]}
+    >
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Texto style={{ fontSize: 15, lineHeight: 20 }}>{m.nome}</Texto>
+        <Numero tom="fraco" style={{ fontSize: 11 }}>
+          {m.questoes} na prova · peso {m.peso} ·{' '}
+          {m.noBanco ? `${m.noBanco} no banco` : 'sem banco'}
+        </Numero>
+      </View>
+      <Numero tom="medio" style={{ fontSize: 12 }}>
+        {m.pontos !== null ? duasCasas(m.pontos) : pct(m.fracao)}
+      </Numero>
+      <Numero style={{ width: 52, textAlign: 'right', fontSize: 13, color: cor }}>
+        {m.acerto === null ? 'medir' : pct(m.acerto)}
+      </Numero>
+    </Pressable>
+  )
+}
+
+function FolhaDaMateria({
+  m,
+  quantas,
+  trocarQuantas,
+  fechar,
+  praticar,
+  refazer,
+  gerar
+}: {
+  m: MateriaDaAba
+  quantas: number
+  trocarQuantas: (n: number) => void
+  fechar: () => void
+  praticar: () => void
+  refazer: () => void
+  gerar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const disponiveis = m.livres.length + m.erros.length
+  const medida =
+    m.acerto === null
+      ? m.feitas
+        ? `${m.feitas} respondidas`
+        : 'nunca medida'
+      : `acerto ${pct(m.acerto)} em ${m.feitas}`
+  return (
+    <View style={estilos.veu}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Fechar"
+        style={{ flex: 1 }}
+        onPress={fechar}
+      />
+      <View style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.borda }]}>
+        <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
+        <Text accessibilityRole="header" style={[estilos.tituloDoTreino, { color: t.texto }]}>
+          {m.nome}
+        </Text>
+        <Numero tom="medio" style={{ lineHeight: 19 }}>
+          {`${m.questoes} questões na prova · ${valeEscrito(m)} · ${medida}`}
+        </Numero>
+        {m.livres.length ? (
+          <>
+            <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+              Quantas
+            </Rotulo>
+            <View accessibilityRole="radiogroup" style={estilos.quantas}>
+              {QUANTAS.map((n) => {
+                const on = quantas === n
+                return (
+                  <Pressable
+                    key={n}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => trocarQuantas(n)}
+                    style={[
+                      estilos.quanta,
+                      {
+                        borderColor: on ? t.bordaForte : t.borda,
+                        backgroundColor: on ? t.destaqueFundo : t.painel
+                      }
+                    ]}
+                  >
+                    <Numero style={{ fontSize: 15, color: on ? t.destaque : t.texto }}>{n}</Numero>
+                  </Pressable>
+                )
+              })}
+            </View>
+            <Botao
+              titulo={`Praticar ${Math.min(quantas, disponiveis)} do banco`}
+              aoTocar={praticar}
+            />
+            <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+              {`${m.livres.length} questões novas no banco, prontas: sem IA.`}
+            </Texto>
+            {m.erros.length ? (
+              <Secundario titulo={`Refazer erros (${m.erros.length})`} aoTocar={refazer} />
+            ) : null}
+            <Secundario titulo="Gerar com a sua IA" aoTocar={gerar} icone />
+          </>
+        ) : (
+          <>
+            <View style={[estilos.aviso, { borderColor: t.borda, backgroundColor: t.painel }]}>
+              <Texto tom="medio" style={{ fontSize: 15, lineHeight: 21 }}>
+                {m.noBanco
+                  ? `Você já viu ${m.noBanco === 1 ? 'a questão' : `as ${m.noBanco} questões`} do banco desta matéria.`
+                  : 'Ainda não há questões prontas desta matéria no banco.'}
+              </Texto>
+            </View>
+            <BotaoGerar aoTocar={gerar} />
+            {m.erros.length ? (
+              <Secundario titulo={`Refazer erros (${m.erros.length})`} aoTocar={refazer} />
+            ) : null}
+          </>
+        )}
+      </View>
+    </View>
+  )
+}
+
+function Secundario({
+  titulo,
+  aoTocar,
+  icone
+}: {
+  titulo: string
+  aoTocar: () => void
+  icone?: boolean
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.secundario,
+        { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+      ]}
+    >
+      {icone ? <Icone nome="faisca" cor={t.destaque} tamanho={16} /> : null}
+      <Texto style={{ fontSize: 15 }}>{titulo}</Texto>
+    </Pressable>
+  )
+}
+
+/** o botão principal com a faísca, quando o banco da matéria acabou */
+function BotaoGerar({ aoTocar }: { aoTocar: () => void }): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={aoTocar}
+      style={({ pressed }) => [estilos.gerar, { opacity: pressed ? 0.85 : 1 }]}
+    >
+      <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
+      <Icone nome="faisca" cor={t.acaoTexto} tamanho={18} />
+      <Text style={[estilos.textoGerar, { color: t.acaoTexto }]}>GERAR COM A SUA IA</Text>
+    </Pressable>
+  )
+}
+
+const estilos = StyleSheet.create({
+  topo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 44
+  },
+  marca: { fontFamily: FONTES.titulo, fontSize: 20, letterSpacing: 3 },
+  carregando: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54 },
+  nota: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  trilho: { height: 6, borderRadius: 3 },
+  marcaDaMinima: { position: 'absolute', top: -4, width: 2, height: 14, marginLeft: -1 },
+  heroi: { borderRadius: 22, borderWidth: 1.5, padding: 16, gap: 10 },
+  sombraEscura: {
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 12 }
+  },
+  sombraClara: {
+    shadowColor: '#282828',
+    shadowOpacity: 0.12,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 10 }
+  },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tituloDoTreino: { fontFamily: FONTES.titulo, fontSize: 26, lineHeight: 29 },
+  dupla: { flexDirection: 'row', gap: 8 },
+  simulado: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 4
+  },
+  tituloDoSimulado: { fontFamily: FONTES.textoMedio, fontSize: 17 },
+  linhaDeToque: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1
+  },
+  cabecalho: { flexDirection: 'row', justifyContent: 'space-between' },
+  veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  folha: {
+    borderTopLeftRadius: RAIO.cartao,
+    borderTopRightRadius: RAIO.cartao,
+    borderTopWidth: 1,
+    padding: 18,
+    paddingBottom: 34,
+    gap: 12,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center'
+  },
+  alca: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  quantas: { flexDirection: 'row', gap: 8 },
+  quanta: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  secundario: {
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  aviso: { borderRadius: 14, borderWidth: 1, padding: 12 },
+  gerar: {
+    height: 52,
+    borderRadius: RAIO.medio,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  textoGerar: { fontFamily: FONTES.titulo, fontSize: 16, letterSpacing: 2 }
+})

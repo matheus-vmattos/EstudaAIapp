@@ -31,7 +31,8 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["expo-share-intent", { "androidIntentFilters": ["text/*"], "disableIOS": true }]
     ],
     "scheme": "estudaai",
     "experiments": {

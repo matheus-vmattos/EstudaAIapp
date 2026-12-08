@@ -22,6 +22,17 @@ export type NomeDoIcone =
   | 'grade'
   | 'bussola'
   | 'relogio'
+  | 'opcoes'
+  | 'abrir'
+  | 'faisca'
+  | 'bandeira'
+  | 'copiar'
+  | 'quadro'
+  | 'lapis'
+  | 'teclado'
+  | 'borracha'
+  | 'desfazer'
+  | 'lixo'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -128,10 +139,31 @@ export function Icone({
           <Rect x={14} y={14} width={6} height={6} {...p} />
         </>
       )}
+      {nome === 'opcoes' && (
+        <>
+          <Circle cx={12} cy={5} r={1.8} fill={cor} />
+          <Circle cx={12} cy={12} r={1.8} fill={cor} />
+          <Circle cx={12} cy={19} r={1.8} fill={cor} />
+        </>
+      )}
+      {nome === 'abrir' && <Path d="M7 17L17 7M9 7h8v8" {...p} />}
       {nome === 'relogio' && (
         <>
           <Circle cx={12} cy={13} r={8} {...p} />
           <Path d="M12 9v4l2 2M9 2h6" {...p} />
+        </>
+      )}
+      {nome === 'faisca' && (
+        <Path
+          d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"
+          {...p}
+        />
+      )}
+      {nome === 'bandeira' && <Path d="M5 21V4M5 4h11l-2 4 2 4H5" {...p} strokeWidth={2} />}
+      {nome === 'copiar' && (
+        <>
+          <Rect x={9} y={9} width={11} height={11} rx={2} {...p} />
+          <Path d="M5 15V6a2 2 0 0 1 2-2h9" {...p} />
         </>
       )}
       {nome === 'bussola' && (
@@ -140,6 +172,22 @@ export function Icone({
           <Path d="M15.5 8.5l-2 5-5 2 2-5z" {...p} strokeWidth={2} />
         </>
       )}
+      {nome === 'quadro' && (
+        <>
+          <Rect x={3} y={4} width={18} height={13} rx={2} {...p} />
+          <Path d="M7 13l3-3 2 2 4-4M8 21h8" {...p} />
+        </>
+      )}
+      {nome === 'lapis' && <Path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3" {...p} />}
+      {nome === 'teclado' && (
+        <>
+          <Rect x={2.5} y={6} width={19} height={12} rx={2} {...p} />
+          <Path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" {...p} />
+        </>
+      )}
+      {nome === 'borracha' && <Path d="M8 20h12M4 15l9-9 6 6-7 7H8zM9 10l6 6" {...p} />}
+      {nome === 'desfazer' && <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...p} />}
+      {nome === 'lixo' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...p} />}
     </Svg>
   )
 }

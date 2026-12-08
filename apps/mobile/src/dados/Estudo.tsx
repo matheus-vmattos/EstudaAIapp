@@ -1,19 +1,38 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { carregarBanco, type QuestaoDoBanco } from '@estudaai/core/banco'
+import { carregarBanco, juntarBanco, type QuestaoDoBanco } from '@estudaai/core/banco'
+import {
+  COLUNAS_DO_BANCO,
+  daLinha,
+  filtroDasMaterias,
+  formatoDaBanca,
+  type LinhaDoBanco
+} from '@estudaai/core/bancoCompartilhado'
 import { CATALOGO } from '@estudaai/core/catalogo'
+import type { PacoteDeEdital } from '@estudaai/core/edital'
 import { diaLocal, type Passo, type Resposta } from '@estudaai/core/proximoPasso'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode
+} from 'react'
 import { useSessao } from './Sessao'
 import { supabase } from './supabase'
 
-/** O estudo do objetivo ativo: o banco de questões (do catálogo), as
- *  respostas, os dias estudados e a sessão aberta agora. */
+/** O estudo do objetivo ativo: o banco de questões (o curado do catálogo
+ *  mais as públicas do banco compartilhado), as respostas, os dias
+ *  estudados e a sessão aberta agora. */
 
 export interface SessaoDeEstudo {
   titulo: string
   questoes: QuestaoDoBanco[]
   /** abre já lendo em voz alta */
   ouvir: boolean
+  /** simulado: sem gabarito até entregar; minutos de prova (null: sem limite) */
+  prova?: { minutos: number | null }
 }
 
 interface ValorDoEstudo {
@@ -27,10 +46,14 @@ interface ValorDoEstudo {
   recarregar: () => void
   responder: (q: QuestaoDoBanco, marcada: string, segundos: number) => Promise<void>
   dispensar: (causaId: string) => Promise<void>
+  /** as que a sua IA acabou de gerar, já guardadas no banco */
+  acrescentar: (qs: QuestaoDoBanco[]) => void
+  /** tirar do seu treino (denunciada) */
+  retirar: (id: string) => void
   /** conta hoje na sequência (estudou cartões, por exemplo) */
   marcarDia: () => Promise<void>
   sessao: SessaoDeEstudo | null
-  abrir: (passo: Passo, ouvir: boolean) => void
+  abrir: (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => void
 }
 
 const Contexto = createContext<ValorDoEstudo | null>(null)
@@ -54,7 +77,8 @@ const paraResposta = (l: LinhaDeResposta): Resposta => ({
 export function EstudoProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const { objetivo } = useSessao()
   const fonte = CATALOGO.find((c) => c.id === objetivo?.catalogo_id)?.banco
-  const [banco, setBanco] = useState<QuestaoDoBanco[] | null>(null)
+  const [curado, setCurado] = useState<QuestaoDoBanco[] | null>(null)
+  const [compartilhado, setCompartilhado] = useState<QuestaoDoBanco[]>([])
   const [erroDoBanco, setErroDoBanco] = useState<string | null>(null)
   const [respostas, setRespostas] = useState<Resposta[] | null>(null)
   const [dias, setDias] = useState<string[]>([])
@@ -68,21 +92,21 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     let vale = true
     setErroDoBanco(null)
     if (!fonte) {
-      setBanco([])
+      setCurado([])
       return
     }
     const chave = `banco:${fonte}`
     void (async () => {
       try {
         const guardado = await AsyncStorage.getItem(chave)
-        if (guardado && vale) setBanco(JSON.parse(guardado) as QuestaoDoBanco[])
+        if (guardado && vale) setCurado(JSON.parse(guardado) as QuestaoDoBanco[])
       } catch {
         // sem cópia no aparelho: espera a da internet
       }
       try {
         const novo = await carregarBanco(fonte)
         if (!vale) return
-        setBanco(novo)
+        setCurado(novo)
         void AsyncStorage.setItem(chave, JSON.stringify(novo)).catch(() => undefined)
       } catch {
         if (vale) setErroDoBanco('Não deu para baixar as questões. Confira a internet.')
@@ -92,6 +116,63 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
       vale = false
     }
   }, [fonte, vez])
+
+  // o banco compartilhado: as questões das matérias do edital (pelo nome ou
+  // pela área geral), do mesmo tipo de objetivo ou de base, no formato da
+  // prova. Vêm as públicas, as em teste (é respondendo que elas viram
+  // públicas) e as suas privadas (o banco só mostra a privada ao autor).
+  // Falhou? Fica a cópia do aparelho.
+  const tipo = objetivo?.tipo
+  const banca = objetivo?.banca
+  const nomes = (objetivo?.edital as PacoteDeEdital | undefined)?.materias?.map((m) => m.nome)
+  const nomesDoEdital = (nomes ?? []).join('|')
+  useEffect(() => {
+    let vale = true
+    const materias = nomesDoEdital ? nomesDoEdital.split('|') : []
+    if (!objetivoId || !tipo || !materias.length) {
+      setCompartilhado([])
+      return
+    }
+    const chave = `compartilhado:${objetivoId}`
+    void (async () => {
+      try {
+        const guardado = await AsyncStorage.getItem(chave)
+        if (guardado && vale) setCompartilhado(JSON.parse(guardado) as QuestaoDoBanco[])
+      } catch {
+        // sem cópia no aparelho
+      }
+      const [{ data, error }, denunciadas] = await Promise.all([
+        supabase
+          .from('questoes')
+          .select(COLUNAS_DO_BANCO)
+          // do mesmo tipo de objetivo, ou de base (serve a qualquer um)
+          .or(`tipo.eq.${tipo},tipo.is.null`)
+          .eq('formato', formatoDaBanca(banca))
+          .or(filtroDasMaterias(materias))
+          .in('situacao', ['privada', 'em_teste', 'publica'])
+          .limit(5000)
+          .returns<LinhaDoBanco[]>(),
+        // a que você denunciou sai do seu treino
+        supabase.from('denuncias_de_questao').select('questao_id').limit(5000)
+      ])
+      if (!vale || error || !data) return
+      const fora = new Set(
+        ((denunciadas.data ?? []) as { questao_id: string }[]).map((d) => d.questao_id)
+      )
+      const novo = data.filter((l) => !fora.has(l.id)).map((l) => daLinha(l, materias))
+      setCompartilhado(novo)
+      void AsyncStorage.setItem(chave, JSON.stringify(novo)).catch(() => undefined)
+    })()
+    return () => {
+      vale = false
+    }
+  }, [objetivoId, tipo, banca, nomesDoEdital, vez])
+
+  // a curada vem primeiro: a mesma questão nos dois fica só a curada
+  const banco = useMemo(
+    () => (curado === null ? null : juntarBanco([curado, compartilhado])),
+    [curado, compartilhado]
+  )
 
   useEffect(() => {
     if (!objetivoId) return
@@ -169,18 +250,48 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     [objetivoId, dispensadas]
   )
 
+  const acrescentar = useCallback(
+    (qs: QuestaoDoBanco[]) => {
+      if (!qs.length) return
+      setCompartilhado((atual) => {
+        const ids = new Set(atual.map((q) => q.id))
+        const novo = [...atual, ...qs.filter((q) => !ids.has(q.id))]
+        if (objetivoId)
+          void AsyncStorage.setItem(`compartilhado:${objetivoId}`, JSON.stringify(novo)).catch(
+            () => undefined
+          )
+        return novo
+      })
+    },
+    [objetivoId]
+  )
+
+  const retirar = useCallback(
+    (id: string) => {
+      setCompartilhado((atual) => {
+        const novo = atual.filter((q) => q.id !== id)
+        if (objetivoId)
+          void AsyncStorage.setItem(`compartilhado:${objetivoId}`, JSON.stringify(novo)).catch(
+            () => undefined
+          )
+        return novo
+      })
+    },
+    [objetivoId]
+  )
+
   const abrir = useCallback(
-    (passo: Passo, ouvir: boolean) => {
+    (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => {
       const porId = new Map((banco ?? []).map((q) => [q.id, q]))
       const questoes = passo.questoes.flatMap((id) => porId.get(id) ?? [])
-      setSessao({ titulo: passo.titulo, questoes, ouvir })
+      setSessao({ titulo: passo.titulo, questoes, ouvir, prova })
     },
     [banco]
   )
 
   const valor: ValorDoEstudo = {
     banco,
-    temBanco: !!fonte,
+    temBanco: !!fonte || compartilhado.length > 0,
     erroDoBanco,
     respostas,
     dias,
@@ -188,6 +299,8 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     recarregar: () => setVez((v) => v + 1),
     responder,
     dispensar,
+    acrescentar,
+    retirar,
     marcarDia,
     sessao,
     abrir
