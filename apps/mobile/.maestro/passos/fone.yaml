@@ -1,0 +1,35 @@
+appId: app.estudaai
+---
+# liga o fone e põe 3 s para virar e para o próximo
+- tapOn: "Ouvir no fone"
+- tapOn: "Tempo para virar.*"
+- assertVisible: "(?i)virar sozinho"
+- tapOn: "Virar depois de ler a pergunta, em segundos"
+- eraseText: 5
+- inputText: "3"
+# o teclado cobre o segundo campo: fecha e rola até ele
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Próximo cartão depois da resposta, em segundos"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Próximo cartão depois da resposta, em segundos"
+- eraseText: 5
+- inputText: "3"
+- hideKeyboard
+- takeScreenshot: 07-tempo
+- tapOn: "(?i)pronto"
+- assertVisible: "Tempo para virar: 3 s"
+# a voz lê a pergunta, conta 3 s e vira sozinho
+- extendedWaitUntil:
+    visible: "(?i)resposta"
+    timeout: 60000
+- takeScreenshot: 08-fone-resposta
+# lê a resposta, conta 3 s e passa para o próximo cartão
+- extendedWaitUntil:
+    visible: "3/[0-9]+ · Cartões"
+    timeout: 60000
+- takeScreenshot: 09-fone-proximo
+- tapOn: "Ouvir no fone"
+- tapOn: "Sair"
+- assertVisible: "(?i)hoje"
