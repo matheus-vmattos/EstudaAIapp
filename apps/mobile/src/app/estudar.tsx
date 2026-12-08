@@ -3,12 +3,23 @@ import { Redirect, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+  AppState,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
 import { Fundo } from '../componentes/Fundo'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
+import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
+import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
 import { useLeitor } from '../dados/voz'
@@ -50,6 +61,14 @@ function Sessao(): React.JSX.Element {
   const [mapa, setMapa] = useState(false)
   const [denunciando, setDenunciando] = useState(false)
   const [denunciadas, setDenunciadas] = useState<string[]>([])
+  // quadro de contas: um por questão, só nesta sessão
+  const [quadroAberto, setQuadroAberto] = useState(false)
+  const quadros = useQuadros()
+  const teclado = useTecladoDoCelular()
+  const { height: alturaDaTela } = useWindowDimensions()
+  const alturaDoQuadro = teclado.aberto
+    ? 230
+    : Math.round(Math.min(340, Math.max(240, alturaDaTela * 0.4)))
   // simulado: nada de gabarito até entregar; o tempo da prova corre para baixo
   const prova = sessao!.prova
   const [entregue, setEntregue] = useState(false)
@@ -202,7 +221,7 @@ function Sessao(): React.JSX.Element {
     <View style={[estilos.raiz, { backgroundColor: t.fundo }]}>
       <StatusBar style={t.barraDeStatus} />
       <Fundo />
-      <SafeAreaView style={estilos.raiz}>
+      <SafeAreaView ref={teclado.raiz} style={estilos.raiz}>
         <View style={estilos.coluna}>
           <View style={estilos.topo}>
             <Pressable
@@ -216,6 +235,24 @@ function Sessao(): React.JSX.Element {
             <Text numberOfLines={1} style={[estilos.titulo, { color: t.medio }]}>
               {i + 1}/{questoes.length} · {sessao!.titulo}
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Quadro de contas"
+              accessibilityState={{ selected: quadroAberto }}
+              onPress={() => setQuadroAberto((a) => !a)}
+              style={[
+                estilos.redondo,
+                quadroAberto
+                  ? {
+                      borderWidth: 1.5,
+                      borderColor: t.bordaForte,
+                      backgroundColor: t.destaqueFundo
+                    }
+                  : { borderColor: t.borda, backgroundColor: t.painel }
+              ]}
+            >
+              <Icone nome="quadro" cor={quadroAberto ? t.destaque : t.texto} tamanho={20} />
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Ouvir a questão"
@@ -442,6 +479,10 @@ function Sessao(): React.JSX.Element {
           </View>
         ) : null}
 
+        {quadroAberto ? (
+          <QuadroDeContas id={q.id} estado={quadros} altura={alturaDoQuadro} />
+        ) : null}
+
         <View style={[estilos.barra, { backgroundColor: t.barra, borderTopColor: t.borda }]}>
           <View style={[estilos.coluna, estilos.botoes]}>
             <Pressable
@@ -486,6 +527,7 @@ function Sessao(): React.JSX.Element {
             </Pressable>
           </View>
         </View>
+        {teclado.cobre ? <View style={{ height: teclado.cobre }} /> : null}
       </SafeAreaView>
 
       <FolhaDeDenuncia
