@@ -7,6 +7,12 @@ appId: app.estudaai
 - tapOn: "Virar depois de ler a pergunta, em segundos"
 - eraseText: 5
 - inputText: "3"
+# o teclado cobre o segundo campo: fecha e rola até ele
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Próximo cartão depois da resposta, em segundos"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Próximo cartão depois da resposta, em segundos"
 - eraseText: 5
 - inputText: "3"

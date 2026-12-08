@@ -523,6 +523,8 @@ function Segundos({
             onBlur={confirmar}
             onSubmitEditing={confirmar}
             keyboardType="number-pad"
+            // tocou: o número todo fica marcado e o que digitar substitui
+            selectTextOnFocus
             maxLength={3}
             accessibilityLabel={`${rotulo}, em segundos`}
             selectionColor={t.destaque}
