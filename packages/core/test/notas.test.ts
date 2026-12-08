@@ -7,6 +7,7 @@ import {
   carregarConteudoDoClaude,
   comDescendentes,
   formulasDoTexto,
+  idDoLugar,
   linhasDaArvore,
   planoDeImportacao,
   previa,
@@ -197,6 +198,30 @@ describe('importação do Claude', () => {
     expect(lidos.filter((l) => l === 'mf.json')).toHaveLength(1)
     expect(lidos).not.toContain('c.json')
     expect(lidos).not.toContain('../fora.json')
+  })
+})
+
+describe('id do lugar importado', () => {
+  it('é o mesmo para o mesmo lugar e outro para outro lugar', () => {
+    const a = idDoLugar('m1', null, 'Juros compostos')
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(idDoLugar('m1', null, ' JUROS  compóstos ')).toBe(a)
+    expect(idDoLugar('m2', null, 'Juros compostos')).not.toBe(a)
+    expect(idDoLugar('m1', 'p1', 'Juros compostos')).not.toBe(a)
+    const ids = new Set(Array.from({ length: 2000 }, (_, i) => idDoLugar('m1', null, `t${i}`)))
+    expect(ids.size).toBe(2000)
+  })
+
+  it('dois aparelhos importando juntos planejam os mesmos ids', () => {
+    const materias = [{ id: 'm1', nome: 'Matemática Financeira' }]
+    const conteudo: ConteudoDoClaude = {
+      estrutura: [],
+      notas: [{ materia: 'Matemática Financeira', lugar: ['Taxas', 'Taxa real'], texto: 'Fisher' }]
+    }
+    const um = planoDeImportacao([], materias, conteudo)
+    const outro = planoDeImportacao([], materias, conteudo)
+    expect(um.criar.map((n) => n.id)).toEqual(outro.criar.map((n) => n.id))
+    expect(um.criar[1].paiId).toBe(um.criar[0].id)
   })
 })
 

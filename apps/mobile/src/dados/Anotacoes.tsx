@@ -198,9 +198,15 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
   )
 
   useEffect(() => {
-    if (!objetivoId || !chave) return
-    let vale = true
+    // trocou a conta ou o objetivo: nada do anterior fica à vista
+    atual.current = { materias: [], nos: [], audios: [] }
+    setMaterias([])
+    setNos(null)
+    setAudios([])
     setErro(null)
+    setImportando(false)
+    if (!objetivoId || !chave || !uid) return
+    let vale = true
     void (async () => {
       // primeiro a cópia do aparelho
       try {
@@ -249,7 +255,7 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
         setErro('Não deu para carregar as anotações. Confira a internet.')
         return
       }
-      let lista = ts.data.map(paraNo)
+      const lista = ts.data.map(paraNo)
       const versao = new Map(ts.data.map((l) => [l.id, l.atualizado_em]))
       const minhas = new Set(lista.map((n) => n.id))
       publicar({
@@ -264,12 +270,21 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
       try {
         const conteudo = await carregarConteudoDoClaude(fonte)
         if (!vale) return
-        const plano = planoDeImportacao(lista, ms, conteudo, novoId)
+        // o id de cada lugar sai do próprio lugar (idDoLugar): dois aparelhos
+        // importando juntos geram os mesmos ids, e o banco guarda um só
+        const plano = planoDeImportacao(lista, ms, conteudo)
+        const criados: NoDeNota[] = []
+        const mudados = new Map<string, NoDeNota>()
         for (let i = 0; i < plano.criar.length; i += LOTE) {
           const lote = plano.criar.slice(i, i + LOTE)
-          const { error } = await supabase.from('topicos').insert(lote.map(paraLinha))
+          const { data, error } = await supabase
+            .from('topicos')
+            .upsert(lote.map(paraLinha), { onConflict: 'id', ignoreDuplicates: true })
+            .select('id')
+            .returns<{ id: string }[]>()
           if (error || !vale) break
-          lista = [...lista, ...lote]
+          const entraram = new Set((data ?? []).map((l) => l.id))
+          criados.push(...lote.filter((n) => entraram.has(n.id)))
         }
         for (const a of plano.atualizar) {
           const lida = versao.get(a.id)
@@ -285,10 +300,21 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
             .select('id, materia_id, pai_id, nome, nota, nota_do_claude, ordem, aberta_em')
             .returns<LinhaDeTopico[]>()
           if (error || !data?.[0]) continue
-          const novo = paraNo(data[0])
-          lista = lista.map((n) => (n.id === a.id ? novo : n))
+          mudados.set(a.id, paraNo(data[0]))
         }
-        if (vale) publicar({ nos: lista })
+        // junta no estado de agora: o que você fez durante a importação fica
+        if (vale && (criados.length || mudados.size)) {
+          const agora = atual.current.nos
+          const ids = new Set(agora.map((n) => n.id))
+          const novos = criados.filter((n) => !ids.has(n.id))
+          const existem = new Set([...ids, ...novos.map((n) => n.id)])
+          publicar({
+            nos: [
+              ...agora.map((n) => mudados.get(n.id) ?? n),
+              ...novos.filter((n) => !n.paiId || existem.has(n.paiId))
+            ]
+          })
+        }
       } catch {
         // sem a caixa agora: fica o que já tem
       } finally {
@@ -298,7 +324,7 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
     return () => {
       vale = false
     }
-  }, [objetivoId, chave, edital, fonte, vez, publicar])
+  }, [objetivoId, uid, chave, edital, fonte, vez, publicar])
 
   const criar = useCallback(
     async (materiaId: string, paiId: string | null, nome: string): Promise<string | null> => {

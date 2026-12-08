@@ -208,11 +208,35 @@ export interface PlanoDeImportacao {
 /** O que falta criar ou corrigir para a árvore ter o mapa e as anotações
  *  do Claude. Nunca mexe numa anotação sua; nunca duplica um nó (mesmo
  *  nome, sem ligar para acento e maiúscula, sob o mesmo pai). */
+/** O id de um lugar importado: sai sempre igual para a mesma matéria, o
+ *  mesmo pai e o mesmo nome (sem ligar para acento e maiúscula). Dois
+ *  aparelhos importando juntos chegam ao mesmo id, e o banco fica com um só. */
+export function idDoLugar(materiaId: string, paiId: string | null, nome: string): string {
+  const chave = `${materiaId}|${paiId ?? ''}|${semAcento(nome).replace(/\s+/g, ' ').trim()}`
+  // dois hashes de 53 bits (cyrb53) com sementes diferentes: 106 bits
+  const cyrb53 = (semente: number): string => {
+    let h1 = 0xdeadbeef ^ semente
+    let h2 = 0x41c6ce57 ^ semente
+    for (let i = 0; i < chave.length; i++) {
+      const c = chave.charCodeAt(i)
+      h1 = Math.imul(h1 ^ c, 2654435761)
+      h2 = Math.imul(h2 ^ c, 1597334677)
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0')
+  }
+  const h = cyrb53(1) + cyrb53(2)
+  // formato de uuid (versão 8: "do próprio sistema"), variante RFC
+  const variante = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16)
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variante}${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+
 export function planoDeImportacao(
   nos: NoDeNota[],
   materias: MateriaDasNotas[],
   conteudo: ConteudoDoClaude,
-  novoId: () => string
+  novoId: (materiaId: string, paiId: string | null, nome: string) => string = idDoLugar
 ): PlanoDeImportacao {
   const todos = [...nos]
   const criar: NoDeNota[] = []
@@ -225,7 +249,7 @@ export function planoDeImportacao(
     if (ja) return ja
     const irmaos = todos.filter((n) => n.materiaId === materiaId && n.paiId === paiId)
     const no: NoDeNota = {
-      id: novoId(),
+      id: novoId(materiaId, paiId, nome),
       materiaId,
       paiId,
       nome: nome.trim().slice(0, 300),

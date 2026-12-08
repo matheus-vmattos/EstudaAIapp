@@ -31,6 +31,13 @@ insert into public.audios (id, topico_id, caminho, duracao_ms) values
 insert into public.topicos (id, materia_id, pai_id, nome) values
   ('00000000-0000-4000-9100-0000000000e1', '00000000-0000-4000-9100-0000000000b1', null, 'Descontos'),
   ('00000000-0000-4000-9100-0000000000e2', '00000000-0000-4000-9100-0000000000b1', '00000000-0000-4000-9100-0000000000e1', 'Desconto simples');
+-- a mesma importação em dois aparelhos: o mesmo id entra uma vez só
+insert into public.topicos (id, materia_id, pai_id, nome) values
+  ('00000000-0000-4000-9100-0000000000e1', '00000000-0000-4000-9100-0000000000b1', null, 'Descontos')
+  on conflict (id) do nothing;
+select pg_temp.confere(
+  (select count(*) from public.topicos where nome = 'Descontos') = 1,
+  'importação repetida duplicou o tópico');
 -- mover um tópico para dentro dele mesmo (ou de um filho) não pode
 do $$ begin
   update public.topicos set pai_id = '00000000-0000-4000-9100-0000000000e2' where id = '00000000-0000-4000-9100-0000000000e1';
