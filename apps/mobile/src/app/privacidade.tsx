@@ -16,6 +16,7 @@ const SECOES: SecaoDoDocumento[] = [
       '• Conta: seu e-mail e, se entrar com o Google, o nome e a foto que o Google envia. A senha é guardada cifrada pelo serviço de login; ninguém a vê.',
       '• Estudo: o objetivo que você escolheu (prova, data, nota mínima, ritmo e lembrete), suas respostas às questões (qual alternativa, se acertou e quanto tempo levou), os dias em que estudou e as sugestões que você dispensou.',
       '• Questões da sua IA: as que você cola no app ficam na sua conta, com as denúncias que você fizer e a sua escolha de compartilhar ou não.',
+      '• Anotações e áudios: o que você escreve na aba Anotações e as explicações que você grava. O microfone só liga quando você toca em Gravar; o áudio fica só na sua conta, ninguém mais ouve, e sai quando você o apaga ou apaga a conta.',
       '• No aparelho: a sessão de login, uma cópia das questões e os pedidos à sua IA que ainda esperam resposta, para abrir rápido e funcionar com internet fraca.',
       'A leitura em voz alta usa a voz do próprio aparelho: o texto não sai dele. Não coletamos localização, contatos nem documentos.'
     ]
@@ -43,7 +44,7 @@ const SECOES: SecaoDoDocumento[] = [
   {
     titulo: 'Por quanto tempo',
     texto: [
-      'Enquanto sua conta existir. Em Perfil › Apagar conta, você apaga a conta, e com ela todos os dados de estudo e de login, na hora. Se preferir, peça pelo e-mail de contato e apagamos em até 15 dias.',
+      'Enquanto sua conta existir. Em Perfil › Apagar conta, você apaga a conta, e com ela todos os dados de estudo (anotações e áudios incluídos) e de login, na hora. Se preferir, peça pelo e-mail de contato e apagamos em até 15 dias.',
       'As questões da sua IA que já estavam em teste ou públicas no banco continuam lá, sem nenhum vínculo com você; as que só você via são apagadas com a conta.'
     ]
   },
