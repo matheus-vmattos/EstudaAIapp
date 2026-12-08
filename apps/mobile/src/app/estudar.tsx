@@ -5,9 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
 import {
   AppState,
-  Keyboard,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,12 +13,13 @@ import {
   useWindowDimensions,
   View
 } from 'react-native'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
 import { Fundo } from '../componentes/Fundo'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
 import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
+import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
 import { useLeitor } from '../dados/voz'
@@ -618,39 +617,6 @@ function Sessao(): React.JSX.Element {
       </Modal>
     </View>
   )
-}
-
-/** O teclado do celular aberto, e quanto ele cobre da tela. Mede de
- *  verdade: com a janela de ponta a ponta o Android não encolhe a tela
- *  sozinho, e aí o quadro e o Conferir sobem por conta própria. */
-function useTecladoDoCelular(): {
-  raiz: React.RefObject<React.ComponentRef<typeof View> | null>
-  aberto: boolean
-  cobre: number
-} {
-  const raiz = useRef<React.ComponentRef<typeof View>>(null)
-  const insets = useSafeAreaInsets()
-  const [estado, setEstado] = useState({ aberto: false, cobre: 0 })
-  useEffect(() => {
-    if (Platform.OS === 'web') return
-    const mostra = Keyboard.addListener('keyboardDidShow', (e) => {
-      const topoDoTeclado = e.endCoordinates.screenY
-      const vista = raiz.current
-      if (!vista) return setEstado({ aberto: true, cobre: 0 })
-      vista.measureInWindow((_x, y, _l, a) => {
-        const cobre = Math.max(0, Math.round(y + a - topoDoTeclado - insets.bottom))
-        setEstado({ aberto: true, cobre })
-      })
-    })
-    const some = Keyboard.addListener('keyboardDidHide', () =>
-      setEstado({ aberto: false, cobre: 0 })
-    )
-    return () => {
-      mostra.remove()
-      some.remove()
-    }
-  }, [insets.bottom])
-  return { raiz, ...estado }
 }
 
 function rotuloDaFala(
