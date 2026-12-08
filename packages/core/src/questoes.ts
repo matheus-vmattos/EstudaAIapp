@@ -150,7 +150,7 @@ export type LeituraDaIa =
   | { ok: false; erro: string }
 
 /** pega o JSON mesmo que venha dentro de ```json ... ``` ou com texto em volta */
-function extrairJson(texto: string): unknown {
+export function extrairJson(texto: string): unknown {
   const inicio = texto.indexOf('{')
   const fim = texto.lastIndexOf('}')
   if (inicio < 0 || fim <= inicio) throw new Error('sem json')
@@ -219,6 +219,52 @@ export function consertarJsonCopiado(json: string): string {
 
 const textoValido = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 
+/** Uma questão da resposta da IA. Nunca inventa: se falta algo, diz o quê
+ *  (com ponto final, para ir depois de "Questão 3: "). */
+export function lerQuestao(
+  q: unknown
+): { ok: true; questao: Questao; tipo: TipoDeQuestao } | { ok: false; erro: string } {
+  const item = q as Record<string, unknown>
+  if (!item || typeof item !== 'object' || Array.isArray(item))
+    return { ok: false, erro: 'formato inválido.' }
+  if (!textoValido(item.enunciado)) return { ok: false, erro: 'falta o enunciado.' }
+  if (!textoValido(item.resolucao)) return { ok: false, erro: 'falta a resolução.' }
+
+  const alts = item.alternativas
+  if (!alts || typeof alts !== 'object' || Array.isArray(alts)) {
+    return { ok: false, erro: 'faltam as alternativas.' }
+  }
+  const alternativas: Alternativa[] = Object.entries(alts as Record<string, unknown>)
+    .filter(([, t]) => textoValido(t))
+    .map(([letra, t]) => ({ letra: letra.trim().toUpperCase(), texto: (t as string).trim() }))
+    // a ordem das chaves no JSON não muda a questão: mostra sempre A→E
+    .sort((a, b) => a.letra.localeCompare(b.letra))
+  const letras = alternativas.map((a) => a.letra).join('')
+  const tipo: TipoDeQuestao | null =
+    letras === 'ABCDE' ? 'multipla' : letras === 'CE' ? 'certoErrado' : null
+  if (!tipo) {
+    return { ok: false, erro: 'as alternativas devem ser A a E, ou C (certo) e E (errado).' }
+  }
+  const gabarito = textoValido(item.gabarito) ? item.gabarito.trim().toUpperCase() : ''
+  if (!LETRAS[tipo].includes(gabarito)) {
+    return {
+      ok: false,
+      erro: `gabarito "${String(item.gabarito ?? '')}" não é uma das alternativas.`
+    }
+  }
+  return {
+    ok: true,
+    tipo,
+    questao: {
+      enunciado: item.enunciado.trim(),
+      alternativas,
+      gabarito,
+      resolucao: item.resolucao.trim(),
+      ...lerExtras(item, alternativas)
+    }
+  }
+}
+
 /** Lê o que a IA respondeu. Nunca inventa: se faltar algo, diz qual questão
  *  e o que falta. */
 export function lerRespostaDaIa(texto: string): LeituraDaIa {
@@ -240,48 +286,13 @@ export function lerRespostaDaIa(texto: string): LeituraDaIa {
   let tipo: TipoDeQuestao | null = null
   for (const [i, q] of (raiz.questoes as unknown[]).entries()) {
     const n = `Questão ${i + 1}`
-    const item = q as Record<string, unknown>
-    if (!item || typeof item !== 'object') return { ok: false, erro: `${n}: formato inválido.` }
-    if (!textoValido(item.enunciado)) return { ok: false, erro: `${n}: falta o enunciado.` }
-    if (!textoValido(item.resolucao)) return { ok: false, erro: `${n}: falta a resolução.` }
-
-    const alts = item.alternativas
-    if (!alts || typeof alts !== 'object' || Array.isArray(alts)) {
-      return { ok: false, erro: `${n}: faltam as alternativas.` }
-    }
-    const alternativas: Alternativa[] = Object.entries(alts as Record<string, unknown>)
-      .filter(([, t]) => textoValido(t))
-      .map(([letra, t]) => ({ letra: letra.trim().toUpperCase(), texto: (t as string).trim() }))
-      // a ordem das chaves no JSON não muda a questão: mostra sempre A→E
-      .sort((a, b) => a.letra.localeCompare(b.letra))
-    const letras = alternativas.map((a) => a.letra).join('')
-    const tipoDaQuestao: TipoDeQuestao | null =
-      letras === 'ABCDE' ? 'multipla' : letras === 'CE' ? 'certoErrado' : null
-    if (!tipoDaQuestao) {
-      return {
-        ok: false,
-        erro: `${n}: as alternativas devem ser A a E, ou C (certo) e E (errado).`
-      }
-    }
-    if (tipo && tipo !== tipoDaQuestao) {
+    const lida = lerQuestao(q)
+    if (!lida.ok) return { ok: false, erro: `${n}: ${lida.erro}` }
+    if (tipo && tipo !== lida.tipo) {
       return { ok: false, erro: `${n}: mistura múltipla escolha com certo/errado.` }
     }
-    tipo = tipoDaQuestao
-
-    const gabarito = textoValido(item.gabarito) ? item.gabarito.trim().toUpperCase() : ''
-    if (!LETRAS[tipoDaQuestao].includes(gabarito)) {
-      return {
-        ok: false,
-        erro: `${n}: gabarito "${String(item.gabarito ?? '')}" não é uma das alternativas.`
-      }
-    }
-    questoes.push({
-      enunciado: item.enunciado.trim(),
-      alternativas,
-      gabarito,
-      resolucao: item.resolucao.trim(),
-      ...lerExtras(item, alternativas)
-    })
+    tipo = lida.tipo
+    questoes.push(lida.questao)
   }
   return {
     ok: true,

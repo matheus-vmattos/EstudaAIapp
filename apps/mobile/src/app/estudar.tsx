@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
 import { Fundo } from '../componentes/Fundo'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
@@ -47,6 +48,8 @@ function Sessao(): React.JSX.Element {
   const [ouvindo, setOuvindo] = useState(sessao!.ouvir)
   const [lendo, setLendo] = useState<Lendo>('questao')
   const [mapa, setMapa] = useState(false)
+  const [denunciando, setDenunciando] = useState(false)
+  const [denunciadas, setDenunciadas] = useState<string[]>([])
   // simulado: nada de gabarito até entregar; o tempo da prova corre para baixo
   const prova = sessao!.prova
   const [entregue, setEntregue] = useState(false)
@@ -192,7 +195,8 @@ function Sessao(): React.JSX.Element {
   const respondidas = prova ? marcadas.filter(Boolean).length : conferidas.filter(Boolean).length
   const certas = questoes.filter((x, k) => marcadas[k] === x.gabarito).length
   const certa = marcada === q.gabarito
-  const engano = conferida && !certa && marcada ? q.comentarios?.[marcada] : undefined
+  const engano =
+    conferida && !certa && marcada ? (q.comentarios?.[marcada] ?? q.enganos?.[marcada]) : undefined
 
   return (
     <View style={[estilos.raiz, { backgroundColor: t.fundo }]}>
@@ -251,6 +255,11 @@ function Sessao(): React.JSX.Element {
               style={[estilos.trilho, { width: `${((i + 1) / questoes.length) * 100}%` }]}
             />
           </View>
+          <SeloDaQuestao
+            q={q}
+            denunciada={denunciadas.includes(q.id)}
+            aoDenunciar={() => setDenunciando(true)}
+          />
         </View>
 
         <ScrollView
@@ -478,6 +487,15 @@ function Sessao(): React.JSX.Element {
           </View>
         </View>
       </SafeAreaView>
+
+      <FolhaDeDenuncia
+        key={q.id}
+        q={q}
+        aberta={denunciando}
+        fechar={() => setDenunciando(false)}
+        denunciada={() => setDenunciadas((d) => [...d, q.id])}
+        proxima={() => ir(i + 1)}
+      />
 
       <Modal visible={mapa} transparent animationType="fade" onRequestClose={() => setMapa(false)}>
         <View style={estilos.veu}>

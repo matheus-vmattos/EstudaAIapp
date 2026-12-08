@@ -13,14 +13,17 @@ import {
 } from '@estudaai/core/abaQuestoes'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
 import { notaEstimada, type Passo } from '@estudaai/core/proximoPasso'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FolhaChegou, FolhaGerar } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
 import { Botao } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useEstudo } from '../../dados/Estudo'
+import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
@@ -39,6 +42,8 @@ export default function Questoes(): React.JSX.Element {
   const { banco, respostas } = estudo
   const [aberta, setAberta] = useState<string | null>(null)
   const [quantas, setQuantas] = useState<number>(10)
+  const [gerarDe, setGerarDe] = useState<string | null>(null)
+  const gerar = useGerar()
 
   const edital =
     objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
@@ -56,6 +61,7 @@ export default function Questoes(): React.JSX.Element {
   const naProva = edital?.materias.reduce((a, m) => a + m.questoes, 0) ?? 0
   const mini = Math.min(MINI_SIMULADO, naProva)
   const materia = materias?.find((m) => m.nome === aberta) ?? null
+  const materiaDoGerar = edital?.materias.find((m) => m.nome === gerarDe) ?? null
 
   const ir = (passo: Passo | null, prova?: { minutos: number | null }): void => {
     if (!passo?.questoes.length) return
@@ -219,6 +225,43 @@ export default function Questoes(): React.JSX.Element {
             fechar={() => setAberta(null)}
             praticar={() => ir(sessaoDaMateria(materia, quantas))}
             refazer={() => ir(sessaoDeErros([materia], quantas))}
+            gerar={() => {
+              setAberta(null)
+              setGerarDe(materia.nome)
+            }}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        visible={!!materiaDoGerar && !gerar.recebido}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGerarDe(null)}
+      >
+        {materiaDoGerar ? (
+          <FolhaGerar
+            materia={materiaDoGerar}
+            banca={edital?.banca || objetivo?.banca || null}
+            fechar={() => setGerarDe(null)}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        visible={!!gerar.recebido}
+        transparent
+        animationType="fade"
+        onRequestClose={gerar.fecharRecebido}
+      >
+        {gerar.recebido ? (
+          <FolhaChegou
+            recebido={gerar.recebido}
+            fechar={gerar.fecharRecebido}
+            comecar={(ids, titulo) => {
+              gerar.fecharRecebido()
+              ir({ motivo: 'materia', titulo, detalhe: '', questoes: ids })
+            }}
           />
         ) : null}
       </Modal>
@@ -359,7 +402,8 @@ function FolhaDaMateria({
   trocarQuantas,
   fechar,
   praticar,
-  refazer
+  refazer,
+  gerar
 }: {
   m: MateriaDaAba
   quantas: number
@@ -367,6 +411,7 @@ function FolhaDaMateria({
   fechar: () => void
   praticar: () => void
   refazer: () => void
+  gerar: () => void
 }): React.JSX.Element {
   const { t } = useTema()
   const disponiveis = m.livres.length + m.erros.length
@@ -392,7 +437,7 @@ function FolhaDaMateria({
         <Numero tom="medio" style={{ lineHeight: 19 }}>
           {`${m.questoes} questões na prova · ${valeEscrito(m)} · ${medida}`}
         </Numero>
-        {disponiveis ? (
+        {m.livres.length ? (
           <>
             <Rotulo tom="fraco" style={{ fontSize: 12 }}>
               Quantas
@@ -420,40 +465,75 @@ function FolhaDaMateria({
               })}
             </View>
             <Botao
-              titulo={
-                m.livres.length
-                  ? `Praticar ${Math.min(quantas, disponiveis)} do banco`
-                  : `Refazer ${Math.min(quantas, m.erros.length)} erros`
-              }
-              aoTocar={m.livres.length ? praticar : refazer}
+              titulo={`Praticar ${Math.min(quantas, disponiveis)} do banco`}
+              aoTocar={praticar}
             />
-            {m.livres.length && m.erros.length ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={refazer}
-                style={({ pressed }) => [
-                  estilos.secundario,
-                  { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
-                ]}
-              >
-                <Texto style={{ fontSize: 15 }}>Refazer erros ({m.erros.length})</Texto>
-              </Pressable>
-            ) : null}
             <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
-              {m.livres.length
-                ? `${m.livres.length} questões novas no banco, prontas: sem IA.`
-                : 'Você já viu todas as questões do banco desta matéria. Novas chegam toda semana.'}
+              {`${m.livres.length} questões novas no banco, prontas: sem IA.`}
             </Texto>
+            {m.erros.length ? (
+              <Secundario titulo={`Refazer erros (${m.erros.length})`} aoTocar={refazer} />
+            ) : null}
+            <Secundario titulo="Gerar com a sua IA" aoTocar={gerar} icone />
           </>
         ) : (
-          <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
-            {m.noBanco
-              ? 'Você acertou todas as questões do banco desta matéria. Novas chegam toda semana.'
-              : 'Ainda não há questões prontas desta matéria. Elas chegam nas próximas versões.'}
-          </Texto>
+          <>
+            <View style={[estilos.aviso, { borderColor: t.borda, backgroundColor: t.painel }]}>
+              <Texto tom="medio" style={{ fontSize: 15, lineHeight: 21 }}>
+                {m.noBanco
+                  ? `Você já viu ${m.noBanco === 1 ? 'a questão' : `as ${m.noBanco} questões`} do banco desta matéria.`
+                  : 'Ainda não há questões prontas desta matéria no banco.'}
+              </Texto>
+            </View>
+            <BotaoGerar aoTocar={gerar} />
+            {m.erros.length ? (
+              <Secundario titulo={`Refazer erros (${m.erros.length})`} aoTocar={refazer} />
+            ) : null}
+          </>
         )}
       </View>
     </View>
+  )
+}
+
+function Secundario({
+  titulo,
+  aoTocar,
+  icone
+}: {
+  titulo: string
+  aoTocar: () => void
+  icone?: boolean
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.secundario,
+        { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+      ]}
+    >
+      {icone ? <Icone nome="faisca" cor={t.destaque} tamanho={16} /> : null}
+      <Texto style={{ fontSize: 15 }}>{titulo}</Texto>
+    </Pressable>
+  )
+}
+
+/** o botão principal com a faísca, quando o banco da matéria acabou */
+function BotaoGerar({ aoTocar }: { aoTocar: () => void }): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={aoTocar}
+      style={({ pressed }) => [estilos.gerar, { opacity: pressed ? 0.85 : 1 }]}
+    >
+      <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
+      <Icone nome="faisca" cor={t.acaoTexto} tamanho={18} />
+      <Text style={[estilos.textoGerar, { color: t.acaoTexto }]}>GERAR COM A SUA IA</Text>
+    </Pressable>
   )
 }
 
@@ -533,7 +613,20 @@ const estilos = StyleSheet.create({
     minHeight: 48,
     borderRadius: 14,
     borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center'
-  }
+  },
+  aviso: { borderRadius: 14, borderWidth: 1, padding: 12 },
+  gerar: {
+    height: 52,
+    borderRadius: RAIO.medio,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  textoGerar: { fontFamily: FONTES.titulo, fontSize: 16, letterSpacing: 2 }
 })

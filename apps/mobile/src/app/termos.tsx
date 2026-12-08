@@ -22,6 +22,14 @@ const SECOES: SecaoDoDocumento[] = [
     ]
   },
   {
+    titulo: 'Questões geradas pela sua IA',
+    texto: [
+      'Você pode gerar questões com a sua própria IA (Claude, ChatGPT ou outra), pela sua conta nela. O EstudaAI monta o pedido e confere o formato do que volta, mas não confere o conteúdo: questão gerada por IA pode ter erro. Por isso ela aparece marcada e pode ser denunciada.',
+      'Ao guardar as questões no app, você permite que o EstudaAI as use no banco de questões, sem o seu nome, para quem estuda o mesmo edital. Elas entram em teste e só ficam públicas depois de respondidas por 20 pessoas sem denúncia; denunciada, ou errada pela turma numa outra letra, ela sai do banco. Dá para desligar em Perfil › Questões da sua IA: desligado, as novas ficam só com você.',
+      'Não cole no app conteúdo que você não pode compartilhar.'
+    ]
+  },
+  {
     titulo: 'Uso permitido',
     texto: [
       'Use o app para estudar. Não é permitido copiar o conteúdo em massa para revender ou publicar, tentar acessar dados de outras pessoas ou atrapalhar o funcionamento do serviço.'
@@ -54,5 +62,5 @@ const SECOES: SecaoDoDocumento[] = [
 ]
 
 export default function Termos(): React.JSX.Element {
-  return <Documento titulo="Termos de Uso" atualizado="04/12/2026" secoes={SECOES} />
+  return <Documento titulo="Termos de Uso" atualizado="08/12/2026" secoes={SECOES} />
 }

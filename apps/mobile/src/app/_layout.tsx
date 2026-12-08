@@ -10,6 +10,7 @@ import { Tela } from '../componentes/Tela'
 import { Texto } from '../componentes/Texto'
 import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
+import { GerarProvider } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
@@ -80,9 +81,11 @@ export default function RootLayout(): React.JSX.Element | null {
       <TemaProvider>
         <SessaoProvider>
           <EstudoProvider>
-            <CartoesProvider>
-              <Pilha />
-            </CartoesProvider>
+            <GerarProvider>
+              <CartoesProvider>
+                <Pilha />
+              </CartoesProvider>
+            </GerarProvider>
           </EstudoProvider>
         </SessaoProvider>
       </TemaProvider>

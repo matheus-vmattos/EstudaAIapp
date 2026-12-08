@@ -1,6 +1,7 @@
 -- Teste do banco compartilhado de questões. SQL puro, tudo numa transação
 -- desfeita no fim: roda no Postgres do CI e, se preciso, no banco de verdade
--- sem deixar rastro. Qualquer falha para com "FALHOU: ...".
+-- sem deixar rastro (por isso as contagens olham só as criadas aqui: criado_em
+-- = now(), o início da transação). Qualquer falha para com "FALHOU: ...".
 
 begin;
 
@@ -88,7 +89,7 @@ select pg_temp.confere((select j -> 6 ->> 'erro' = 'invalida' from r), 'alternat
 select pg_temp.confere((select j -> 7 ->> 'erro' = 'invalida' from r), 'comentários soltos ficam de fora');
 select pg_temp.confere((select j -> 8 ->> 'erro' = 'invalida' from r), 'alternativa vazia fica de fora');
 select pg_temp.confere((select j -> 9 ->> 'erro' = 'invalida' from r), 'item que não é objeto fica de fora');
-select pg_temp.confere((select count(*) = 1 from public.questoes where materia_chave = 'matematica'), 'só uma gravada');
+select pg_temp.confere((select count(*) = 1 from public.questoes where materia_chave = 'matematica' and criado_em = now()), 'só uma gravada');
 select pg_temp.confere((select situacao = 'privada' and origem = 'ia_do_aluno' and autor_id = pg_temp.gente(1)
   from public.questoes where id = (select (j -> 0 ->> 'id')::uuid from r)), 'nasce privada, do aluno');
 
@@ -106,11 +107,11 @@ reset role;
 -- ---------- quem vê o quê ----------
 select pg_temp.como(pg_temp.gente(1));
 set local role authenticated;
-select pg_temp.confere((select count(*) = 2 from public.questoes where situacao = 'privada'), 'A vê as privadas dele');
+select pg_temp.confere((select count(*) = 2 from public.questoes where situacao = 'privada' and criado_em = now()), 'A vê as privadas dele');
 reset role;
 select pg_temp.como(pg_temp.gente(2));
 set local role authenticated;
-select pg_temp.confere((select count(*) = 0 from public.questoes), 'B não vê a privada de A');
+select pg_temp.confere((select count(*) = 0 from public.questoes where criado_em = now()), 'B não vê a privada de A');
 do $$ begin
   insert into public.questoes (tipo, formato, materia, enunciado, alternativas, gabarito, resolucao, origem, impressao)
   values ('enem', 'multipla', 'X', 'xxxxxxxxxxxx', '{}', 'A', 'xxxxxxxxxxxx', 'curada', 'x');
@@ -165,7 +166,7 @@ select pg_temp.confere((select situacao = 'em_teste' and respostas_n = 1 and ace
   from public.questoes where id = (select id from q1)), 'A respondeu: em teste');
 select pg_temp.como(pg_temp.gente(2));
 set local role authenticated;
-select pg_temp.confere((select count(*) = 1 from public.questoes where situacao = 'em_teste'), 'B vê a em teste');
+select pg_temp.confere((select count(*) = 1 from public.questoes where situacao = 'em_teste' and criado_em = now()), 'B vê a em teste');
 reset role;
 -- B responde duas vezes: conta uma; o "certa" do app não vale, vale o gabarito
 select pg_temp.responder(2, (select id from q1), 'C');

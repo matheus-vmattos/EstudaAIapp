@@ -15,7 +15,8 @@ const SECOES: SecaoDoDocumento[] = [
     texto: [
       '• Conta: seu e-mail e, se entrar com o Google, o nome e a foto que o Google envia. A senha é guardada cifrada pelo serviço de login; ninguém a vê.',
       '• Estudo: o objetivo que você escolheu (prova, data, nota mínima, ritmo e lembrete), suas respostas às questões (qual alternativa, se acertou e quanto tempo levou), os dias em que estudou e as sugestões que você dispensou.',
-      '• No aparelho: a sessão de login e uma cópia das questões, para abrir rápido e funcionar com internet fraca.',
+      '• Questões da sua IA: as que você cola no app ficam na sua conta, com as denúncias que você fizer e a sua escolha de compartilhar ou não.',
+      '• No aparelho: a sessão de login, uma cópia das questões e os pedidos à sua IA que ainda esperam resposta, para abrir rápido e funcionar com internet fraca.',
       'A leitura em voz alta usa a voz do próprio aparelho: o texto não sai dele. Não coletamos localização, contatos nem documentos.'
     ]
   },
@@ -34,13 +35,16 @@ const SECOES: SecaoDoDocumento[] = [
       '• Supabase: banco de dados e login, com os dados guardados em São Paulo (Brasil).',
       '• Google: só se você escolher entrar com o Google.',
       '• GitHub: hospeda o site e as questões. Ao abrir o site ou baixar as questões, ele recebe dados técnicos de acesso, como o endereço IP.',
-      'O Google e o GitHub podem tratar esses dados fora do Brasil, com as garantias dos contratos deles.'
+      'O Google e o GitHub podem tratar esses dados fora do Brasil, com as garantias dos contratos deles.',
+      'O pedido que você cola na sua IA vai para a empresa dela (Anthropic, OpenAI ou outra), pela sua conta e pelas regras dela; o EstudaAI não envia nada a ela.',
+      'Questões da sua IA: com o compartilhar ligado (Perfil › Questões da sua IA), as que passam na conferência entram no banco do app para quem estuda o mesmo edital, sem o seu nome. Quem gerou cada questão fica guardado só para as regras de qualidade (a sua denúncia tira a sua questão na hora) e nunca aparece para outras pessoas.'
     ]
   },
   {
     titulo: 'Por quanto tempo',
     texto: [
-      'Enquanto sua conta existir. Em Perfil › Apagar conta, você apaga a conta, e com ela todos os dados de estudo e de login, na hora. Se preferir, peça pelo e-mail de contato e apagamos em até 15 dias.'
+      'Enquanto sua conta existir. Em Perfil › Apagar conta, você apaga a conta, e com ela todos os dados de estudo e de login, na hora. Se preferir, peça pelo e-mail de contato e apagamos em até 15 dias.',
+      'As questões da sua IA que já estavam em teste ou públicas no banco continuam lá, sem nenhum vínculo com você; as que só você via são apagadas com a conta.'
     ]
   },
   {
@@ -77,5 +81,5 @@ const SECOES: SecaoDoDocumento[] = [
 ]
 
 export default function Privacidade(): React.JSX.Element {
-  return <Documento titulo="Política de Privacidade" atualizado="04/12/2026" secoes={SECOES} />
+  return <Documento titulo="Política de Privacidade" atualizado="08/12/2026" secoes={SECOES} />
 }

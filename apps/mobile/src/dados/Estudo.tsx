@@ -46,6 +46,10 @@ interface ValorDoEstudo {
   recarregar: () => void
   responder: (q: QuestaoDoBanco, marcada: string, segundos: number) => Promise<void>
   dispensar: (causaId: string) => Promise<void>
+  /** as que a sua IA acabou de gerar, já guardadas no banco */
+  acrescentar: (qs: QuestaoDoBanco[]) => void
+  /** tirar do seu treino (denunciada) */
+  retirar: (id: string) => void
   /** conta hoje na sequência (estudou cartões, por exemplo) */
   marcarDia: () => Promise<void>
   sessao: SessaoDeEstudo | null
@@ -113,9 +117,11 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     }
   }, [fonte, vez])
 
-  // o banco compartilhado: as questões públicas das matérias do edital (pelo
-  // nome ou pela área geral), do mesmo tipo de objetivo ou de base, no formato
-  // da prova. Falhou? Fica a cópia do aparelho.
+  // o banco compartilhado: as questões das matérias do edital (pelo nome ou
+  // pela área geral), do mesmo tipo de objetivo ou de base, no formato da
+  // prova. Vêm as públicas, as em teste (é respondendo que elas viram
+  // públicas) e as suas privadas (o banco só mostra a privada ao autor).
+  // Falhou? Fica a cópia do aparelho.
   const tipo = objetivo?.tipo
   const banca = objetivo?.banca
   const nomes = (objetivo?.edital as PacoteDeEdital | undefined)?.materias?.map((m) => m.nome)
@@ -135,18 +141,25 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
       } catch {
         // sem cópia no aparelho
       }
-      const { data, error } = await supabase
-        .from('questoes')
-        .select(COLUNAS_DO_BANCO)
-        // do mesmo tipo de objetivo, ou de base (serve a qualquer um)
-        .or(`tipo.eq.${tipo},tipo.is.null`)
-        .eq('formato', formatoDaBanca(banca))
-        .or(filtroDasMaterias(materias))
-        .eq('situacao', 'publica')
-        .limit(5000)
-        .returns<LinhaDoBanco[]>()
+      const [{ data, error }, denunciadas] = await Promise.all([
+        supabase
+          .from('questoes')
+          .select(COLUNAS_DO_BANCO)
+          // do mesmo tipo de objetivo, ou de base (serve a qualquer um)
+          .or(`tipo.eq.${tipo},tipo.is.null`)
+          .eq('formato', formatoDaBanca(banca))
+          .or(filtroDasMaterias(materias))
+          .in('situacao', ['privada', 'em_teste', 'publica'])
+          .limit(5000)
+          .returns<LinhaDoBanco[]>(),
+        // a que você denunciou sai do seu treino
+        supabase.from('denuncias_de_questao').select('questao_id').limit(5000)
+      ])
       if (!vale || error || !data) return
-      const novo = data.map((l) => daLinha(l, materias))
+      const fora = new Set(
+        ((denunciadas.data ?? []) as { questao_id: string }[]).map((d) => d.questao_id)
+      )
+      const novo = data.filter((l) => !fora.has(l.id)).map((l) => daLinha(l, materias))
       setCompartilhado(novo)
       void AsyncStorage.setItem(chave, JSON.stringify(novo)).catch(() => undefined)
     })()
@@ -237,6 +250,36 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     [objetivoId, dispensadas]
   )
 
+  const acrescentar = useCallback(
+    (qs: QuestaoDoBanco[]) => {
+      if (!qs.length) return
+      setCompartilhado((atual) => {
+        const ids = new Set(atual.map((q) => q.id))
+        const novo = [...atual, ...qs.filter((q) => !ids.has(q.id))]
+        if (objetivoId)
+          void AsyncStorage.setItem(`compartilhado:${objetivoId}`, JSON.stringify(novo)).catch(
+            () => undefined
+          )
+        return novo
+      })
+    },
+    [objetivoId]
+  )
+
+  const retirar = useCallback(
+    (id: string) => {
+      setCompartilhado((atual) => {
+        const novo = atual.filter((q) => q.id !== id)
+        if (objetivoId)
+          void AsyncStorage.setItem(`compartilhado:${objetivoId}`, JSON.stringify(novo)).catch(
+            () => undefined
+          )
+        return novo
+      })
+    },
+    [objetivoId]
+  )
+
   const abrir = useCallback(
     (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => {
       const porId = new Map((banco ?? []).map((q) => [q.id, q]))
@@ -256,6 +299,8 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     recarregar: () => setVez((v) => v + 1),
     responder,
     dispensar,
+    acrescentar,
+    retirar,
     marcarDia,
     sessao,
     abrir
