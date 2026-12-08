@@ -1,10 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { QuestaoDoBanco } from '@estudaai/core/banco'
 import {
+  COLUNAS_DO_BANCO,
+  daLinha,
   paraGuardar,
+  type LinhaDoBanco,
   type QuestaoParaGuardar,
   type ResultadoDoEnvio
 } from '@estudaai/core/bancoCompartilhado'
+import type { PacoteDeEdital } from '@estudaai/core/edital'
 import {
   conferirChegada,
   lerChegada,
@@ -96,27 +100,6 @@ const MOTIVO_DO_BANCO: Record<string, string> = {
   invalida: 'não passou na conferência do banco',
   retirada: 'já foi retirada do banco por erro',
   repetida: 'repetida'
-}
-
-function daGuardada(id: string, g: QuestaoParaGuardar): QuestaoDoBanco {
-  const letras = g.formato === 'certo_errado' ? ['C', 'E'] : ['A', 'B', 'C', 'D', 'E']
-  return {
-    id,
-    materia: g.materia,
-    enunciado: g.enunciado,
-    alternativas: letras.map((letra) => ({ letra, texto: g.alternativas[letra] ?? '' })),
-    gabarito: g.gabarito,
-    resolucao: g.resolucao,
-    comentarios: g.comentarios ?? undefined,
-    enganos: g.enganos ?? undefined,
-    conceito: g.conceito ?? undefined,
-    topico: g.assunto ?? undefined,
-    habilidade: g.habilidade ?? undefined,
-    origem: 'ia_do_aluno',
-    situacao: 'privada',
-    respondidaPor: 0,
-    acertosDeTodos: 0
-  }
 }
 
 export const idDoPedido = (): string =>
@@ -231,8 +214,9 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
         const g = paraGuardar(q, ctx)
         if (g) prontas.push({ q, g })
       })
-      const guardadas: QuestaoDoBanco[] = []
-      const aceitas: QuestaoDaIa[] = []
+      // o banco devolve o id de cada uma: a nova ou a que já existia igual
+      // (de outra pessoa, talvez com outro gabarito)
+      const devolvidas: { id: string; q: QuestaoDaIa }[] = []
       for (let i = 0; i < prontas.length; i += LOTE) {
         const parte = prontas.slice(i, i + LOTE)
         const { data, error } = await supabase.rpc('guardar_questoes', {
@@ -245,20 +229,54 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
               ? 'Você chegou ao limite de questões guardadas hoje. Amanhã dá para guardar mais.'
               : 'Não deu para guardar as questões. Confira a internet e cole de novo.'
           })
-          if (guardadas.length) estudo.acrescentar(guardadas)
           return
         }
         for (const r of (data ?? []) as ResultadoDoEnvio[]) {
           const p = parte[r.i]
           if (!p) continue
-          if ('id' in r) {
-            guardadas.push(daGuardada(r.id, p.g))
-            aceitas.push(p.q)
-          } else fora.push({ n: 0, motivo: MOTIVO_DO_BANCO[r.erro] ?? 'ficou de fora' })
+          if ('id' in r) devolvidas.push({ id: r.id, q: p.q })
+          else fora.push({ n: 0, motivo: MOTIVO_DO_BANCO[r.erro] ?? 'ficou de fora' })
         }
       }
+      // a questão que vale é a do banco (gabarito e resolução de quem guardou
+      // primeiro), não a colada: é com ela que a resposta é contada
+      const ids = [...new Set(devolvidas.map((d) => d.id))]
+      const porId = new Map<string, LinhaDoBanco>()
+      if (ids.length) {
+        const { data: linhas, error } = await supabase
+          .from('questoes')
+          .select(COLUNAS_DO_BANCO)
+          .in('id', ids)
+          .returns<LinhaDoBanco[]>()
+        if (error || !linhas) {
+          setRecebido({
+            estado: 'erro',
+            erro: 'As questões foram guardadas, mas não deu para abrir agora. Confira a internet: elas aparecem quando o app recarregar.'
+          })
+          return
+        }
+        for (const l of linhas) porId.set(l.id, l)
+      }
+      const materias =
+        (objetivo.edital as PacoteDeEdital | undefined)?.materias?.map((m) => m.nome) ?? []
+      const vistas = new Set<string>()
+      const guardadas: QuestaoDoBanco[] = []
+      const aceitas: QuestaoDaIa[] = []
+      for (const d of devolvidas) {
+        const l = porId.get(d.id)
+        if (!l) {
+          fora.push({ n: 0, motivo: 'repetida' })
+          continue
+        }
+        aceitas.push(d.q)
+        if (vistas.has(d.id)) continue
+        vistas.add(d.id)
+        guardadas.push(daLinha(l, materias))
+      }
       estudo.acrescentar(guardadas)
-      const novasMinhas = [...new Set([...minhas, ...guardadas.map((q) => q.id)])]
+      // sua: a que acabou de nascer privada (a que já existia é de outra pessoa)
+      const suas = guardadas.filter((q) => q.situacao === 'privada').map((q) => q.id)
+      const novasMinhas = [...new Set([...minhas, ...suas])]
       setMinhas(novasMinhas)
       void AsyncStorage.setItem(chaveMinhas, JSON.stringify(novasMinhas)).catch(() => undefined)
 
@@ -330,10 +348,11 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
       })
       // já tinha denunciado: vale como feito
       if (error && error.code !== '23505') return false
-      if (minhasSet.has(q.id) || q.situacao === 'privada') estudo.retirar(q.id)
+      // denunciada sai do seu treino, seja de quem for
+      estudo.retirar(q.id)
       return true
     },
-    [estudo, minhasSet]
+    [estudo]
   )
 
   const mudarCompartilha = useCallback(
