@@ -36,6 +36,9 @@ export type Ferramenta = 'livre' | 'teclado' | 'borracha'
 export interface EstadoDosQuadros {
   quadroDe: (id: string) => Quadro
   mudar: (id: string, f: (q: Quadro) => Quadro) => void
+  /** a conta que está sendo digitada, ainda sem Enter, de cada questão */
+  rascunhoDe: (id: string) => string
+  mudarRascunho: (id: string, texto: string) => void
   ferramenta: Ferramenta
   setFerramenta: (f: Ferramenta) => void
   modo: 'mao' | 'teclado'
@@ -49,7 +52,13 @@ export function useQuadros(): EstadoDosQuadros {
   const [ferramenta, setFerramenta] = useState<Ferramenta>('livre')
   const [modo, setModo] = useState<'mao' | 'teclado'>('mao')
   const [cor, setCor] = useState<CorDoQuadro>('tinta')
+  const [rascunhos, setRascunhos] = useState<Record<string, string>>({})
   const quadroDe = useCallback((id: string) => quadros[id] ?? QUADRO_VAZIO, [quadros])
+  const rascunhoDe = useCallback((id: string) => rascunhos[id] ?? '', [rascunhos])
+  const mudarRascunho = useCallback(
+    (id: string, texto: string) => setRascunhos((rs) => ({ ...rs, [id]: texto })),
+    []
+  )
   const mudar = useCallback(
     (id: string, f: (q: Quadro) => Quadro) =>
       setQuadros((qs) => {
@@ -59,7 +68,18 @@ export function useQuadros(): EstadoDosQuadros {
       }),
     []
   )
-  return { quadroDe, mudar, ferramenta, setFerramenta, modo, setModo, cor, setCor }
+  return {
+    quadroDe,
+    mudar,
+    rascunhoDe,
+    mudarRascunho,
+    ferramenta,
+    setFerramenta,
+    modo,
+    setModo,
+    cor,
+    setCor
+  }
 }
 
 const OPERADORES = ['×', '÷', '+', '−', '^', '%', '(', ')', ',']
@@ -184,6 +204,9 @@ export function QuadroDeContas({
         />
       ) : (
         <NoTeclado
+          key={id}
+          texto={estado.rascunhoDe(id)}
+          setTexto={(texto) => estado.mudarRascunho(id, texto)}
           quadro={quadro}
           mudar={mudar}
           apagando={ferramenta === 'borracha'}
@@ -315,12 +338,16 @@ function AMao({
 }
 
 function NoTeclado({
+  texto,
+  setTexto,
   quadro,
   mudar,
   apagando,
   cor,
   cores
 }: {
+  texto: string
+  setTexto: (texto: string) => void
   quadro: Quadro
   mudar: (f: (q: Quadro) => Quadro) => void
   apagando: boolean
@@ -328,7 +355,6 @@ function NoTeclado({
   cores: Record<CorDoQuadro, string>
 }): React.JSX.Element {
   const { t } = useTema()
-  const [texto, setTexto] = useState('')
   // o cursor, e o texto de quando ele foi lido (texto mudou sem cursor novo: vai no fim)
   const [selecao, setSelecao] = useState({ start: 0, end: 0, texto: '' })
   // a seleção só é imposta logo depois de inserir um operador: controlada o
