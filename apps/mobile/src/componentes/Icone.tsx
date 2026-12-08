@@ -27,6 +27,12 @@ export type NomeDoIcone =
   | 'faisca'
   | 'bandeira'
   | 'copiar'
+  | 'quadro'
+  | 'lapis'
+  | 'teclado'
+  | 'borracha'
+  | 'desfazer'
+  | 'lixo'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -166,6 +172,22 @@ export function Icone({
           <Path d="M15.5 8.5l-2 5-5 2 2-5z" {...p} strokeWidth={2} />
         </>
       )}
+      {nome === 'quadro' && (
+        <>
+          <Rect x={3} y={4} width={18} height={13} rx={2} {...p} />
+          <Path d="M7 13l3-3 2 2 4-4M8 21h8" {...p} />
+        </>
+      )}
+      {nome === 'lapis' && <Path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3" {...p} />}
+      {nome === 'teclado' && (
+        <>
+          <Rect x={2.5} y={6} width={19} height={12} rx={2} {...p} />
+          <Path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" {...p} />
+        </>
+      )}
+      {nome === 'borracha' && <Path d="M8 20h12M4 15l9-9 6 6-7 7H8zM9 10l6 6" {...p} />}
+      {nome === 'desfazer' && <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...p} />}
+      {nome === 'lixo' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...p} />}
     </Svg>
   )
 }
