@@ -1,10 +1,12 @@
 import { BlurView } from 'expo-blur'
+import { pareceChegada } from '@estudaai/core/gerarComIa'
 import { linkDoCompartilhado } from '@estudaai/core/links'
 import { Tabs, useRouter, type Href } from 'expo-router'
 import { useShareIntentContext } from 'expo-share-intent'
 import { useEffect } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
+import { useGerar } from '../../dados/Gerar'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES } from '../../tema/tokens'
 
@@ -16,13 +18,22 @@ const ABAS: { nome: string; titulo: string; icone: NomeDoIcone }[] = [
   { nome: 'links', titulo: 'Links', icone: 'links' }
 ]
 
-/** chegou um link compartilhado de outro app: abre Links já com ele para guardar.
+/** chegou algo compartilhado de outro app: a resposta da IA com as questões
+ *  vai para Questões (a folha "Chegaram"); um link abre Links já com ele.
  *  Fica nas abas, então só age depois do login (o compartilhado espera). */
 function useCompartilhado(): void {
   const router = useRouter()
+  const { receber } = useGerar()
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext()
   useEffect(() => {
     if (!hasShareIntent) return
+    const texto = shareIntent.text ?? ''
+    if (pareceChegada(texto)) {
+      resetShareIntent()
+      router.navigate('/questoes')
+      void receber(texto)
+      return
+    }
     const achado = linkDoCompartilhado(
       shareIntent.webUrl ?? null,
       shareIntent.text ?? null,
@@ -34,7 +45,7 @@ function useCompartilhado(): void {
         pathname: '/links',
         params: { novo: achado.url, nome: achado.nome }
       } as unknown as Href)
-  }, [hasShareIntent, shareIntent, resetShareIntent, router])
+  }, [hasShareIntent, shareIntent, resetShareIntent, router, receber])
 }
 
 export default function LayoutDasAbas(): React.JSX.Element {
