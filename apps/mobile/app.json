@@ -19,9 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.estudaai",
-      "permissions": [
-        "REQUEST_INSTALL_PACKAGES"
-      ]
+      "permissions": ["REQUEST_INSTALL_PACKAGES"]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -32,7 +30,20 @@
       "expo-status-bar",
       "expo-font",
       "expo-web-browser",
-      ["expo-share-intent", { "androidIntentFilters": ["text/*"], "disableIOS": true }]
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": ["text/*"],
+          "disableIOS": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "O EstudaAI usa o microfone só quando você toca em Gravar, para guardar a sua explicação na anotação.",
+          "recordAudioAndroid": true
+        }
+      ]
     ],
     "scheme": "estudaai",
     "experiments": {

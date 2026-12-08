@@ -8,6 +8,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Texto } from '../componentes/Texto'
+import { AnotacoesProvider } from '../dados/Anotacoes'
 import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
 import { GerarProvider } from '../dados/Gerar'
@@ -38,6 +39,8 @@ function Pilha(): React.JSX.Element {
           <Stack.Screen name="(abas)" />
           <Stack.Screen name="estudar" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="revisar" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="anotacoes/[materia]" />
+          <Stack.Screen name="nota/[id]" />
           <Stack.Screen name="apagar-conta" />
         </Stack.Protected>
         {/* abrem com ou sem conta */}
@@ -83,7 +86,9 @@ export default function RootLayout(): React.JSX.Element | null {
           <EstudoProvider>
             <GerarProvider>
               <CartoesProvider>
-                <Pilha />
+                <AnotacoesProvider>
+                  <Pilha />
+                </AnotacoesProvider>
               </CartoesProvider>
             </GerarProvider>
           </EstudoProvider>

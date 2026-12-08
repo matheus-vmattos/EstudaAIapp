@@ -5,6 +5,7 @@ import { Icone } from '../componentes/Icone'
 import { Painel } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Rotulo, Texto, Titulo } from '../componentes/Texto'
+import { apagarArquivosDaConta } from '../dados/Anotacoes'
 import { useCartoes } from '../dados/Cartoes'
 import { useEstudo } from '../dados/Estudo'
 import { useSessao } from '../dados/Sessao'
@@ -41,6 +42,13 @@ export default function ApagarConta(): React.JSX.Element {
     if (!confere || apagando) return
     setApagando(true)
     setErro(null)
+    // os áudios ficam no Storage, fora da cascata do banco: saem antes
+    const uid = sessao?.user.id
+    if (uid && !(await apagarArquivosDaConta(uid))) {
+      setApagando(false)
+      setErro('Não deu para apagar os seus áudios agora. Confira a internet e tente de novo.')
+      return
+    }
     const { error } = await supabase.rpc('apagar_minha_conta')
     if (error) {
       setApagando(false)
@@ -57,7 +65,8 @@ export default function ApagarConta(): React.JSX.Element {
     objetivo ? `O objetivo ${objetivo.titulo} e o seu plano` : 'Seu objetivo e o seu plano',
     `${respostas?.length ?? 0} respostas de questões`,
     `${estados.size} cartões estudados e a agenda de revisão`,
-    `${dias.length} ${dias.length === 1 ? 'dia' : 'dias'} de estudo marcados`
+    `${dias.length} ${dias.length === 1 ? 'dia' : 'dias'} de estudo marcados`,
+    'Suas anotações e os áudios que você gravou'
   ]
 
   return (

@@ -33,6 +33,8 @@ export type NomeDoIcone =
   | 'borracha'
   | 'desfazer'
   | 'lixo'
+  | 'microfone'
+  | 'abaixo'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -188,6 +190,13 @@ export function Icone({
       {nome === 'borracha' && <Path d="M8 20h12M4 15l9-9 6 6-7 7H8zM9 10l6 6" {...p} />}
       {nome === 'desfazer' && <Path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" {...p} />}
       {nome === 'lixo' && <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...p} />}
+      {nome === 'microfone' && (
+        <>
+          <Rect x={9} y={3} width={6} height={11} rx={3} {...p} />
+          <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" {...p} />
+        </>
+      )}
+      {nome === 'abaixo' && <Path d="M6 9l6 6 6-6" {...p} strokeWidth={2} />}
     </Svg>
   )
 }

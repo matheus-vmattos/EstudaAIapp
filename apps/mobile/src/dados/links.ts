@@ -1,5 +1,3 @@
-import { pesoDaMateria } from '@estudaai/core/cartoesDoBanco'
-import type { PacoteDeEdital } from '@estudaai/core/edital'
 import {
   tipoDoLink,
   type LinkGuardado,
@@ -7,6 +5,7 @@ import {
   type TipoDoLink
 } from '@estudaai/core/links'
 import { useCallback, useEffect, useState } from 'react'
+import { carregarMaterias } from './materias'
 import { useSessao } from './Sessao'
 import { supabase } from './supabase'
 
@@ -61,29 +60,10 @@ export function useLinks(): ValorDosLinks {
     if (!objetivoId) return
     let vale = true
     setErro(null)
-    const e = objetivo?.edital as PacoteDeEdital | undefined
-    const edital = e?.materias?.length ? e : null
     void (async () => {
-      let { data: ms, error } = await supabase
-        .from('materias')
-        .select('id, nome, ordem')
-        .eq('objetivo_id', objetivoId)
-        .order('ordem')
-        .returns<{ id: string; nome: string; ordem: number }[]>()
-      // conta antiga sem as matérias em linhas: cria a partir do edital, como o cadastro faz
-      if (!error && ms && !ms.length && edital) {
-        const criadas = await supabase
-          .from('materias')
-          .insert(
-            edital.materias.map((m, ordem) => ({ objetivo_id: objetivoId, nome: m.nome, ordem }))
-          )
-          .select('id, nome, ordem')
-          .returns<{ id: string; nome: string; ordem: number }[]>()
-        ms = criadas.data
-        error = criadas.error
-      }
+      const ms = await carregarMaterias(objetivoId, objetivo?.edital)
       if (!vale) return
-      if (error || !ms) {
+      if (!ms) {
         setErro('Não deu para carregar os links. Confira a internet.')
         return
       }
@@ -102,7 +82,7 @@ export function useLinks(): ValorDosLinks {
         setErro('Não deu para carregar os links. Confira a internet.')
         return
       }
-      setMaterias(ms.map((m) => ({ id: m.id, nome: m.nome, peso: pesoDaMateria(edital, m.nome) })))
+      setMaterias(ms.map((m) => ({ id: m.id, nome: m.nome, peso: m.peso })))
       setLinks(ls.map(paraLink))
     })()
     return () => {
