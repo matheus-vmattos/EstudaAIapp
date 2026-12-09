@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { lerEmLotes } from '@estudaai/core/lotes'
 import { CATALOGO } from '@estudaai/core/catalogo'
 import {
   carregarCartoes,
@@ -48,7 +49,10 @@ interface LinhaDeRevisao {
 }
 
 const limitar = (n: number): number =>
-  Math.max(LIMITES_DO_TEMPO.min, Math.min(LIMITES_DO_TEMPO.max, Math.round(n) || LIMITES_DO_TEMPO.min))
+  Math.max(
+    LIMITES_DO_TEMPO.min,
+    Math.min(LIMITES_DO_TEMPO.max, Math.round(n) || LIMITES_DO_TEMPO.min)
+  )
 
 export function CartoesProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const { objetivo } = useSessao()
@@ -95,12 +99,15 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     if (!objetivoId) return
     let vale = true
     void (async () => {
-      const { data } = await supabase
-        .from('revisoes_de_cartao')
-        .select('cartao_id, agenda, primeira_revisao')
-        .eq('objetivo_id', objetivoId)
-        .limit(20000)
-        .returns<LinhaDeRevisao[]>()
+      const { data } = await lerEmLotes((de, ate) =>
+        supabase
+          .from('revisoes_de_cartao')
+          .select('cartao_id, agenda, primeira_revisao')
+          .eq('objetivo_id', objetivoId)
+          .order('cartao_id')
+          .range(de, ate)
+          .returns<LinhaDeRevisao[]>()
+      )
       if (!vale || !data) return
       setEstados(
         new Map(

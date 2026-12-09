@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { lerEmLotes } from '@estudaai/core/lotes'
 import { carregarBanco, juntarBanco, type QuestaoDoBanco } from '@estudaai/core/banco'
 import {
   COLUNAS_DO_BANCO,
@@ -142,18 +143,30 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
         // sem cópia no aparelho
       }
       const [{ data, error }, denunciadas] = await Promise.all([
-        supabase
-          .from('questoes')
-          .select(COLUNAS_DO_BANCO)
-          // do mesmo tipo de objetivo, ou de base (serve a qualquer um)
-          .or(`tipo.eq.${tipo},tipo.is.null`)
-          .eq('formato', formatoDaBanca(banca))
-          .or(filtroDasMaterias(materias))
-          .in('situacao', ['privada', 'em_teste', 'publica'])
-          .limit(5000)
-          .returns<LinhaDoBanco[]>(),
+        lerEmLotes(
+          (de, ate) =>
+            supabase
+              .from('questoes')
+              .select(COLUNAS_DO_BANCO)
+              // do mesmo tipo de objetivo, ou de base (serve a qualquer um)
+              .or(`tipo.eq.${tipo},tipo.is.null`)
+              .eq('formato', formatoDaBanca(banca))
+              .or(filtroDasMaterias(materias))
+              .in('situacao', ['privada', 'em_teste', 'publica'])
+              .order('id')
+              .range(de, ate)
+              .returns<LinhaDoBanco[]>(),
+          { maximo: 5000 }
+        ),
         // a que você denunciou sai do seu treino
-        supabase.from('denuncias_de_questao').select('questao_id').limit(5000)
+        lerEmLotes((de, ate) =>
+          supabase
+            .from('denuncias_de_questao')
+            .select('questao_id')
+            .order('questao_id')
+            .range(de, ate)
+            .returns<{ questao_id: string }[]>()
+        )
       ])
       if (!vale || error || !data) return
       const fora = new Set(
@@ -180,13 +193,17 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     setRespostas(null)
     void (async () => {
       const [r, d, o] = await Promise.all([
-        supabase
-          .from('respostas')
-          .select('questao_id, materia, topico, certa, respondida_em')
-          .eq('objetivo_id', objetivoId)
-          .order('respondida_em', { ascending: true })
-          .limit(10000)
-          .returns<LinhaDeResposta[]>(),
+        // todas: passou de 1.000, o servidor corta calado (lerEmLotes)
+        lerEmLotes((de, ate) =>
+          supabase
+            .from('respostas')
+            .select('questao_id, materia, topico, certa, respondida_em')
+            .eq('objetivo_id', objetivoId)
+            .order('respondida_em', { ascending: true })
+            .order('id')
+            .range(de, ate)
+            .returns<LinhaDeResposta[]>()
+        ),
         supabase.from('dias_de_estudo').select('dia').order('dia', { ascending: false }).limit(400),
         supabase.from('objetivos').select('causas_dispensadas').eq('id', objetivoId).maybeSingle()
       ])

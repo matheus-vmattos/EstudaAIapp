@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { lerEmLotes } from '@estudaai/core/lotes'
 import { CATALOGO } from '@estudaai/core/catalogo'
 import {
   carregarConteudoDoClaude,
@@ -230,25 +231,31 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
       const ids = ms.map((m) => m.id)
       const [ts, as] = await Promise.all([
         ids.length
-          ? supabase
-              .from('topicos')
-              .select(
-                'id, materia_id, pai_id, nome, nota, nota_do_claude, ordem, aberta_em, atualizado_em'
-              )
-              .in('materia_id', ids)
-              .limit(5000)
-              .returns<(LinhaDeTopico & { atualizado_em: string })[]>()
+          ? lerEmLotes((de, ate) =>
+              supabase
+                .from('topicos')
+                .select(
+                  'id, materia_id, pai_id, nome, nota, nota_do_claude, ordem, aberta_em, atualizado_em'
+                )
+                .in('materia_id', ids)
+                .order('id')
+                .range(de, ate)
+                .returns<(LinhaDeTopico & { atualizado_em: string })[]>()
+            )
           : Promise.resolve({
               data: [] as (LinhaDeTopico & { atualizado_em: string })[],
               error: null
             }),
-        supabase
-          .from('audios')
-          .select('id, topico_id, caminho, duracao_ms, criado_em')
-          .not('topico_id', 'is', null)
-          .order('criado_em')
-          .limit(5000)
-          .returns<LinhaDeAudio[]>()
+        lerEmLotes((de, ate) =>
+          supabase
+            .from('audios')
+            .select('id, topico_id, caminho, duracao_ms, criado_em')
+            .not('topico_id', 'is', null)
+            .order('criado_em')
+            .order('id')
+            .range(de, ate)
+            .returns<LinhaDeAudio[]>()
+        )
       ])
       if (!vale) return
       if (ts.error || !ts.data || as.error || !as.data) {
