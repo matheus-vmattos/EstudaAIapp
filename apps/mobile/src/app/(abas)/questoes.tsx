@@ -12,12 +12,13 @@ import {
   type MateriaDaAba
 } from '@estudaai/core/abaQuestoes'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { passoLivre, perfilDoEdital } from '@estudaai/core/livre'
 import { notaEstimada, type Passo } from '@estudaai/core/proximoPasso'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
-import { FolhaChegou, FolhaGerar } from '../../componentes/GerarComIa'
+import { FolhaChegou, FolhaGerar, FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
 import { Botao } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
@@ -43,7 +44,15 @@ export default function Questoes(): React.JSX.Element {
   const [aberta, setAberta] = useState<string | null>(null)
   const [quantas, setQuantas] = useState<number>(10)
   const [gerarDe, setGerarDe] = useState<string | null>(null)
+  // por conta própria: o pedido é da etapa da trilha (ou da trilha inteira)
+  const [pedirLivre, setPedirLivre] = useState(false)
   const gerar = useGerar()
+  const perfil = useMemo(() => perfilDoEdital(objetivo?.edital), [objetivo?.edital])
+  const etapaAtual = useMemo(() => {
+    if (!perfil) return undefined
+    const p = passoLivre(perfil, banco ?? [], respostas ?? [])
+    return p.tipo === 'questoes' || p.tipo === 'pedir' ? p.indice : undefined
+  }, [perfil, banco, respostas])
 
   const edital =
     objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
@@ -86,7 +95,15 @@ export default function Questoes(): React.JSX.Element {
         </Numero>
       </View>
 
-      {!estudo.temBanco ? (
+      {!estudo.temBanco && perfil ? (
+        <View style={{ gap: 12 }}>
+          <Texto>
+            As questões de {perfil.assunto} vêm da sua IA, etapa por etapa da sua trilha. É copiar o
+            pedido, colar na IA e trazer a resposta.
+          </Texto>
+          <Botao titulo="Pedir à sua IA" aoTocar={() => setPedirLivre(true)} />
+        </View>
+      ) : !estudo.temBanco ? (
         <Texto>
           Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app acompanha a
           contagem e o plano; as questões chegam nas próximas versões.
@@ -105,12 +122,14 @@ export default function Questoes(): React.JSX.Element {
         )
       ) : (
         <>
-          <Nota
-            nota={nota}
-            minima={notaDe0a10 ? objetivo!.nota_minima! : null}
-            medidas={medidas}
-            total={materias.length}
-          />
+          {perfil ? null : (
+            <Nota
+              nota={nota}
+              minima={notaDe0a10 ? objetivo!.nota_minima! : null}
+              medidas={medidas}
+              total={materias.length}
+            />
+          )}
 
           <View
             style={[
@@ -132,7 +151,11 @@ export default function Questoes(): React.JSX.Element {
                   {treino.nome}
                 </Text>
                 <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
-                  {porqueDoTreino(treino)}
+                  {perfil
+                    ? treino.acerto === null
+                      ? 'Você ainda não respondeu nenhuma. Comece por aqui.'
+                      : `Você acerta ${pct(treino.acerto)}.`
+                    : porqueDoTreino(treino)}
                 </Texto>
                 <Botao
                   titulo={`${treino.acerto === null ? 'Medir com' : 'Começar'} ${sessaoDoTreino!.questoes.length} questões`}
@@ -144,28 +167,30 @@ export default function Questoes(): React.JSX.Element {
             )}
           </View>
 
-          <View style={estilos.dupla}>
-            <CartaoDeSimulado
-              rotulo="Mini-simulado"
-              titulo={`${mini} questões`}
-              meta={
-                edital?.duracaoMin && naProva
-                  ? `${duracaoEscrita(Math.round((edital.duracaoMin * mini) / naProva))} · proporção da prova`
-                  : 'proporção da prova'
-              }
-              aoTocar={() => abrirSimulado(MINI_SIMULADO)}
-            />
-            <CartaoDeSimulado
-              rotulo={edital?.banca ? `Simulado ${edital.banca}` : 'Simulado completo'}
-              titulo={`${naProva} questões`}
-              meta={
-                edital?.duracaoMin
-                  ? `${duracaoEscrita(edital.duracaoMin)} · como no dia`
-                  : 'a prova inteira'
-              }
-              aoTocar={() => abrirSimulado(naProva)}
-            />
-          </View>
+          {perfil ? null : (
+            <View style={estilos.dupla}>
+              <CartaoDeSimulado
+                rotulo="Mini-simulado"
+                titulo={`${mini} questões`}
+                meta={
+                  edital?.duracaoMin && naProva
+                    ? `${duracaoEscrita(Math.round((edital.duracaoMin * mini) / naProva))} · proporção da prova`
+                    : 'proporção da prova'
+                }
+                aoTocar={() => abrirSimulado(MINI_SIMULADO)}
+              />
+              <CartaoDeSimulado
+                rotulo={edital?.banca ? `Simulado ${edital.banca}` : 'Simulado completo'}
+                titulo={`${naProva} questões`}
+                meta={
+                  edital?.duracaoMin
+                    ? `${duracaoEscrita(edital.duracaoMin)} · como no dia`
+                    : 'a prova inteira'
+                }
+                aoTocar={() => abrirSimulado(naProva)}
+              />
+            </View>
+          )}
 
           {erros > 0 ? (
             <Pressable
@@ -190,10 +215,10 @@ export default function Questoes(): React.JSX.Element {
 
           <View style={estilos.cabecalho}>
             <Rotulo tom="fraco" style={{ fontSize: 12 }}>
-              Por matéria
+              {perfil ? 'Seu assunto' : 'Por matéria'}
             </Rotulo>
             <Rotulo tom="fraco" style={{ fontSize: 12 }}>
-              Vale · acerto
+              {perfil ? 'Acerto' : 'Vale · acerto'}
             </Rotulo>
           </View>
           <View style={{ gap: 6 }}>
@@ -201,6 +226,7 @@ export default function Questoes(): React.JSX.Element {
               <LinhaDaMateria
                 key={m.nome}
                 m={m}
+                livre={!!perfil}
                 aoTocar={() => {
                   setQuantas(10)
                   setAberta(m.nome)
@@ -227,7 +253,27 @@ export default function Questoes(): React.JSX.Element {
             refazer={() => ir(sessaoDeErros([materia], quantas))}
             gerar={() => {
               setAberta(null)
-              setGerarDe(materia.nome)
+              if (perfil) setPedirLivre(true)
+              else setGerarDe(materia.nome)
+            }}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        visible={pedirLivre && !!perfil && !gerar.recebido}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPedirLivre(false)}
+      >
+        {perfil && pedirLivre ? (
+          <FolhaLivre
+            perfil={perfil}
+            etapa={etapaAtual}
+            fechar={() => setPedirLivre(false)}
+            aoColar={() => {
+              setPedirLivre(false)
+              void gerar.colar()
             }}
           />
         ) : null}
@@ -362,10 +408,13 @@ function CartaoDeSimulado({
 
 function LinhaDaMateria({
   m,
-  aoTocar
+  aoTocar,
+  livre
 }: {
   m: MateriaDaAba
   aoTocar: () => void
+  /** por conta própria: sem prova, sem peso */
+  livre?: boolean
 }): React.JSX.Element {
   const { t } = useTema()
   const cor =
@@ -382,13 +431,16 @@ function LinhaDaMateria({
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Texto style={{ fontSize: 15, lineHeight: 20 }}>{m.nome}</Texto>
         <Numero tom="fraco" style={{ fontSize: 11 }}>
-          {m.questoes} na prova · peso {m.peso} ·{' '}
-          {m.noBanco ? `${m.noBanco} no banco` : 'sem banco'}
+          {livre
+            ? `${m.noBanco} ${m.noBanco === 1 ? 'questão' : 'questões'} da sua IA`
+            : `${m.questoes} na prova · peso ${m.peso} · ${m.noBanco ? `${m.noBanco} no banco` : 'sem banco'}`}
         </Numero>
       </View>
-      <Numero tom="medio" style={{ fontSize: 12 }}>
-        {m.pontos !== null ? duasCasas(m.pontos) : pct(m.fracao)}
-      </Numero>
+      {livre ? null : (
+        <Numero tom="medio" style={{ fontSize: 12 }}>
+          {m.pontos !== null ? duasCasas(m.pontos) : pct(m.fracao)}
+        </Numero>
+      )}
       <Numero style={{ width: 52, textAlign: 'right', fontSize: 13, color: cor }}>
         {m.acerto === null ? 'medir' : pct(m.acerto)}
       </Numero>

@@ -8,6 +8,7 @@
 import { chaveDeTexto, formatoDaBanca, type FormatoNoBanco } from './bancoCompartilhado'
 import { consertarJsonCopiado, HABILIDADES, lerQuestao } from './questoes'
 import { dobrarBarrasDoLatex } from './formulas'
+import { limparTrilha, textoDoPedidoLivre, type NivelLivre } from './livre'
 import type { Nivel, Questao } from './tipos'
 
 export type ModoDoPedido = 'pacote' | 'topico'
@@ -34,6 +35,15 @@ export interface PedidoParaIa {
   nivel: NivelDoPedido
   itens: ItemDoPedido[]
   criadoEm: string
+  /** objetivo "por conta própria": o pedido é de professor, não de banca */
+  livre?: {
+    paraQue: string
+    nivel: NivelLivre
+    /** pede também a trilha de etapas (a primeira vez, ou no fim dela) */
+    pedirTrilha: boolean
+    /** a trilha que acabou (para a nova continuar dela) */
+    depoisDe?: string[]
+  }
 }
 
 /** Os itens do conteúdo de uma matéria, inteiros (o que vai no pedido) */
@@ -109,6 +119,7 @@ const ESTILO_DA_BANCA: Record<string, string> = {
 
 /** O texto que o aluno cola na IA */
 export function textoDoPedido(p: PedidoParaIa): string {
+  if (p.livre) return textoDoPedidoLivre(p, HABILIDADES)
   const total = totalDoPedido(p)
   const multipla = p.formato === 'multipla'
   const banca = p.banca ? `da banca ${p.banca}` : 'de concurso público'
@@ -192,6 +203,8 @@ export interface Chegada {
   fora: { n: number; motivo: string }[]
   /** a resposta acabou no meio (a IA parou antes do fim) */
   cortada: boolean
+  /** a trilha de etapas (só no pedido de objetivo livre que pediu) */
+  trilha?: string[] | null
 }
 
 const CAMPO = (nome: string): RegExp =>
@@ -278,9 +291,21 @@ export function lerChegada(
       materia: CAMPO('materia').exec(texto)?.[1]?.trim() ?? null,
       prontas,
       fora,
-      cortada: lista.cortada
+      cortada: lista.cortada,
+      trilha: trilhaDaResposta(texto)
     }
   }
+}
+
+/** "trilha": ["...", "..."] da resposta; null se não veio (ou veio curta) */
+function trilhaDaResposta(texto: string): string[] | null {
+  const achado = /["“”]trilha["“”]\s*:\s*\[([^\]]*)\]/.exec(texto)
+  if (!achado) return null
+  const nomes = [...achado[1].matchAll(/["“”]((?:[^"“”\\]|\\.){1,120})["“”]/g)].map((m) =>
+    m[1].replace(/\\(.)/g, '$1')
+  )
+  const trilha = limparTrilha(nomes)
+  return trilha.length ? trilha : null
 }
 
 /** o motivo de lerQuestao, do jeito que aparece agrupado na folha */

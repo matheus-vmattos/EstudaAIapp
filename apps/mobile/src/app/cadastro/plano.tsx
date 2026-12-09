@@ -1,4 +1,5 @@
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { editalLivre, NIVEIS_LIVRES } from '@estudaai/core/livre'
 import { dataBrParaIso, lerNota, planoInicial } from '@estudaai/core/plano'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useState } from 'react'
@@ -15,6 +16,14 @@ import { RAIO } from '../../tema/tokens'
 
 /** o edital do rascunho com a data e a nota que a pessoa confirmou */
 function editalFinal(r: Rascunho): PacoteDeEdital {
+  if (r.tipo === 'livre')
+    return editalLivre({
+      assunto: r.titulo,
+      paraQue: r.paraQue,
+      nivel: r.nivel,
+      ouvir: r.ouvir,
+      trilha: []
+    })
   const nota = lerNota(r.notaMinima)
   const { notaMinima: _antiga, ...base } = r.edital ?? {
     nome: r.titulo,
@@ -40,6 +49,7 @@ export default function Plano(): React.JSX.Element {
   const [erro, setErro] = useState<string | null>(null)
 
   const edital = editalFinal(r)
+  const livre = r.tipo === 'livre'
   const notaDe0a10 = (edital.notaMinima ?? Infinity) <= 10
   const plano = planoInicial(
     edital,
@@ -106,24 +116,35 @@ export default function Plano(): React.JSX.Element {
         </Rotulo>
       </View>
 
-      <View style={estilos.numeros}>
-        <Caixa
-          valor={plano.diasAteAProva !== null ? String(plano.diasAteAProva) : '—'}
-          legenda={plano.diasAteAProva !== null ? 'dias até a prova' : 'sem data ainda'}
-          brilha
-        />
-        <Caixa
-          valor={
-            plano.horasAteAProva !== null
-              ? `~${plano.horasAteAProva}h`
-              : `${String(plano.horasPorSemana).replace('.', ',')}h`
-          }
-          legenda={plano.horasAteAProva !== null ? 'de estudo' : 'por semana'}
-        />
-        <Caixa valor={plano.materias ? String(plano.materias) : '—'} legenda="matérias" />
-      </View>
+      {livre ? (
+        <View style={estilos.numeros}>
+          <Caixa valor={NIVEIS_LIVRES[r.nivel].nome} legenda="o que você já sabe" brilha />
+          <Caixa
+            valor={`${String(plano.horasPorSemana).replace('.', ',')}h`}
+            legenda="por semana"
+          />
+          <Caixa valor="4–8" legenda="etapas na trilha" />
+        </View>
+      ) : (
+        <View style={estilos.numeros}>
+          <Caixa
+            valor={plano.diasAteAProva !== null ? String(plano.diasAteAProva) : '—'}
+            legenda={plano.diasAteAProva !== null ? 'dias até a prova' : 'sem data ainda'}
+            brilha
+          />
+          <Caixa
+            valor={
+              plano.horasAteAProva !== null
+                ? `~${plano.horasAteAProva}h`
+                : `${String(plano.horasPorSemana).replace('.', ',')}h`
+            }
+            legenda={plano.horasAteAProva !== null ? 'de estudo' : 'por semana'}
+          />
+          <Caixa valor={plano.materias ? String(plano.materias) : '—'} legenda="matérias" />
+        </View>
+      )}
 
-      {lista.length ? (
+      {lista.length && !livre ? (
         <>
           <Rotulo style={{ marginTop: 4 }}>
             {iguais ? 'As áreas da prova' : 'Comece pelo que mais pesa'}
@@ -152,9 +173,11 @@ export default function Plano(): React.JSX.Element {
       <View style={[estilos.passo, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}>
         <Texto>
           <Rotulo tom="ambar">Primeiro passo </Rotulo>
-          {lista.length
-            ? 'Um simulado curto de diagnóstico (20 questões). Com ele sai a sua nota estimada.'
-            : 'Cadastre as matérias que caem na prova. Com elas, o plano do dia se monta sozinho.'}
+          {livre
+            ? `Pedir à sua IA a sua trilha de ${edital.nome} e as 10 primeiras questões. É copiar, colar e voltar: de graça, com a conta grátis dela.`
+            : lista.length
+              ? 'Um simulado curto de diagnóstico (20 questões). Com ele sai a sua nota estimada.'
+              : 'Cadastre as matérias que caem na prova. Com elas, o plano do dia se monta sozinho.'}
         </Texto>
       </View>
 

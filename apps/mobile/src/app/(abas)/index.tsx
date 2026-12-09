@@ -1,6 +1,15 @@
 import { textosDeSair } from '@estudaai/core/avisoDaFila'
 import { diasAte, type PacoteDeEdital } from '@estudaai/core/edital'
 import {
+  acertoGeral,
+  NIVEIS_LIVRES,
+  passoLivre,
+  perfilDoEdital,
+  situacaoDaTrilha,
+  type PassoLivre,
+  type PerfilLivre
+} from '@estudaai/core/livre'
+import {
   MINUTOS_POR_QUESTAO,
   notaEstimada,
   passoDaCausa,
@@ -13,6 +22,7 @@ import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
 import { Opcao, Radio } from '../../componentes/Formulario'
+import { FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
@@ -37,12 +47,20 @@ export default function Inicio(): React.JSX.Element {
   const estudo = useEstudo()
   const { banco, respostas, dispensadas } = estudo
   const [perfil, setPerfil] = useState(false)
+  const gerar = useGerar()
+  // por conta própria: a trilha no lugar da prova e da nota
+  const livre = useMemo(() => perfilDoEdital(objetivo?.edital), [objetivo?.edital])
+  const [pedirLivre, setPedirLivre] = useState(false)
+  const passoDaTrilha = useMemo(
+    () => (livre && banco && respostas ? passoLivre(livre, banco, respostas) : null),
+    [livre, banco, respostas]
+  )
 
   const edital =
     objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
   const passos = useMemo(
-    () => (banco && respostas && edital ? proximoPasso(banco, respostas, edital) : null),
-    [banco, respostas, edital]
+    () => (!livre && banco && respostas && edital ? proximoPasso(banco, respostas, edital) : null),
+    [livre, banco, respostas, edital]
   )
   const causa = useMemo(
     () => (banco && respostas ? passoDaCausa(banco, respostas, dispensadas) : null),
@@ -77,66 +95,130 @@ export default function Inicio(): React.JSX.Element {
       <FaixaDeAtualizacao />
       <CartaoDaFila />
 
-      <View style={estilos.chips}>
-        <Chip rotulo="Prova" valor={dias !== null && dias >= 0 ? `${dias} dias` : '—'} brilha />
-        <Chip
-          rotulo="Nota"
-          valor={nota !== null && notaDe0a10 ? umaCasa(nota) : '—'}
-          resto={notaDe0a10 ? ` /${umaCasa(objetivo!.nota_minima!)}` : undefined}
-          tom="destaque"
-        />
-        <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
-      </View>
+      {livre ? (
+        <>
+          <View style={estilos.chips}>
+            <Chip rotulo="Nível" valor={NIVEIS_LIVRES[livre.nivel].curto} brilha />
+            <Chip
+              rotulo="Acertos"
+              valor={(() => {
+                const a = respostas ? acertoGeral(respostas) : null
+                return a === null ? '—' : `${Math.round(a * 100)}%`
+              })()}
+              tom="destaque"
+            />
+            <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
+          </View>
+          <HeroiLivre
+            perfil={livre}
+            passo={passoDaTrilha}
+            erro={estudo.erroDoBanco}
+            ir={ir}
+            pedir={() => setPedirLivre(true)}
+          />
+          {livre.trilha.length && respostas ? (
+            <CartaoDaTrilha
+              perfil={livre}
+              atual={
+                passoDaTrilha?.tipo === 'questoes' || passoDaTrilha?.tipo === 'pedir'
+                  ? passoDaTrilha.indice
+                  : -1
+              }
+              etapas={situacaoDaTrilha(livre.trilha, respostas)}
+            />
+          ) : null}
+          <Modal
+            visible={pedirLivre && !gerar.recebido}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setPedirLivre(false)}
+          >
+            {pedirLivre ? (
+              <FolhaLivre
+                perfil={livre}
+                etapa={
+                  passoDaTrilha?.tipo === 'questoes' || passoDaTrilha?.tipo === 'pedir'
+                    ? passoDaTrilha.indice
+                    : undefined
+                }
+                fechar={() => setPedirLivre(false)}
+                aoColar={() => {
+                  setPedirLivre(false)
+                  // a folha "Chegaram" fica em Questões
+                  router.navigate('/questoes')
+                  void gerar.colar()
+                }}
+              />
+            ) : null}
+          </Modal>
+        </>
+      ) : (
+        <>
+          <View style={estilos.chips}>
+            <Chip rotulo="Prova" valor={dias !== null && dias >= 0 ? `${dias} dias` : '—'} brilha />
+            <Chip
+              rotulo="Nota"
+              valor={nota !== null && notaDe0a10 ? umaCasa(nota) : '—'}
+              resto={notaDe0a10 ? ` /${umaCasa(objetivo!.nota_minima!)}` : undefined}
+              tom="destaque"
+            />
+            <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
+          </View>
 
-      <View
-        style={[
-          estilos.heroi,
-          { borderColor: t.bordaForte, backgroundColor: t.painel },
-          t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
-        ]}
-      >
-        <Rotulo>Próximo passo</Rotulo>
-        {!estudo.temBanco ? (
-          <Texto>
-            Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app acompanha
-            a contagem e o plano; as questões chegam nas próximas versões.
-          </Texto>
-        ) : !passos ? (
-          estudo.erroDoBanco && !banco ? (
-            <>
-              <Texto>{estudo.erroDoBanco}</Texto>
-              <Botao titulo="Tentar de novo" aoTocar={estudo.recarregar} />
-            </>
-          ) : (
-            <View style={estilos.carregando}>
-              <ActivityIndicator color={t.destaque} />
-              <Texto tom="medio">Preparando suas questões…</Texto>
-            </View>
-          )
-        ) : passos.agora ? (
-          <>
-            <Text accessibilityRole="header" style={[estilos.tituloDoPasso, { color: t.texto }]}>
-              {passos.agora.titulo}
-            </Text>
-            <Numero tom="medio" style={{ lineHeight: 18 }}>
-              {passos.agora.detalhe}
-            </Numero>
-            <Botao titulo="Continuar" aoTocar={() => ir(passos.agora!, false)} />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => ir(passos.agora!, true)}
-              style={({ pressed }) => [estilos.ouvir, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Icone nome="fone" cor={t.medio} tamanho={18} />
-              <Texto tom="medio" style={{ fontSize: 15 }}>
-                Ouvir no fone
+          <View
+            style={[
+              estilos.heroi,
+              { borderColor: t.bordaForte, backgroundColor: t.painel },
+              t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+            ]}
+          >
+            <Rotulo>Próximo passo</Rotulo>
+            {!estudo.temBanco ? (
+              <Texto>
+                Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app
+                acompanha a contagem e o plano; as questões chegam nas próximas versões.
               </Texto>
-            </Pressable>
-          </>
-        ) : (
-          <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
-        )}
-      </View>
+            ) : !passos ? (
+              estudo.erroDoBanco && !banco ? (
+                <>
+                  <Texto>{estudo.erroDoBanco}</Texto>
+                  <Botao titulo="Tentar de novo" aoTocar={estudo.recarregar} />
+                </>
+              ) : (
+                <View style={estilos.carregando}>
+                  <ActivityIndicator color={t.destaque} />
+                  <Texto tom="medio">Preparando suas questões…</Texto>
+                </View>
+              )
+            ) : passos.agora ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[estilos.tituloDoPasso, { color: t.texto }]}
+                >
+                  {passos.agora.titulo}
+                </Text>
+                <Numero tom="medio" style={{ lineHeight: 18 }}>
+                  {passos.agora.detalhe}
+                </Numero>
+                <Botao titulo="Continuar" aoTocar={() => ir(passos.agora!, false)} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => ir(passos.agora!, true)}
+                  style={({ pressed }) => [estilos.ouvir, { opacity: pressed ? 0.7 : 1 }]}
+                >
+                  <Icone nome="fone" cor={t.medio} tamanho={18} />
+                  <Texto tom="medio" style={{ fontSize: 15 }}>
+                    Ouvir no fone
+                  </Texto>
+                </Pressable>
+              </>
+            ) : (
+              <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
+            )}
+          </View>
+        </>
+      )}
 
       {causa ? (
         <View style={[estilos.causa, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}>
@@ -215,6 +297,153 @@ export default function Inicio(): React.JSX.Element {
 
       <Perfil aberto={perfil} fechar={() => setPerfil(false)} />
     </Tela>
+  )
+}
+
+/** o próximo passo de quem estuda por conta própria */
+function HeroiLivre({
+  perfil,
+  passo,
+  erro,
+  ir,
+  pedir
+}: {
+  perfil: PerfilLivre
+  passo: PassoLivre | null
+  erro: string | null
+  ir: (p: Passo, ouvir: boolean) => void
+  pedir: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const titulo = (texto: string): React.JSX.Element => (
+    <Text accessibilityRole="header" style={[estilos.tituloDoPasso, { color: t.texto }]}>
+      {texto}
+    </Text>
+  )
+  const etapa = (nome: string): string =>
+    `${perfil.assunto}: ${nome[0].toLocaleLowerCase('pt-BR')}${nome.slice(1)}`
+  return (
+    <View
+      style={[
+        estilos.heroi,
+        { borderColor: t.bordaForte, backgroundColor: t.painel },
+        t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+      ]}
+    >
+      <Rotulo>Próximo passo</Rotulo>
+      {!passo ? (
+        erro ? (
+          <Texto>{erro}</Texto>
+        ) : (
+          <View style={estilos.carregando}>
+            <ActivityIndicator color={t.destaque} />
+            <Texto tom="medio">Preparando suas questões…</Texto>
+          </View>
+        )
+      ) : passo.tipo === 'questoes' ? (
+        <>
+          {titulo(passo.passo.titulo)}
+          <Numero tom="medio" style={{ lineHeight: 18 }}>
+            {passo.passo.detalhe}
+          </Numero>
+          <Botao titulo="Continuar" aoTocar={() => ir(passo.passo, false)} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => ir(passo.passo, true)}
+            style={({ pressed }) => [estilos.ouvir, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Icone nome="fone" cor={t.medio} tamanho={18} />
+            <Texto tom="medio" style={{ fontSize: 15 }}>
+              Ouvir no fone
+            </Texto>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          {titulo(
+            passo.tipo === 'trilha'
+              ? `Montar a sua trilha de ${perfil.assunto}`
+              : passo.tipo === 'pedir'
+                ? etapa(passo.etapa)
+                : 'Trilha completa!'
+          )}
+          <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+            {passo.tipo === 'trilha'
+              ? 'Um pedido à sua IA traz a trilha (de 4 a 8 etapas) e as 10 primeiras questões. É copiar, colar e voltar.'
+              : passo.tipo === 'pedir'
+                ? 'Acabaram as questões desta etapa antes de você acertar 8. Peça mais 10 à sua IA.'
+                : 'Você acertou 8 ou mais em todas as etapas. A sua IA monta a próxima trilha, um passo acima.'}
+          </Texto>
+          <Botao
+            titulo={passo.tipo === 'fim' ? 'Pedir a próxima trilha' : 'Pedir à sua IA'}
+            aoTocar={pedir}
+          />
+        </>
+      )}
+    </View>
+  )
+}
+
+/** as etapas da trilha: feitas, a de agora e as que vêm */
+function CartaoDaTrilha({
+  perfil,
+  etapas,
+  atual
+}: {
+  perfil: PerfilLivre
+  etapas: { nome: string; certas: number; total: number; feita: boolean }[]
+  atual: number
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Painel style={{ gap: 10 }}>
+      <Rotulo tom="fraco" style={{ fontSize: 13 }}>
+        Sua trilha · {perfil.assunto}
+      </Rotulo>
+      {etapas.map((e, i) => {
+        const agora = i === atual
+        return (
+          <View
+            key={e.nome}
+            accessible
+            accessibilityLabel={`Etapa ${i + 1}: ${e.nome}. ${
+              e.feita ? 'Feita' : agora ? 'Agora' : 'Ainda não'
+            }${e.total ? `, ${e.certas} de ${e.total} certas` : ''}`}
+            style={estilos.etapa}
+          >
+            <View
+              style={[
+                estilos.marcaDaEtapa,
+                e.feita
+                  ? { backgroundColor: t.verde }
+                  : {
+                      borderWidth: 1,
+                      borderColor: agora ? t.bordaForte : t.borda,
+                      backgroundColor: agora ? t.destaqueFundo : 'transparent'
+                    }
+              ]}
+            >
+              {e.feita ? (
+                <Icone nome="feito" cor={t.fundo} tamanho={14} />
+              ) : (
+                <Numero tom={agora ? 'destaque' : 'fraco'} style={{ fontSize: 12 }}>
+                  {i + 1}
+                </Numero>
+              )}
+            </View>
+            <Texto tom={e.feita || agora ? 'texto' : 'fraco'} style={{ flex: 1, fontSize: 15 }}>
+              {e.nome}
+            </Texto>
+            <Numero tom="fraco" style={{ fontSize: 12 }}>
+              {agora && !e.total ? 'agora' : e.total ? `${e.certas}/${e.total}` : ''}
+            </Numero>
+          </View>
+        )
+      })}
+      <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+        Acertou 8, a etapa fica feita e a próxima abre. As questões vêm da sua IA, no seu nível.
+      </Texto>
+    </Painel>
   )
 }
 
@@ -457,6 +686,14 @@ const estilos = StyleSheet.create({
     justifyContent: 'center'
   },
   chips: { flexDirection: 'row', gap: 8 },
+  etapa: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 },
+  marcaDaEtapa: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   chip: {
     flex: 1,
     minWidth: 0,

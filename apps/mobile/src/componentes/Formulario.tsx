@@ -231,6 +231,7 @@ export function Chave({
     <Pressable
       accessibilityRole="switch"
       accessibilityState={{ checked: ligada }}
+      aria-checked={ligada}
       accessibilityLabel={rotulo}
       onPress={() => aoMudar(!ligada)}
       style={[

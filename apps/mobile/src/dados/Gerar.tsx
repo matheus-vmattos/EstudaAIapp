@@ -19,6 +19,13 @@ import {
   type PedidoParaIa,
   type QuestaoDaIa
 } from '@estudaai/core/gerarComIa'
+import {
+  daEtapa,
+  editalLivre,
+  etapaDaChegada,
+  perfilDoEdital,
+  semPedirTrilha
+} from '@estudaai/core/livre'
 import * as Clipboard from 'expo-clipboard'
 import {
   createContext,
@@ -108,7 +115,7 @@ export const idDoPedido = (): string =>
     .padStart(2, '0')}`
 
 export function GerarProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const { objetivo, sessao } = useSessao()
+  const { objetivo, sessao, recarregar } = useSessao()
   const estudo = useEstudo()
   const objetivoId = objetivo?.id
   const usuario = sessao?.user.id
@@ -200,7 +207,45 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
         })
         return
       }
-      const conf: Conferencia = conferirChegada(lido.chegada, pedido, estudo.banco ?? [])
+      // por conta própria: a trilha (se pediu) vem antes, e cada questão leva o
+      // nome da etapa no tópico (é por ele que a trilha anda)
+      let trilhaNova: string[] | null = null
+      if (pedido.livre?.pedirTrilha) {
+        const perfil = perfilDoEdital(objetivo.edital)
+        trilhaNova = lido.chegada.trilha ?? null
+        if (!perfil || !trilhaNova) {
+          setRecebido({
+            estado: 'erro',
+            erro: 'A resposta veio sem a trilha. No Início, toque em Pedir à sua IA e mande o pedido de novo.'
+          })
+          return
+        }
+        const { error } = await supabase
+          .from('objetivos')
+          .update({
+            edital: editalLivre({ ...perfil, nivel: pedido.livre.nivel, trilha: trilhaNova })
+          })
+          .eq('id', objetivo.id)
+        if (error) {
+          setRecebido({
+            estado: 'erro',
+            erro: 'Não deu para guardar a sua trilha. Confira a internet e cole de novo.'
+          })
+          return
+        }
+        void recarregar()
+      }
+      const etapa = etapaDaChegada(pedido, trilhaNova)
+      const chegada = etapa
+        ? {
+            ...lido.chegada,
+            prontas: lido.chegada.prontas.map((p) => ({
+              ...p,
+              questao: { ...p.questao, topico: etapa }
+            }))
+          }
+        : lido.chegada
+      const conf: Conferencia = conferirChegada(chegada, pedido, estudo.banco ?? [])
       const ctx = {
         tipo: objetivo.tipo,
         materia: pedido.materia,
@@ -268,6 +313,13 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
           fora.push({ n: 0, motivo: 'repetida' })
           continue
         }
+        // por conta própria: a igual que já estava no banco volta com a etapa
+        // de quem guardou primeiro; não conta para esta etapa e entra nas que
+        // faltam (o pedido delas traz outra no lugar)
+        if (etapa && !daEtapa(l.assunto, etapa)) {
+          fora.push({ n: 0, motivo: 'já estava no banco, em outra etapa' })
+          continue
+        }
         aceitas.push(d.q)
         if (vistas.has(d.id)) continue
         vistas.add(d.id)
@@ -283,13 +335,15 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
       // o que ainda falta, contando só as que o banco aceitou
       const depois = conferirChegada(
         {
-          ...lido.chegada,
+          ...chegada,
           prontas: aceitas.map((questao, k) => ({ n: k + 1, questao })),
           fora: []
         },
         pedido
       )
-      const faltam = pedidoDasQueFaltam(pedido, depois, idDoPedido())
+      const resto = pedidoDasQueFaltam(pedido, depois, idDoPedido())
+      // as que faltaram já não pedem a trilha (ela chegou)
+      const faltam = resto && trilhaNova ? semPedirTrilha(resto, trilhaNova) : resto
       guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
       setRecebido({
         estado: 'pronto',
@@ -301,7 +355,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
         faltam
       })
     },
-    [objetivo, pendentes, estudo, minhas, chaveMinhas, guardarPendentes]
+    [objetivo, pendentes, estudo, minhas, chaveMinhas, guardarPendentes, recarregar]
   )
 
   const receber = useCallback(

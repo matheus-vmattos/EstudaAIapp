@@ -12,6 +12,7 @@ import {
   type NivelDoPedido,
   type PedidoParaIa
 } from '@estudaai/core/gerarComIa'
+import { NIVEIS_LIVRES, pedidoLivre, type PerfilLivre } from '@estudaai/core/livre'
 import * as Linking from 'expo-linking'
 import { useState } from 'react'
 import {
@@ -143,6 +144,10 @@ function Cabeca({ materia }: { materia: string }): React.JSX.Element {
 
 const descricaoDoPedido = (p: PedidoParaIa): string => {
   const n = totalDoPedido(p)
+  if (p.livre)
+    return `O pedido leva: ${p.livre.pedirTrilha ? `a trilha de ${p.materia} e ` : ''}${n} questões${
+      p.livre.pedirTrilha ? ' da etapa 1' : ` de ${rotuloDoItem(p.itens[0].texto)}`
+    } · nível ${NIVEIS_LIVRES[p.livre.nivel].nome.toLowerCase()} · o formato que o app confere sozinho`
   const assunto =
     p.itens.length === 1 ? rotuloDoItem(p.itens[0].texto) : `${p.itens.length} tópicos do edital`
   const nivel = p.nivel === 'nivelamento' ? 'nivelamento' : `prova${p.banca ? ` ${p.banca}` : ''}`
@@ -284,6 +289,68 @@ export function FolhaGerar({
         {gerar.compartilha === false
           ? 'As que você gerar ficam só com você: o compartilhar está desligado no Perfil.'
           : 'As que passarem na conferência também entram em teste no banco, sem o seu nome, para quem estuda o mesmo edital. Dá para desligar no Perfil.'}
+      </Texto>
+    </Folha>
+  )
+}
+
+/** Por conta própria: um pedido só, sem escolher nada. Sem etapa, a IA monta
+ *  a trilha (ou uma nova, no fim dela) e manda as 10 primeiras. */
+export function FolhaLivre({
+  perfil,
+  etapa,
+  fechar,
+  aoColar
+}: {
+  perfil: PerfilLivre
+  etapa?: number
+  fechar: () => void
+  /** depois de copiar: fechar a folha e ler a resposta */
+  aoColar: () => void
+}): React.JSX.Element {
+  const gerar = useGerar()
+  const [copiado, setCopiado] = useState<PedidoParaIa | null>(null)
+  const [falhou, setFalhou] = useState(false)
+  const nomeDaEtapa = etapa !== undefined ? perfil.trilha[etapa] : undefined
+
+  const copiar = async (): Promise<void> => {
+    const p = pedidoLivre({ id: idDoPedido(), perfil, etapa: nomeDaEtapa ? etapa : undefined })
+    const ok = await gerar.pedir(p, textoDoPedido(p))
+    setFalhou(!ok)
+    if (ok) setCopiado(p)
+  }
+
+  if (copiado)
+    return (
+      <Folha fechar={fechar}>
+        <Enviado pedido={copiado} colar={aoColar} />
+      </Folha>
+    )
+
+  return (
+    <Folha fechar={fechar}>
+      <Cabeca materia={perfil.assunto} />
+      <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+        {nomeDaEtapa
+          ? `10 questões novas da etapa ${etapa! + 1}: ${nomeDaEtapa}.`
+          : perfil.trilha.length
+            ? 'Você terminou a trilha. A sua IA monta uma nova, um passo acima, e manda as 10 primeiras questões.'
+            : 'A sua IA monta a sua trilha (de 4 a 8 etapas, do básico ao que você quer) e manda as 10 primeiras questões.'}
+      </Texto>
+      <Texto tom="medio" style={{ fontSize: 14, lineHeight: 20 }}>
+        Questões curtas, de 5 alternativas, que dá para entender ouvindo. Cada uma com a explicação
+        e o porquê de cada letra.
+      </Texto>
+      <Botao titulo="Copiar o pedido" aoTocar={() => void copiar()} />
+      {falhou ? (
+        <Texto tom="vermelho" style={{ fontSize: 14 }}>
+          Não deu para copiar. Tente de novo.
+        </Texto>
+      ) : null}
+      <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+        {gerar.compartilha === false
+          ? 'As que você gerar ficam só com você: o compartilhar está desligado no Perfil.'
+          : 'As que passarem na conferência também entram em teste no banco, sem o seu nome, para quem estuda o mesmo assunto. Dá para desligar no Perfil.'}
       </Texto>
     </Folha>
   )
@@ -447,8 +514,13 @@ export function FolhaChegou({
         {guardadas.length} {guardadas.length === 1 ? 'pronta' : 'prontas'} de {pedidas}
       </Text>
       <Numero tom="medio">
-        {pedido.materia} · {pedido.nivel === 'nivelamento' ? 'nivelamento' : 'prova'} · vieram{' '}
-        {vieram}
+        {pedido.materia} ·{' '}
+        {pedido.livre
+          ? NIVEIS_LIVRES[pedido.livre.nivel].nome.toLowerCase()
+          : pedido.nivel === 'nivelamento'
+            ? 'nivelamento'
+            : 'prova'}{' '}
+        · vieram {vieram}
       </Numero>
       <View style={{ gap: 8 }}>
         {guardadas.length ? (
