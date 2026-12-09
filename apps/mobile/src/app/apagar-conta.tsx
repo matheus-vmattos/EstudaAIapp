@@ -51,6 +51,11 @@ export default function ApagarConta(): React.JSX.Element {
       setErro('Não deu para apagar os seus áudios agora. Confira a internet e tente de novo.')
       return
     }
+    // os objetivos da conta, para apagar do aparelho o que é só deles
+    const { data: dela } = await supabase.from('objetivos').select('id').returns<{ id: string }[]>()
+    const objetivosApagados = [
+      ...new Set([...(dela ?? []).map((o) => o.id), ...(objetivo ? [objetivo.id] : [])])
+    ]
     const { error } = await supabase.rpc('apagar_minha_conta')
     if (error) {
       setApagando(false)
@@ -62,7 +67,7 @@ export default function ApagarConta(): React.JSX.Element {
     // a conta não existe mais: nada dela fica no aparelho
     try {
       await AsyncStorage.multiRemove(
-        chavesDaConta(await AsyncStorage.getAllKeys(), { contaApagada: true })
+        chavesDaConta(await AsyncStorage.getAllKeys(), { objetivosApagados })
       )
     } catch {
       // sem acesso ao armazenamento: nada a apagar

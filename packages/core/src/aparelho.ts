@@ -5,16 +5,18 @@
  *  público (banco e cartões prontos) e o que só existe aqui (pedidos à IA
  *  ainda sem resposta, quais questões vieram da IA dela). */
 export const DA_CONTA = ['notas:', 'compartilhado:'] as const
-/** só existem no aparelho: saem apenas quando a conta é apagada */
+/** só existem no aparelho: saem apenas quando a conta é apagada, e só os
+ *  dos objetivos dela (outra conta no mesmo aparelho guarda os seus) */
 export const SO_DAQUI = ['pedidos:', 'minhas:'] as const
 
 /** `notas:abertos:` é só o que estava aberto na árvore: fica */
 export function chavesDaConta(
   chaves: readonly string[],
-  { contaApagada = false }: { contaApagada?: boolean } = {}
+  { objetivosApagados = [] }: { objetivosApagados?: readonly string[] } = {}
 ): string[] {
-  const prefixos: readonly string[] = contaApagada ? [...DA_CONTA, ...SO_DAQUI] : DA_CONTA
+  const soDaqui = new Set(objetivosApagados.flatMap((o) => SO_DAQUI.map((p) => p + o)))
   return chaves.filter(
-    (c) => prefixos.some((p) => c.startsWith(p)) && !c.startsWith('notas:abertos:')
+    (c) =>
+      soDaqui.has(c) || (DA_CONTA.some((p) => c.startsWith(p)) && !c.startsWith('notas:abertos:'))
   )
 }
