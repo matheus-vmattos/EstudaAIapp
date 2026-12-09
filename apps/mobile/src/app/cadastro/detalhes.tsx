@@ -1,20 +1,21 @@
 import { buscarNoCatalogo, type ItemDoCatalogo } from '@estudaai/core/catalogo'
 import { diasAte } from '@estudaai/core/edital'
+import { NIVEIS_LIVRES, SUGESTOES_LIVRES, type NivelLivre } from '@estudaai/core/livre'
 import { dataBrParaIso, isoParaDataBr, lerNota, mascararData } from '@estudaai/core/plano'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Cabecalho, Campo, Etapa, Opcao } from '../../componentes/Formulario'
+import { Cabecalho, Campo, Chave, Etapa, Opcao } from '../../componentes/Formulario'
 import { Icone } from '../../componentes/Icone'
 import { Botao } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
-import { Numero, Texto } from '../../componentes/Texto'
+import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useRascunho, type Rascunho } from '../../dados/Rascunho'
 import { useTema } from '../../tema/TemaProvider'
 import { RAIO } from '../../tema/tokens'
 
 const TEXTOS: Record<
-  NonNullable<Rascunho['tipo']>,
+  Exclude<NonNullable<Rascunho['tipo']>, 'livre'>,
   { titulo: string; nome: string; exemplo: string }
 > = {
   enem: { titulo: 'ENEM', nome: '', exemplo: '' },
@@ -36,13 +37,116 @@ function formatarNota(n: number | undefined): string {
   return n === undefined ? '' : n.toFixed(2).replace('.', ',')
 }
 
-/** etapa 2: qual prova, quando e com qual nota mínima */
+/** etapa 2: qual prova (ou, por conta própria, o que quer aprender) */
 export default function Detalhes(): React.JSX.Element {
+  const { r } = useRascunho()
+  return r.tipo === 'livre' ? <PorContaPropria /> : <DaProva />
+}
+
+/** por conta própria: o assunto, para quê, o que já sabe e se estuda de fone */
+function PorContaPropria(): React.JSX.Element {
+  const { t } = useTema()
+  const { r, mudar } = useRascunho()
+  const pronto = r.titulo.trim() !== ''
+  return (
+    <Tela abas={false}>
+      <Etapa passo={2} />
+      <Cabecalho titulo="O que você quer aprender?" />
+      <View style={{ gap: 8 }}>
+        <Campo
+          rotulo="Assunto"
+          placeholder="Ex.: Inglês, Excel, frações"
+          value={r.titulo}
+          onChangeText={(titulo) => mudar({ titulo })}
+          maxLength={60}
+        />
+        <View style={estilos.sugestoes}>
+          {SUGESTOES_LIVRES.map((s) => {
+            const on = r.titulo.trim() === s
+            return (
+              <Pressable
+                key={s}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                onPress={() => mudar({ titulo: s })}
+                style={({ pressed }) => [
+                  estilos.sugestao,
+                  {
+                    borderColor: on ? t.bordaForte : t.borda,
+                    backgroundColor: on ? t.destaqueFundo : 'transparent',
+                    opacity: pressed ? 0.8 : 1
+                  }
+                ]}
+              >
+                <Texto style={{ fontSize: 14, color: on ? t.destaque : t.medio }}>{s}</Texto>
+              </Pressable>
+            )
+          })}
+        </View>
+      </View>
+      <Campo
+        rotulo="Para quê? (opcional)"
+        placeholder="Ex.: atender cliente estrangeiro na loja"
+        value={r.paraQue}
+        onChangeText={(paraQue) => mudar({ paraQue })}
+        maxLength={120}
+      />
+      <View style={{ gap: 6 }}>
+        <Rotulo tom="medio" style={{ fontSize: 12 }}>
+          Você já sabe
+        </Rotulo>
+        <View style={estilos.linha} accessibilityRole="radiogroup">
+          {NIVEIS_LIVRES.map((n, i) => (
+            <View key={n.botao} style={{ flex: 1 }}>
+              <Opcao
+                rotulo={`${n.botao}: ${n.desc}`}
+                marcada={r.nivel === i}
+                aoTocar={() => mudar({ nivel: i as NivelLivre })}
+              >
+                <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+                  <Texto style={{ fontSize: 15, color: r.nivel === i ? t.destaque : t.texto }}>
+                    {n.botao}
+                  </Texto>
+                  <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 16 }}>
+                    {n.desc}
+                  </Texto>
+                </View>
+              </Opcao>
+            </View>
+          ))}
+        </View>
+      </View>
+      <View style={[estilos.fone, { borderColor: t.borda, backgroundColor: t.painel }]}>
+        <Icone nome="fone" cor={t.destaque} tamanho={22} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Texto style={{ fontSize: 16 }}>Estudo andando, de fone</Texto>
+          <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+            A voz lê a questão e a resolução. Dá para ligar e desligar na hora.
+          </Texto>
+        </View>
+        <Chave
+          ligada={r.ouvir}
+          aoMudar={(ouvir) => mudar({ ouvir })}
+          rotulo="Estudo andando, de fone"
+        />
+      </View>
+      <View style={{ flex: 1, minHeight: 12 }} />
+      <Botao
+        titulo="Continuar"
+        desligado={!pronto}
+        aoTocar={() => router.push('/cadastro/ritmo')}
+      />
+    </Tela>
+  )
+}
+
+/** qual prova, quando e com qual nota mínima */
+function DaProva(): React.JSX.Element {
   const { t } = useTema()
   const { r, mudar } = useRascunho()
   const [busca, setBusca] = useState('')
   const [manual, setManual] = useState(r.tipo !== 'concurso' || (!r.catalogoId && !!r.titulo))
-  const tipo = r.tipo ?? 'concurso'
+  const tipo = r.tipo === 'livre' || !r.tipo ? 'concurso' : r.tipo
   const textos = TEXTOS[tipo]
 
   const iso = dataBrParaIso(r.dataProva)
@@ -209,6 +313,22 @@ export default function Detalhes(): React.JSX.Element {
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  sugestoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sugestao: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    borderWidth: 1
+  },
+  fone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: RAIO.grande,
+    borderWidth: 1
+  },
   outro: {
     flexDirection: 'row',
     alignItems: 'center',

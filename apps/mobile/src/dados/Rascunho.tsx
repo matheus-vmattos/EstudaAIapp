@@ -1,5 +1,6 @@
 import type { TipoDeObjetivo } from '@estudaai/core/catalogo'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import type { NivelLivre } from '@estudaai/core/livre'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
 /** O que a pessoa vai escolhendo no cadastro, até tocar em COMEÇAR */
@@ -19,6 +20,11 @@ export interface Rascunho {
   dias: boolean[]
   /** "19:00" ou null */
   lembrete: string | null
+  /** por conta própria (o assunto vai em `titulo`): para quê, o que já sabe
+   *  e se estuda andando, de fone */
+  paraQue: string
+  nivel: NivelLivre
+  ouvir: boolean
 }
 
 export const RASCUNHO_NOVO: Rascunho = {
@@ -31,7 +37,10 @@ export const RASCUNHO_NOVO: Rascunho = {
   edital: null,
   minutosPorDia: 60,
   dias: [true, true, true, true, true, true, false],
-  lembrete: '19:00'
+  lembrete: '19:00',
+  paraQue: '',
+  nivel: 0,
+  ouvir: false
 }
 
 const Contexto = createContext<{

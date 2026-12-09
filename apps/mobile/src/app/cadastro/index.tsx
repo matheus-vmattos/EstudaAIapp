@@ -25,7 +25,13 @@ const OPCOES: { tipo: TipoDeObjetivo; sigla: string; nome: string; desc: string 
     nome: 'OAB / Residência',
     desc: 'Exame de Ordem e provas de residência'
   },
-  { tipo: 'faculdade', sigla: 'FA', nome: 'Faculdade', desc: 'Matérias e provas do seu semestre' }
+  { tipo: 'faculdade', sigla: 'FA', nome: 'Faculdade', desc: 'Matérias e provas do seu semestre' },
+  {
+    tipo: 'livre',
+    sigla: 'EU',
+    nome: 'Por conta própria',
+    desc: 'Idioma, reforço, curiosidade. Sem prova marcada'
+  }
 ]
 
 /** etapa 1: para o que está estudando */
@@ -53,6 +59,9 @@ export default function Objetivo(): React.JSX.Element {
         edital: enem.edital,
         dataProva: isoParaDataBr(enem.edital.dataProva)
       })
+    } else if (tipo === 'livre') {
+      // quem estuda por conta própria costuma estudar andando: já vem ligado
+      mudar({ ...limpo, tipo, ouvir: true })
     } else mudar({ ...limpo, tipo })
   }
 
