@@ -5,11 +5,12 @@ import {
   comDescendentes,
   filhosDe,
   linhasDaArvore,
+  type LinhaDaArvore,
   type NoDeNota
 } from '@estudaai/core/notas'
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native'
 import { CampoDaFolha, DoisBotoes, FolhaModal, OpcaoDaFolha } from '../../componentes/FolhaSimples'
 import { Icone } from '../../componentes/Icone'
 import { Tela } from '../../componentes/Tela'
@@ -52,29 +53,35 @@ export default function MateriaDasNotas(): React.JSX.Element {
       return novo
     })
   }
-  const alternar = (id: string): void => {
-    setAbertos((a) => {
-      const novo = new Set(a)
-      if (novo.has(id)) novo.delete(id)
-      else novo.add(id)
-      void AsyncStorage.setItem(chave, JSON.stringify([...novo])).catch(() => undefined)
-      return novo
-    })
-  }
+  const alternar = useCallback(
+    (id: string): void => {
+      setAbertos((a) => {
+        const novo = new Set(a)
+        if (novo.has(id)) novo.delete(id)
+        else novo.add(id)
+        void AsyncStorage.setItem(chave, JSON.stringify([...novo])).catch(() => undefined)
+        return novo
+      })
+    },
+    [chave]
+  )
 
   const linhas = useMemo(
     () => (nos && materiaId ? linhasDaArvore(nos, materiaId, abertos) : []),
     [nos, materiaId, abertos]
   )
-  const assuntos = nos && materiaId ? filhosDe(nos, materiaId, null) : []
-  const assuntosComNota = nos
-    ? assuntos.filter((a) =>
-        [...comDescendentes(nos, a.id)].some((id) => {
-          const n = nos.find((x) => x.id === id)
-          return n && autoria(n) !== 'vazia'
-        })
-      ).length
-    : 0
+  const assuntos = useMemo(
+    () => (nos && materiaId ? filhosDe(nos, materiaId, null) : []),
+    [nos, materiaId]
+  )
+  // quantos assuntos têm alguma nota dentro (o nos.find por id era 25 milhões
+  // de comparações com 5.000 tópicos)
+  const assuntosComNota = useMemo(() => {
+    if (!nos) return 0
+    const comNota = new Set(nos.filter((n) => autoria(n) !== 'vazia').map((n) => n.id))
+    return assuntos.filter((a) => [...comDescendentes(nos, a.id)].some((id) => comNota.has(id)))
+      .length
+  }, [nos, assuntos])
   const audioDe = useMemo(() => {
     const m = new Map<string, number>()
     for (const a of audios) m.set(a.topicoId, a.duracaoMs)
@@ -85,8 +92,12 @@ export default function MateriaDasNotas(): React.JSX.Element {
     if (router.canGoBack()) router.back()
     else router.replace('/notas' as Href)
   }
-  const abrirNota = (id: string): void =>
-    router.push({ pathname: '/nota/[id]', params: { id } } as unknown as Href)
+  const abrirNota = useCallback(
+    (id: string): void =>
+      router.push({ pathname: '/nota/[id]', params: { id } } as unknown as Href),
+    [router]
+  )
+  const menu = useCallback((no: NoDeNota): void => setAcao({ tipo: 'menu', no }), [])
 
   const metaDoEdital = [
     materia?.questoes ? `${materia.questoes} questões` : null,
@@ -96,8 +107,8 @@ export default function MateriaDasNotas(): React.JSX.Element {
     .filter(Boolean)
     .join(' · ')
 
-  return (
-    <Tela abas={false}>
+  const cabecalho = (
+    <View style={estilos.cabecalhoDaLista}>
       <View style={estilos.topo}>
         <Pressable
           accessibilityRole="button"
@@ -168,101 +179,40 @@ export default function MateriaDasNotas(): React.JSX.Element {
             publica.
           </Texto>
         </View>
-      ) : (
-        <View style={[estilos.arvore, { borderColor: t.borda, backgroundColor: t.painel }]}>
-          {linhas.map((l, i) => {
-            const a = autoria(l.no)
-            const duracao = audioDe.get(l.no.id)
-            const meta =
-              (a === 'sua'
-                ? 'sua anotação'
-                : a === 'claude'
-                  ? !l.no.abertaEm
-                    ? 'do Claude · nova'
-                    : 'do Claude · vira sua quando você editar'
-                  : 'sem anotação') +
-              (l.filhos ? ` · ${l.filhos} ${l.filhos === 1 ? 'tópico' : 'tópicos'}` : '')
-            return (
-              <View
-                key={l.no.id}
-                style={[
-                  estilos.linha,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.borda }
-                ]}
-              >
-                <View style={{ width: l.nivel ? 14 + (l.nivel - 1) * 18 : 8 }} />
-                {l.nivel ? (
-                  <View style={{ width: 4, borderLeftWidth: 1.5, borderLeftColor: t.trilho }} />
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${l.no.nome}, ${meta}`}
-                  accessibilityHint="Segure para criar dentro, renomear, mover ou apagar"
-                  onPress={() => abrirNota(l.no.id)}
-                  onLongPress={() => setAcao({ tipo: 'menu', no: l.no })}
-                  style={({ pressed }) => [estilos.nome, { opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <View
-                    style={[
-                      estilos.marca,
-                      a === 'sua' && { backgroundColor: t.verde },
-                      a === 'claude' && { borderWidth: 1.5, borderColor: t.destaque },
-                      a === 'vazia' && { height: 1.5, backgroundColor: t.fraco }
-                    ]}
-                  />
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Texto
-                      tom={a === 'vazia' ? 'medio' : 'texto'}
-                      style={{
-                        fontSize: l.nivel ? 15 : 16,
-                        lineHeight: l.nivel ? 20 : 21,
-                        fontFamily: l.nivel ? FONTES.texto : FONTES.textoMedio
-                      }}
-                    >
-                      {l.no.nome}
-                    </Texto>
-                    <Numero
-                      tom={a === 'claude' && !l.no.abertaEm ? 'destaque' : 'fraco'}
-                      style={{ fontSize: 11 }}
-                    >
-                      {meta}
-                    </Numero>
-                  </View>
-                  {duracao !== undefined ? (
-                    <View style={estilos.item}>
-                      <Icone nome="microfone" cor={t.medio} tamanho={13} />
-                      <Numero tom="medio" style={{ fontSize: 11 }}>
-                        {tempo(duracao)}
-                      </Numero>
-                    </View>
-                  ) : null}
-                </Pressable>
-                {l.filhos ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${l.aberto ? 'Fechar' : 'Abrir'} ${l.no.nome}`}
-                    accessibilityState={{ expanded: l.aberto }}
-                    onPress={() => alternar(l.no.id)}
-                    style={estilos.seta}
-                  >
-                    <View style={{ transform: [{ rotate: l.aberto ? '180deg' : '0deg' }] }}>
-                      <Icone nome="abaixo" cor={t.fraco} tamanho={16} />
-                    </View>
-                  </Pressable>
-                ) : (
-                  <View style={{ width: 44 }} />
-                )}
-              </View>
-            )
-          })}
-        </View>
-      )}
-      {linhas.length ? (
-        <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
-          Toque no nome para abrir a anotação; na seta, para ver a camada de baixo. Segure para
-          mover, renomear ou criar um tópico dentro.
-        </Texto>
       ) : null}
+    </View>
+  )
+
+  return (
+    <Tela abas={false} rolar={false}>
+      <FlatList
+        data={nos ? linhas : []}
+        keyExtractor={(l) => l.no.id}
+        ListHeaderComponent={cabecalho}
+        ListFooterComponent={
+          linhas.length ? (
+            <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19, marginTop: 14 }}>
+              Toque no nome para abrir a anotação; na seta, para ver a camada de baixo. Segure para
+              mover, renomear ou criar um tópico dentro.
+            </Texto>
+          ) : undefined
+        }
+        renderItem={({ item, index }) => (
+          <LinhaDoNo
+            l={item}
+            primeira={index === 0}
+            ultima={index === linhas.length - 1}
+            duracao={audioDe.get(item.no.id)}
+            abrirNota={abrirNota}
+            menu={menu}
+            alternar={alternar}
+          />
+        )}
+        initialNumToRender={25}
+        windowSize={7}
+        style={estilos.lista}
+        contentContainerStyle={estilos.conteudoDaLista}
+      />
 
       <FolhaDeAcao
         acao={acao}
@@ -274,6 +224,112 @@ export default function MateriaDasNotas(): React.JSX.Element {
     </Tela>
   )
 }
+
+/** uma linha da árvore; as linhas juntas formam o cartão (borda e cantos
+ *  na primeira e na última), para a lista só montar as que aparecem */
+const LinhaDoNo = memo(function LinhaDoNo({
+  l,
+  primeira,
+  ultima,
+  duracao,
+  abrirNota,
+  menu,
+  alternar
+}: {
+  l: LinhaDaArvore
+  primeira: boolean
+  ultima: boolean
+  duracao: number | undefined
+  abrirNota: (id: string) => void
+  menu: (no: NoDeNota) => void
+  alternar: (id: string) => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const a = autoria(l.no)
+  const meta =
+    (a === 'sua'
+      ? 'sua anotação'
+      : a === 'claude'
+        ? !l.no.abertaEm
+          ? 'do Claude · nova'
+          : 'do Claude · vira sua quando você editar'
+        : 'sem anotação') +
+    (l.filhos ? ` · ${l.filhos} ${l.filhos === 1 ? 'tópico' : 'tópicos'}` : '')
+  return (
+    <View
+      style={[
+        estilos.linha,
+        estilos.lados,
+        { borderColor: t.borda, backgroundColor: t.painel },
+        primeira ? estilos.primeira : { borderTopWidth: StyleSheet.hairlineWidth },
+        ultima && estilos.ultima
+      ]}
+    >
+      <View style={{ width: l.nivel ? 14 + (l.nivel - 1) * 18 : 8 }} />
+      {l.nivel ? (
+        <View style={{ width: 4, borderLeftWidth: 1.5, borderLeftColor: t.trilho }} />
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${l.no.nome}, ${meta}`}
+        accessibilityHint="Segure para criar dentro, renomear, mover ou apagar"
+        onPress={() => abrirNota(l.no.id)}
+        onLongPress={() => menu(l.no)}
+        style={({ pressed }) => [estilos.nome, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        <View
+          style={[
+            estilos.marca,
+            a === 'sua' && { backgroundColor: t.verde },
+            a === 'claude' && { borderWidth: 1.5, borderColor: t.destaque },
+            a === 'vazia' && { height: 1.5, backgroundColor: t.fraco }
+          ]}
+        />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Texto
+            tom={a === 'vazia' ? 'medio' : 'texto'}
+            style={{
+              fontSize: l.nivel ? 15 : 16,
+              lineHeight: l.nivel ? 20 : 21,
+              fontFamily: l.nivel ? FONTES.texto : FONTES.textoMedio
+            }}
+          >
+            {l.no.nome}
+          </Texto>
+          <Numero
+            tom={a === 'claude' && !l.no.abertaEm ? 'destaque' : 'fraco'}
+            style={{ fontSize: 11 }}
+          >
+            {meta}
+          </Numero>
+        </View>
+        {duracao !== undefined ? (
+          <View style={estilos.item}>
+            <Icone nome="microfone" cor={t.medio} tamanho={13} />
+            <Numero tom="medio" style={{ fontSize: 11 }}>
+              {tempo(duracao)}
+            </Numero>
+          </View>
+        ) : null}
+      </Pressable>
+      {l.filhos ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${l.aberto ? 'Fechar' : 'Abrir'} ${l.no.nome}`}
+          accessibilityState={{ expanded: l.aberto }}
+          onPress={() => alternar(l.no.id)}
+          style={estilos.seta}
+        >
+          <View style={{ transform: [{ rotate: l.aberto ? '180deg' : '0deg' }] }}>
+            <Icone nome="abaixo" cor={t.fraco} tamanho={16} />
+          </View>
+        </Pressable>
+      ) : (
+        <View style={{ width: 44 }} />
+      )}
+    </View>
+  )
+})
 
 /** a folha das opções de um nó: criar dentro, renomear, mover, apagar */
 function FolhaDeAcao({
@@ -469,6 +525,13 @@ const estilos = StyleSheet.create({
   pequeno: { fontSize: 12, lineHeight: 16 },
   arvore: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   linha: { flexDirection: 'row', alignItems: 'stretch', minHeight: 50 },
+  lados: { borderLeftWidth: 1, borderRightWidth: 1 },
+  primeira: { borderTopWidth: 1, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
+  ultima: { borderBottomWidth: 1, borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
+  cabecalhoDaLista: { gap: 14, marginBottom: 14 },
+  // a lista vai até a borda, como a rolagem da Tela
+  lista: { flex: 1, marginHorizontal: -18, marginBottom: -30 },
+  conteudoDaLista: { paddingHorizontal: 18, paddingBottom: 30 },
   nome: {
     flex: 1,
     minWidth: 0,
