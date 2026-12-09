@@ -33,6 +33,7 @@ import {
 import { novoId } from './Anotacoes'
 import { useFila } from './Fila'
 import { useSessao } from './Sessao'
+import { buscarJson } from './conteudo'
 import { supabase } from './supabase'
 
 /** O estudo do objetivo ativo: o banco de questões (o curado do catálogo
@@ -128,7 +129,7 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
         // sem cópia no aparelho: espera a da internet
       }
       try {
-        const novo = await carregarBanco(fonte)
+        const novo = await carregarBanco(fonte, buscarJson)
         if (!vale) return
         setCurado(novo)
         void AsyncStorage.setItem(chave, JSON.stringify(novo)).catch(() => undefined)
