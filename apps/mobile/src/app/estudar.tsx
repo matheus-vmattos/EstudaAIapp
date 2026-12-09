@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
 import { Fundo } from '../componentes/Fundo'
+import { PilulaDaFila } from '../componentes/AvisoDaFila'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
 import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
@@ -292,6 +293,7 @@ function Sessao(): React.JSX.Element {
               style={[estilos.trilho, { width: `${((i + 1) / questoes.length) * 100}%` }]}
             />
           </View>
+          <PilulaDaFila />
           <SeloDaQuestao
             q={q}
             denunciada={denunciadas.includes(q.id)}

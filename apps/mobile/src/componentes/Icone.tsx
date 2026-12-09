@@ -35,6 +35,9 @@ export type NomeDoIcone =
   | 'lixo'
   | 'microfone'
   | 'abaixo'
+  | 'semInternet'
+  | 'enviando'
+  | 'alerta'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -116,6 +119,20 @@ export function Icone({
           <Circle cx={12} cy={8} r={4} {...p} />
           <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" {...p} />
         </>
+      )}
+      {/* fila de envio: nuvem riscada, setas girando, alerta */}
+      {nome === 'semInternet' && (
+        <Path
+          d="M2 2l20 20M17.5 17.5H7a5 5 0 0 1-.9-9.9M10.3 5.3A7 7 0 0 1 19 10a4 4 0 0 1 2.2 6.5"
+          {...p}
+        />
+      )}
+      {nome === 'enviando' && <Path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" {...p} />}
+      {nome === 'alerta' && (
+        <Path
+          d="M12 8v5M12 16.5v.5M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+          {...p}
+        />
       )}
       {nome === 'fechar' && <Path d="M6 6l12 12M18 6L6 18" {...p} strokeWidth={2} />}
       {nome === 'fone' && (

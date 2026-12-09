@@ -1,3 +1,4 @@
+import { textosDeSair } from '@estudaai/core/avisoDaFila'
 import { diasAte, type PacoteDeEdital } from '@estudaai/core/edital'
 import {
   MINUTOS_POR_QUESTAO,
@@ -10,6 +11,7 @@ import {
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { CartaoDaFila } from '../../componentes/AvisoDaFila'
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { Icone } from '../../componentes/Icone'
 import { Botao, Painel } from '../../componentes/Painel'
@@ -17,6 +19,7 @@ import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useAtualizacao } from '../../dados/atualizacao'
 import { useEstudo } from '../../dados/Estudo'
+import { useFila } from '../../dados/Fila'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
 import type { Preferencia } from '../../tema/TemaProvider'
@@ -72,6 +75,7 @@ export default function Inicio(): React.JSX.Element {
       </View>
 
       <FaixaDeAtualizacao />
+      <CartaoDaFila />
 
       <View style={estilos.chips}>
         <Chip rotulo="Prova" valor={dias !== null && dias >= 0 ? `${dias} dias` : '—'} brilha />
@@ -259,76 +263,138 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
   const { t, preferencia, mudarPreferencia } = useTema()
   const { sessao, sair } = useSessao()
   const { compartilha, mudarCompartilha } = useGerar()
+  const { contagem, tentar } = useFila()
+  // sair com a fila cheia perde o que não subiu: pergunta antes
+  const [confirmar, setConfirmar] = useState(false)
   const router = useRouter()
+  const fecharTudo = (): void => {
+    setConfirmar(false)
+    fechar()
+  }
+  const sairAgora = (): void => {
+    fecharTudo()
+    void sair()
+  }
   const abrir = (rota: '/termos' | '/privacidade' | '/apagar-conta'): void => {
     fechar()
     router.push(rota)
   }
   return (
-    <Modal visible={aberto} transparent animationType="fade" onRequestClose={fechar}>
+    <Modal visible={aberto} transparent animationType="fade" onRequestClose={fecharTudo}>
       <View style={estilos.veu}>
-        <Pressable accessibilityLabel="Fechar" style={{ flex: 1 }} onPress={fechar} />
-        <View style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.borda }]}>
-          <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
-          <Rotulo>Conta</Rotulo>
-          <Texto tom="medio">{sessao?.user.email}</Texto>
-          <Rotulo style={{ marginTop: 6 }}>Tema</Rotulo>
-          {TEMAS.map((x) => (
-            <Opcao
-              key={x.valor}
-              rotulo={x.nome}
-              marcada={preferencia === x.valor}
-              aoTocar={() => mudarPreferencia(x.valor)}
+        <Pressable accessibilityLabel="Fechar" style={{ flex: 1 }} onPress={fecharTudo} />
+        {confirmar && contagem.itens ? (
+          <FolhaDeSair
+            textos={textosDeSair(contagem)}
+            esperar={() => {
+              tentar()
+              fecharTudo()
+            }}
+            sair={sairAgora}
+          />
+        ) : (
+          <View style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.borda }]}>
+            <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
+            <Rotulo>Conta</Rotulo>
+            <Texto tom="medio">{sessao?.user.email}</Texto>
+            <Rotulo style={{ marginTop: 6 }}>Tema</Rotulo>
+            {TEMAS.map((x) => (
+              <Opcao
+                key={x.valor}
+                rotulo={x.nome}
+                marcada={preferencia === x.valor}
+                aoTocar={() => mudarPreferencia(x.valor)}
+              >
+                <Texto style={{ flex: 1 }}>{x.nome}</Texto>
+                <Radio marcada={preferencia === x.valor} />
+              </Opcao>
+            ))}
+            <Rotulo style={{ marginTop: 6 }}>Questões da sua IA</Rotulo>
+            <View
+              style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
             >
-              <Texto style={{ flex: 1 }}>{x.nome}</Texto>
-              <Radio marcada={preferencia === x.valor} />
-            </Opcao>
-          ))}
-          <Rotulo style={{ marginTop: 6 }}>Questões da sua IA</Rotulo>
-          <View style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}>
-            <Texto style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
-              Compartilhar as que passarem na conferência, sem o seu nome, com quem estuda o mesmo
-              edital
-            </Texto>
-            <Switch
-              accessibilityLabel="Compartilhar as questões da sua IA com quem estuda o mesmo edital"
-              value={compartilha !== false}
-              disabled={compartilha === null}
-              onValueChange={(v) => void mudarCompartilha(v)}
-              trackColor={{ true: t.destaque, false: t.trilho }}
-            />
-          </View>
-          <Painel style={{ padding: 0 }}>
-            <Pressable
+              <Texto style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
+                Compartilhar as que passarem na conferência, sem o seu nome, com quem estuda o mesmo
+                edital
+              </Texto>
+              <Switch
+                accessibilityLabel="Compartilhar as questões da sua IA com quem estuda o mesmo edital"
+                value={compartilha !== false}
+                disabled={compartilha === null}
+                onValueChange={(v) => void mudarCompartilha(v)}
+                trackColor={{ true: t.destaque, false: t.trilho }}
+              />
+            </View>
+            <Painel style={{ padding: 0 }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => (contagem.itens ? setConfirmar(true) : sairAgora())}
+                style={estilos.sair}
+              >
+                <Texto tom="vermelho">Sair da conta</Texto>
+              </Pressable>
+            </Painel>
+            <View style={estilos.legais}>
+              <Texto tom="fraco" style={{ fontSize: 14 }} onPress={() => abrir('/termos')}>
+                Termos de Uso
+              </Texto>
+              <Texto tom="fraco" style={{ fontSize: 14 }} onPress={() => abrir('/privacidade')}>
+                Privacidade
+              </Texto>
+            </View>
+            <Texto
+              tom="vermelho"
               accessibilityRole="button"
-              onPress={() => {
-                fechar()
-                void sair()
-              }}
-              style={estilos.sair}
+              style={{ fontSize: 14, alignSelf: 'center', paddingVertical: 6 }}
+              onPress={() => abrir('/apagar-conta')}
             >
-              <Texto tom="vermelho">Sair da conta</Texto>
-            </Pressable>
-          </Painel>
-          <View style={estilos.legais}>
-            <Texto tom="fraco" style={{ fontSize: 14 }} onPress={() => abrir('/termos')}>
-              Termos de Uso
-            </Texto>
-            <Texto tom="fraco" style={{ fontSize: 14 }} onPress={() => abrir('/privacidade')}>
-              Privacidade
+              Apagar conta
             </Texto>
           </View>
-          <Texto
-            tom="vermelho"
-            accessibilityRole="button"
-            style={{ fontSize: 14, alignSelf: 'center', paddingVertical: 6 }}
-            onPress={() => abrir('/apagar-conta')}
-          >
-            Apagar conta
-          </Texto>
-        </View>
+        )}
       </View>
     </Modal>
+  )
+}
+
+/** "Sair com 5 itens sem enviar?" (canvas: fila de envio, tela sair) */
+function FolhaDeSair({
+  textos,
+  esperar,
+  sair
+}: {
+  textos: ReturnType<typeof textosDeSair>
+  esperar: () => void
+  sair: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <View
+      accessibilityViewIsModal
+      aria-label="Sair com itens sem enviar"
+      role="dialog"
+      style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.ambarBorda, gap: 12 }]}
+    >
+      <Text accessibilityRole="header" style={[estilos.tituloDeSair, { color: t.texto }]}>
+        {textos.titulo}
+      </Text>
+      <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+        {textos.texto}
+      </Texto>
+      <Botao titulo="Esperar o envio" aoTocar={esperar} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={sair}
+        style={({ pressed }) => [
+          estilos.perder,
+          { borderColor: t.borda, opacity: pressed ? 0.7 : 1 }
+        ]}
+      >
+        <Text style={[estilos.textoPerder, { color: t.vermelho }]}>
+          {textos.perder.toUpperCase()}
+        </Text>
+      </Pressable>
+    </View>
   )
 }
 
@@ -445,6 +511,15 @@ const estilos = StyleSheet.create({
     borderWidth: 1
   },
   veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  tituloDeSair: { fontFamily: FONTES.titulo, fontSize: 22, lineHeight: 26, letterSpacing: 0.8 },
+  perder: {
+    height: 48,
+    borderRadius: RAIO.medio,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  textoPerder: { fontFamily: FONTES.titulo, fontSize: 15, letterSpacing: 2 },
   compartilhar: {
     flexDirection: 'row',
     alignItems: 'center',
