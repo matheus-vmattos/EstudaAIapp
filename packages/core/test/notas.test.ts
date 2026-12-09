@@ -63,6 +63,37 @@ describe('árvore', () => {
     ])
   })
 
+  it('5.000 tópicos todos abertos: a árvore sai rápido e completa', () => {
+    // 50 assuntos, 10 subassuntos em cada, 9 detalhes em cada sub: 5.050 nós
+    const nos: NoDeNota[] = []
+    for (let i = 0; i < 50; i++) {
+      nos.push(no(`a${i}`, null, `Assunto ${i}`, { ordem: i }))
+      for (let j = 0; j < 10; j++) {
+        nos.push(no(`a${i}.${j}`, `a${i}`, `Sub ${j}`, { ordem: j }))
+        for (let k = 0; k < 9; k++) nos.push(no(`a${i}.${j}.${k}`, `a${i}.${j}`, `D ${k}`))
+      }
+    }
+    const t0 = performance.now()
+    const linhas = linhasDaArvore(nos, 'mf', new Set(nos.map((n) => n.id)))
+    const dentro = comDescendentes(nos, 'a0')
+    const ms = performance.now() - t0
+    expect(linhas).toHaveLength(50 + 500 + 4500)
+    expect(linhas.slice(0, 3).map((l) => [l.no.id, l.nivel, l.filhos])).toEqual([
+      ['a0', 0, 10],
+      ['a0.0', 1, 9],
+      ['a0.0.0', 2, 0]
+    ])
+    expect(dentro.size).toBe(1 + 10 + 90)
+    // antes: ~300 ms; com o índice dos filhos, poucos ms (folga para CI lento)
+    expect(ms).toBeLessThan(100)
+  })
+
+  it('um ciclo no banco (pai apontando para o filho) não trava', () => {
+    const ciclo = [no('c1', 'c2', 'Um'), no('c2', 'c1', 'Dois'), no('r', null, 'Raiz')]
+    expect(linhasDaArvore(ciclo, 'mf', new Set(['c1', 'c2'])).map((l) => l.no.id)).toEqual(['r'])
+    expect([...comDescendentes(ciclo, 'c1')].sort()).toEqual(['c1', 'c2'])
+  })
+
   it('descendentes, caminho e resumo', () => {
     expect([...comDescendentes(ARVORE, 'a1')].sort()).toEqual(['a1', 's1', 't1'])
     expect(caminhoDe(ARVORE, 's1').map((n) => n.nome)).toEqual([

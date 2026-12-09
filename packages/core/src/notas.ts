@@ -52,6 +52,20 @@ export function filhosDe(nos: NoDeNota[], materiaId: string, paiId: string | nul
   return nos.filter((n) => n.materiaId === materiaId && n.paiId === paiId).sort(naOrdem)
 }
 
+/** os filhos de cada pai da matéria, já na ordem, numa passada só (a árvore
+ *  pedia filhosDe a cada nó: com 5.000 tópicos, 25 milhões de comparações) */
+function filhosPorPai(nos: NoDeNota[], materiaId: string): Map<string | null, NoDeNota[]> {
+  const porPai = new Map<string | null, NoDeNota[]>()
+  for (const n of nos) {
+    if (n.materiaId !== materiaId) continue
+    const irmaos = porPai.get(n.paiId)
+    if (irmaos) irmaos.push(n)
+    else porPai.set(n.paiId, [n])
+  }
+  for (const irmaos of porPai.values()) irmaos.sort(naOrdem)
+  return porPai
+}
+
 export interface LinhaDaArvore {
   no: NoDeNota
   /** 0 = assunto */
@@ -66,34 +80,41 @@ export function linhasDaArvore(
   materiaId: string,
   abertos: ReadonlySet<string>
 ): LinhaDaArvore[] {
+  const porPai = filhosPorPai(nos, materiaId)
   const saida: LinhaDaArvore[] = []
-  const descer = (paiId: string | null, nivel: number, vistos: Set<string>): void => {
-    for (const no of filhosDe(nos, materiaId, paiId)) {
+  const vistos = new Set<string>()
+  const descer = (paiId: string | null, nivel: number): void => {
+    for (const no of porPai.get(paiId) ?? []) {
       if (vistos.has(no.id)) continue
       vistos.add(no.id)
-      const filhos = filhosDe(nos, materiaId, no.id).length
+      const filhos = porPai.get(no.id)?.length ?? 0
       const aberto = filhos > 0 && abertos.has(no.id)
       saida.push({ no, nivel, filhos, aberto })
-      if (aberto) descer(no.id, nivel + 1, vistos)
+      if (aberto) descer(no.id, nivel + 1)
     }
   }
-  descer(null, 0, new Set())
+  descer(null, 0)
   return saida
 }
 
 /** o nó e tudo o que está dentro dele (para apagar, e para não mover um nó
  *  para dentro dele mesmo) */
 export function comDescendentes(nos: NoDeNota[], id: string): Set<string> {
+  const porPai = new Map<string, string[]>()
+  for (const n of nos)
+    if (n.paiId) {
+      const irmaos = porPai.get(n.paiId)
+      if (irmaos) irmaos.push(n.id)
+      else porPai.set(n.paiId, [n.id])
+    }
   const dentro = new Set([id])
-  let cresceu = true
-  while (cresceu) {
-    cresceu = false
-    for (const n of nos)
-      if (n.paiId && dentro.has(n.paiId) && !dentro.has(n.id)) {
-        dentro.add(n.id)
-        cresceu = true
+  const fila = [id]
+  for (let i = 0; i < fila.length; i++)
+    for (const filho of porPai.get(fila[i]) ?? [])
+      if (!dentro.has(filho)) {
+        dentro.add(filho)
+        fila.push(filho)
       }
-  }
   return dentro
 }
 

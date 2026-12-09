@@ -6,15 +6,17 @@ import {
   SIGLA_DO_TIPO,
   siteDoLink,
   tipoDoLink,
+  type GrupoDeLinks,
   type LinkGuardado,
   type MateriaDoLink,
   type TipoDoLink
 } from '@estudaai/core/links'
 import * as Clipboard from 'expo-clipboard'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
+  FlatList,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -41,6 +43,19 @@ const FILTROS: { nome: string; tipo: TipoDoLink | null }[] = [
 ]
 const pct = (f: number): string => `${Math.round(f * 100)}%`
 
+/** uma linha da lista: o nome da matéria ou um link dela */
+type Linha =
+  | { chave: string; tipo: 'materia'; materia: GrupoDeLinks['materia'] }
+  | { chave: string; tipo: 'link'; link: LinkGuardado }
+
+/** os grupos viram linhas para a lista só montar as que aparecem na tela
+ *  (com 2.000 links, montar tudo travava a aba 1 a 2 s) */
+const emLinhas = (grupos: GrupoDeLinks[]): Linha[] =>
+  grupos.flatMap((g): Linha[] => [
+    { chave: `m:${g.materia?.id ?? 'sem'}`, tipo: 'materia', materia: g.materia },
+    ...g.links.map((l): Linha => ({ chave: l.id, tipo: 'link', link: l }))
+  ])
+
 /** Links: vídeos, PDFs, leis e sites guardados por matéria. Tocar abre. */
 export default function Links(): React.JSX.Element {
   const { t } = useTema()
@@ -66,12 +81,13 @@ export default function Links(): React.JSX.Element {
     () => (links ? agruparLinks(filtrarLinks(links, materias, busca, filtro), materias) : []),
     [links, materias, busca, filtro]
   )
-  const abrir = (url: string): void => {
+  const linhas = useMemo(() => emLinhas(grupos), [grupos])
+  const abrir = useCallback((url: string): void => {
     void Linking.openURL(url).catch(() => undefined)
-  }
+  }, [])
 
-  return (
-    <Tela>
+  const cabecalho = (
+    <View style={estilos.cabecalhoDaLista}>
       <View style={estilos.topo}>
         <Rotulo tom="texto" style={{ fontSize: 20, letterSpacing: 3, flex: 1 }}>
           Links
@@ -165,56 +181,29 @@ export default function Links(): React.JSX.Element {
         </View>
       ) : !grupos.length ? (
         <Texto tom="medio">Nenhum link com esse filtro.</Texto>
-      ) : (
-        grupos.map((g) => (
-          <View key={g.materia?.id ?? 'sem'} style={{ gap: 8 }}>
-            <View style={estilos.cabecalho}>
-              <Rotulo tom="fraco" style={{ fontSize: 13, flex: 1 }} numberOfLines={1}>
-                {g.materia?.nome ?? 'Sem matéria'}
-              </Rotulo>
-              {g.materia ? (
-                <Numero tom="fraco" style={{ fontSize: 11 }}>
-                  {pct(g.materia.peso)} da nota
-                </Numero>
-              ) : null}
-            </View>
-            {g.links.map((l) => (
-              <View
-                key={l.id}
-                style={[estilos.link, { borderColor: t.borda, backgroundColor: t.painel }]}
-              >
-                <Pressable
-                  accessibilityRole="link"
-                  accessibilityLabel={`${l.titulo}, ${SIGLA_DO_TIPO[l.tipo]}, abre ${siteDoLink(l.url)}`}
-                  onPress={() => abrir(l.url)}
-                  style={estilos.abrir}
-                >
-                  <Selo tipo={l.tipo} />
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Texto
-                      numberOfLines={2}
-                      style={{ fontSize: 15, lineHeight: 20, fontFamily: FONTES.textoMedio }}
-                    >
-                      {l.titulo}
-                    </Texto>
-                    <Numero tom="fraco" numberOfLines={1} style={{ fontSize: 11 }}>
-                      {siteDoLink(l.url)}
-                    </Numero>
-                  </View>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Opções de ${l.titulo}`}
-                  onPress={() => setOpcoes(l)}
-                  style={estilos.opcoes}
-                >
-                  <Icone nome="opcoes" cor={t.fraco} tamanho={18} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        ))
-      )}
+      ) : null}
+    </View>
+  )
+
+  return (
+    <Tela rolar={false}>
+      <FlatList
+        data={links && grupos.length ? linhas : []}
+        keyExtractor={(l) => l.chave}
+        ListHeaderComponent={cabecalho}
+        renderItem={({ item }) =>
+          item.tipo === 'materia' ? (
+            <CabecalhoDaMateria materia={item.materia} />
+          ) : (
+            <LinhaDoLink link={item.link} abrir={abrir} opcoes={setOpcoes} />
+          )
+        }
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={20}
+        windowSize={7}
+        style={estilos.lista}
+        contentContainerStyle={estilos.conteudoDaLista}
+      />
 
       <FolhaDoLink
         visivel={editando !== undefined}
@@ -240,6 +229,65 @@ export default function Links(): React.JSX.Element {
     </Tela>
   )
 }
+
+function CabecalhoDaMateria({ materia }: { materia: GrupoDeLinks['materia'] }): React.JSX.Element {
+  return (
+    <View style={[estilos.cabecalho, { marginTop: 14 }]}>
+      <Rotulo tom="fraco" style={{ fontSize: 13, flex: 1 }} numberOfLines={1}>
+        {materia?.nome ?? 'Sem matéria'}
+      </Rotulo>
+      {materia ? (
+        <Numero tom="fraco" style={{ fontSize: 11 }}>
+          {pct(materia.peso)} da nota
+        </Numero>
+      ) : null}
+    </View>
+  )
+}
+
+/** memo: buscar ou filtrar não remonta os links que continuam na tela */
+const LinhaDoLink = memo(function LinhaDoLink({
+  link: l,
+  abrir,
+  opcoes
+}: {
+  link: LinkGuardado
+  abrir: (url: string) => void
+  opcoes: (l: LinkGuardado) => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <View style={[estilos.link, { marginTop: 8, borderColor: t.borda, backgroundColor: t.painel }]}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${l.titulo}, ${SIGLA_DO_TIPO[l.tipo]}, abre ${siteDoLink(l.url)}`}
+        onPress={() => abrir(l.url)}
+        style={estilos.abrir}
+      >
+        <Selo tipo={l.tipo} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Texto
+            numberOfLines={2}
+            style={{ fontSize: 15, lineHeight: 20, fontFamily: FONTES.textoMedio }}
+          >
+            {l.titulo}
+          </Texto>
+          <Numero tom="fraco" numberOfLines={1} style={{ fontSize: 11 }}>
+            {siteDoLink(l.url)}
+          </Numero>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Opções de ${l.titulo}`}
+        onPress={() => opcoes(l)}
+        style={estilos.opcoes}
+      >
+        <Icone nome="opcoes" cor={t.fraco} tamanho={18} />
+      </Pressable>
+    </View>
+  )
+})
 
 function Selo({ tipo, pequeno }: { tipo: TipoDoLink; pequeno?: boolean }): React.JSX.Element {
   const { t } = useTema()
@@ -608,6 +656,10 @@ const estilos = StyleSheet.create({
   },
   vazio: { alignItems: 'center', gap: 12, padding: 24, borderRadius: 20, borderWidth: 1 },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cabecalhoDaLista: { gap: 14 },
+  // a lista vai até a borda e passa por baixo da barra de abas, como a rolagem da Tela
+  lista: { flex: 1, marginHorizontal: -18, marginBottom: -110 },
+  conteudoDaLista: { paddingHorizontal: 18, paddingBottom: 110 },
   link: {
     flexDirection: 'row',
     alignItems: 'center',
