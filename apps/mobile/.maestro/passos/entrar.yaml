@@ -2,9 +2,17 @@ appId: app.estudaai
 ---
 - launchApp:
     clearState: true
+# o emulador do CI às vezes trava o launcher e cobre o app com
+# "Pixel Launcher isn't responding": espera o app OU esse aviso, e fecha o aviso
+- extendedWaitUntil:
+    visible: "(Usar e-mail|.*isn't responding.*)"
+    timeout: 60000
+- tapOn:
+    text: "Wait"
+    optional: true
 - extendedWaitUntil:
     visible: "Usar e-mail"
-    timeout: 60000
+    timeout: 30000
 - takeScreenshot: 01-entrar
 - tapOn: "Usar e-mail"
 - tapOn: "Já tenho conta.*"

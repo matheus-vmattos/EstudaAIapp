@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   falasDaQuestao,
+  PAUSAS,
+  ritmo,
   falasDaResolucao,
   formulaParaFala,
   paraFala,
@@ -131,6 +133,35 @@ describe('falas da questão', () => {
       'Você marcou A. O item dois também está certo.',
       'Taxa mensal e anual.'
     ])
+  })
+})
+
+describe('ritmo da leitura', () => {
+  const falas = [
+    'Sobre o texto, considere:',
+    'Está correto o que se afirma em',
+    'Alternativa A. um, apenas.',
+    'Alternativa B. um e dois.'
+  ]
+  it('pausa longa antes das alternativas, média entre elas, curta no enunciado', () => {
+    const r = ritmo(falas)
+    expect(r[0]).toEqual([{ texto: 'Sobre o texto, considere:', pausaDepois: PAUSAS.dentro }])
+    expect(r[1].at(-1)!.pausaDepois).toBe(PAUSAS.antesDasAlternativas)
+    expect(r[2].at(-1)!.pausaDepois).toBe(PAUSAS.entreAlternativas)
+    expect(r[3].at(-1)!.pausaDepois).toBe(PAUSAS.dentro)
+  })
+  it('a letra sai sozinha, num tom acima, antes do texto', () => {
+    expect(ritmo(falas)[2]).toEqual([
+      { texto: 'Letra A.', pausaDepois: PAUSAS.depoisDaLetra, tom: 1.12 },
+      { texto: 'um, apenas.', pausaDepois: PAUSAS.entreAlternativas }
+    ])
+  })
+  it('uma fala por fala: a tela continua contando igual', () => {
+    expect(ritmo(falas)).toHaveLength(falas.length)
+    expect(ritmo([])).toEqual([])
+  })
+  it('a resolução não vira letra solta', () => {
+    expect(ritmo(['Gabarito: alternativa B.', 'Porque sim.']).map((t) => t.length)).toEqual([1, 1])
   })
 })
 

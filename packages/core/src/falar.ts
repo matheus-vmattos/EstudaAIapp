@@ -206,7 +206,8 @@ const SIMBOLOS: [RegExp, string][] = [
 export function formulaParaFala(latex: string): string {
   let s = latex
     .replace(/\\qquad/g, ', ')
-    .replace(/\\left|\\right|\\,|\\;|\\!|\\quad/g, ' ').replace(/\{,\}/g, ',')
+    .replace(/\\left|\\right|\\,|\\;|\\!|\\quad/g, ' ')
+    .replace(/\{,\}/g, ',')
   let saida = ''
   let i = 0
   while (i < s.length) {
@@ -474,4 +475,49 @@ export function falasDaResolucao(q: Questao, marcada?: string | null): string[] 
   if (engano) falas.push(`Você marcou ${marcada}. ${paraFala(engano)}`)
   if (q.conceito) falas.push(paraFala(q.conceito))
   return falas.filter((f) => f.trim())
+}
+
+// ---------- ritmo: como a voz lê cada fala ----------
+
+/** Um pedaço dito de uma vez pela voz do aparelho, com o silêncio depois. */
+export interface Trecho {
+  texto: string
+  /** ms de silêncio antes do próximo trecho */
+  pausaDepois: number
+  /** tom da voz (1 = normal); a letra da alternativa sai um pouco acima */
+  tom?: number
+}
+
+/** Silêncios que seguem a estrutura da questão: curto dentro do enunciado,
+ *  longo antes da primeira alternativa (hora de pensar), médio entre elas. */
+export const PAUSAS = {
+  dentro: 400,
+  antesDasAlternativas: 1000,
+  entreAlternativas: 700,
+  depoisDaLetra: 300
+} as const
+
+export const TOM_DA_LETRA = 1.12
+
+const ALTERNATIVA = /^Alternativa ([A-E])\.\s+([\s\S]*)$/
+
+/** As falas viram trechos: "Alternativa C. texto" vira "Letra C." (num tom
+ *  um pouco acima, com uma pausa curta) e depois o texto. Cada fala continua
+ *  sendo uma fala só para a tela (destaque e contagem), o ritmo é da voz. */
+export function ritmo(falas: string[]): Trecho[][] {
+  const eAlternativa = (f: string | undefined): boolean => !!f && ALTERNATIVA.test(f)
+  return falas.map((fala, i) => {
+    const proxima = falas[i + 1]
+    const pausa = eAlternativa(proxima)
+      ? eAlternativa(fala)
+        ? PAUSAS.entreAlternativas
+        : PAUSAS.antesDasAlternativas
+      : PAUSAS.dentro
+    const m = ALTERNATIVA.exec(fala)
+    if (!m) return [{ texto: fala, pausaDepois: pausa }]
+    return [
+      { texto: `Letra ${m[1]}.`, pausaDepois: PAUSAS.depoisDaLetra, tom: TOM_DA_LETRA },
+      { texto: m[2], pausaDepois: pausa }
+    ]
+  })
 }

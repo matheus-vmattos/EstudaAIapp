@@ -1,9 +1,13 @@
 appId: app.estudaai
 ---
-- tapOn: "(?i)cartões"
-- extendedWaitUntil:
-    visible: "(?i)hoje"
-    timeout: 45000
+# o emulador do CI, ocupado nos primeiros minutos, às vezes perde o toque na aba
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "(?i)cartões"
+      - extendedWaitUntil:
+          visible: "(?i)hoje"
+          timeout: 20000
 - assertVisible: "Buscar matéria ou cartão"
 - assertVisible: "Conhecimentos Bancários.*"
 - takeScreenshot: 03-cartoes
