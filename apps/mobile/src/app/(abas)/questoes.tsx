@@ -450,6 +450,7 @@ function FolhaDaMateria({
                     key={n}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
+                    aria-checked={on}
                     onPress={() => trocarQuantas(n)}
                     style={[
                       estilos.quanta,

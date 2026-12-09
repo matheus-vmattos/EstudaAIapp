@@ -40,6 +40,7 @@ export function Etapa({
       <View
         style={estilos.trilhos}
         accessibilityRole="progressbar"
+        accessibilityLabel={`Etapa ${passo} de ${de}`}
         accessibilityValue={{ min: 0, max: de, now: passo }}
       >
         {Array.from({ length: de }, (_, i) => (
@@ -143,6 +144,7 @@ export function Opcao({
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: marcada }}
+      aria-checked={marcada}
       accessibilityLabel={rotulo}
       onPress={aoTocar}
       style={({ pressed }) => [

@@ -342,6 +342,7 @@ function Sessao(): React.JSX.Element {
                   key={a.letra}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: minha, disabled: conferida }}
+                  aria-checked={minha}
                   accessibilityLabel={`Alternativa ${a.letra}: ${a.texto}`}
                   disabled={conferida}
                   onPress={() => setMarcadas((m) => m.map((x, j) => (j === i ? a.letra : x)))}

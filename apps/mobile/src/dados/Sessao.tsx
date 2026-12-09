@@ -1,5 +1,7 @@
+import { chavesDaConta } from '@estudaai/core/aparelho'
 import type { TipoDeObjetivo } from '@estudaai/core/catalogo'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { Session } from '@supabase/supabase-js'
 import * as Linking from 'expo-linking'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
@@ -83,6 +85,13 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
 
   const sair = useCallback(async () => {
     await supabase.auth.signOut()
+    // a cópia dos dados da conta não fica no aparelho (celular emprestado,
+    // computador da biblioteca); o próximo login baixa de novo
+    try {
+      await AsyncStorage.multiRemove(chavesDaConta(await AsyncStorage.getAllKeys()))
+    } catch {
+      // sem acesso ao armazenamento: nada a apagar
+    }
   }, [])
 
   const valor: ValorDaSessao = {

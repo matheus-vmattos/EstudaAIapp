@@ -16,6 +16,8 @@ export interface ItemDoCatalogo {
   fontes: string[]
   /** endereço da caixa com as questões prontas (sem: ainda não há questões) */
   banco?: string
+  /** outros nomes que a pessoa pode digitar na busca */
+  apelidos?: string[]
 }
 
 function pacote(json: unknown): PacoteDeEdital {
@@ -32,6 +34,7 @@ export const CATALOGO: ItemDoCatalogo[] = [
     id: 'enem',
     tipo: 'enem',
     titulo: 'ENEM',
+    apelidos: ['Exame Nacional do Ensino Médio'],
     edital: pacote(enem),
     fontes: [
       'https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem (4 áreas, 180 questões objetivas e redação)'
@@ -41,6 +44,7 @@ export const CATALOGO: ItemDoCatalogo[] = [
     id: 'banestes-tb-2026',
     tipo: 'concurso',
     titulo: 'Banestes · Técnico Bancário',
+    apelidos: ['Banco do Estado do Espírito Santo', 'TB'],
     edital: pacote(banestesTb),
     banco: CAIXA_DO_BANESTES,
     fontes: [
@@ -49,16 +53,22 @@ export const CATALOGO: ItemDoCatalogo[] = [
   }
 ]
 
-/** busca sem acento nem caixa, por pedaços: "banestes tec" acha o Técnico Bancário */
+/** palavras que não ajudam a achar ("banco do estado") */
+const LIGACOES = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
+
+/** busca sem acento nem caixa, por pedaços, também nos apelidos: "banestes
+ *  tec" e "banco do estado" acham o Técnico Bancário */
 export function buscarNoCatalogo(texto: string, tipo?: TipoDeObjetivo): ItemDoCatalogo[] {
   const limpar = (s: string): string =>
     s
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-  const partes = limpar(texto).split(/\s+/).filter(Boolean)
+  const partes = limpar(texto)
+    .split(/\s+/)
+    .filter((p) => p && !LIGACOES.has(p))
   return CATALOGO.filter((i) => !tipo || i.tipo === tipo).filter((i) => {
-    const alvo = limpar(`${i.titulo} ${i.edital.banca}`)
+    const alvo = limpar([i.titulo, i.edital.banca, ...(i.apelidos ?? [])].join(' '))
     return partes.every((p) => alvo.includes(p))
   })
 }

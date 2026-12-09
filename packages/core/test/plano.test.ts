@@ -27,6 +27,12 @@ describe('catálogo', () => {
     expect(buscarNoCatalogo('tecnico banc').map((i) => i.id)).toEqual(['banestes-tb-2026'])
     expect(buscarNoCatalogo('FCC', 'concurso')).toHaveLength(1)
     expect(buscarNoCatalogo('banestes', 'enem')).toHaveLength(0)
+    // pelo nome por extenso, sem acento e com "do"
+    expect(buscarNoCatalogo('banco do estado', 'concurso').map((i) => i.id)).toEqual([
+      'banestes-tb-2026'
+    ])
+    expect(buscarNoCatalogo('espirito santo').map((i) => i.id)).toEqual(['banestes-tb-2026'])
+    expect(buscarNoCatalogo('exame nacional').map((i) => i.id)).toEqual(['enem'])
   })
 })
 
