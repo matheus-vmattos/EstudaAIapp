@@ -676,7 +676,7 @@ const estilos = StyleSheet.create({
     justifyContent: 'center'
   },
   retorno: { borderRadius: 14, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, gap: 6 },
-  ouvirResolucao: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  ouvirResolucao: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   player: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -234,15 +234,19 @@ export function Chave({
       aria-checked={ligada}
       accessibilityLabel={rotulo}
       onPress={() => aoMudar(!ligada)}
-      style={[
-        estilos.chave,
-        {
-          justifyContent: ligada ? 'flex-end' : 'flex-start',
-          backgroundColor: ligada ? t.acao[t.acao.length - 1] : t.trilho
-        }
-      ]}
+      style={estilos.alvoDaChave}
     >
-      <View style={estilos.bolinha} />
+      <View
+        style={[
+          estilos.chave,
+          {
+            justifyContent: ligada ? 'flex-end' : 'flex-start',
+            backgroundColor: ligada ? t.acao[t.acao.length - 1] : t.trilho
+          }
+        ]}
+      >
+        <View style={estilos.bolinha} />
+      </View>
     </Pressable>
   )
 }
@@ -288,6 +292,8 @@ const estilos = StyleSheet.create({
     overflow: 'hidden'
   },
   link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  // a chave tem 32 px de altura; o toque, 44 (mínimo do app)
+  alvoDaChave: { minHeight: 44, justifyContent: 'center' },
   chave: { width: 52, height: 32, borderRadius: 16, padding: 3, flexDirection: 'row' },
   bolinha: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF' }
 })
