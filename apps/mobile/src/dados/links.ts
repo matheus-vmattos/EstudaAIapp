@@ -1,3 +1,4 @@
+import { lerEmLotes } from '@estudaai/core/lotes'
 import {
   tipoDoLink,
   type LinkGuardado,
@@ -68,15 +69,20 @@ export function useLinks(): ValorDosLinks {
         return
       }
       const ids = ms.map((m) => m.id)
-      const { data: ls, error: e2 } = await supabase
-        .from('links')
-        .select('id, url, titulo, tipo, materia_id, criado_em')
-        .or(
-          ids.length ? `materia_id.is.null,materia_id.in.(${ids.join(',')})` : 'materia_id.is.null'
-        )
-        .order('criado_em', { ascending: false })
-        .limit(2000)
-        .returns<LinhaDeLink[]>()
+      const { data: ls, error: e2 } = await lerEmLotes((de, ate) =>
+        supabase
+          .from('links')
+          .select('id, url, titulo, tipo, materia_id, criado_em')
+          .or(
+            ids.length
+              ? `materia_id.is.null,materia_id.in.(${ids.join(',')})`
+              : 'materia_id.is.null'
+          )
+          .order('criado_em', { ascending: false })
+          .order('id')
+          .range(de, ate)
+          .returns<LinhaDeLink[]>()
+      )
       if (!vale) return
       if (e2 || !ls) {
         setErro('Não deu para carregar os links. Confira a internet.')
