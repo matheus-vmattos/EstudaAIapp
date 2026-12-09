@@ -1,5 +1,6 @@
 import { buscarNoCatalogo, type ItemDoCatalogo } from '@estudaai/core/catalogo'
 import { diasAte } from '@estudaai/core/edital'
+import { ANOS } from '@estudaai/core/exercicios'
 import { NIVEIS_LIVRES, SUGESTOES_LIVRES, type NivelLivre } from '@estudaai/core/livre'
 import { dataBrParaIso, isoParaDataBr, lerNota, mascararData } from '@estudaai/core/plano'
 import { router } from 'expo-router'
@@ -15,7 +16,7 @@ import { useTema } from '../../tema/TemaProvider'
 import { RAIO } from '../../tema/tokens'
 
 const TEXTOS: Record<
-  Exclude<NonNullable<Rascunho['tipo']>, 'livre'>,
+  Exclude<NonNullable<Rascunho['tipo']>, 'livre' | 'escola'>,
   { titulo: string; nome: string; exemplo: string }
 > = {
   enem: { titulo: 'ENEM', nome: '', exemplo: '' },
@@ -40,7 +41,148 @@ function formatarNota(n: number | undefined): string {
 /** etapa 2: qual prova (ou, por conta própria, o que quer aprender) */
 export default function Detalhes(): React.JSX.Element {
   const { r } = useRascunho()
-  return r.tipo === 'livre' ? <PorContaPropria /> : <DaProva />
+  return r.tipo === 'livre' ? (
+    <PorContaPropria />
+  ) : r.tipo === 'escola' ? (
+    <QuemVaiEstudar />
+  ) : (
+    <DaProva />
+  )
+}
+
+/** exercícios do professor: quem vai estudar. Criança (menos de 12): a conta
+ *  é do adulto, que autoriza (LGPD, art. 14); só o nome e o ano ficam. */
+function QuemVaiEstudar(): React.JSX.Element {
+  const { t } = useTema()
+  const { r, mudar } = useRascunho()
+  const pronto = !r.crianca || (r.nomeDaCrianca.trim() !== '' && r.ano.trim() !== '' && r.autorizo)
+  const quem = [
+    { crianca: false, nome: 'Eu mesmo', desc: 'Tenho 12 anos ou mais' },
+    {
+      crianca: true,
+      nome: 'Uma criança',
+      desc: 'Filho, filha ou aluno com menos de 12 anos. A conta fica no nome do adulto.'
+    }
+  ]
+  const nome = r.nomeDaCrianca.trim() || 'a criança'
+  return (
+    <Tela abas={false}>
+      <Etapa passo={2} />
+      <Rotulo tom="medio" style={{ fontSize: 12, marginTop: 8 }}>
+        Antes de começar
+      </Rotulo>
+      <Cabecalho titulo="Quem vai estudar?" />
+      <View style={{ gap: 10 }} accessibilityRole="radiogroup">
+        {quem.map((q) => (
+          <Opcao
+            key={q.nome}
+            rotulo={q.nome}
+            marcada={r.crianca === q.crianca}
+            aoTocar={() => mudar({ crianca: q.crianca })}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Texto style={{ fontSize: 17 }}>{q.nome}</Texto>
+              <Texto tom="fraco" style={{ fontSize: 14, lineHeight: 19 }}>
+                {q.desc}
+              </Texto>
+            </View>
+          </Opcao>
+        ))}
+      </View>
+      {r.crianca ? (
+        <>
+          <View style={estilos.linha}>
+            <Campo
+              rotulo="Nome"
+              placeholder="Ex.: Gabriel"
+              value={r.nomeDaCrianca}
+              onChangeText={(nomeDaCrianca) => mudar({ nomeDaCrianca })}
+              maxLength={40}
+              style={{ flex: 3 }}
+            />
+            <Campo
+              rotulo="Ano"
+              placeholder="Ex.: 4º ano"
+              value={r.ano}
+              onChangeText={(ano) => mudar({ ano })}
+              maxLength={20}
+              style={{ flex: 2 }}
+            />
+          </View>
+          <View style={estilos.sugestoes}>
+            {ANOS.map((a) => {
+              const on = r.ano.trim() === a
+              return (
+                <Pressable
+                  key={a}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => mudar({ ano: a })}
+                  style={({ pressed }) => [
+                    estilos.sugestao,
+                    {
+                      borderColor: on ? t.bordaForte : t.borda,
+                      backgroundColor: on ? t.destaqueFundo : 'transparent',
+                      opacity: pressed ? 0.8 : 1
+                    }
+                  ]}
+                >
+                  <Texto style={{ fontSize: 14, color: on ? t.destaque : t.medio }}>{a}</Texto>
+                </Pressable>
+              )
+            })}
+          </View>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: r.autorizo }}
+            aria-checked={r.autorizo}
+            accessibilityLabel={`Sou mãe, pai ou responsável por ${nome} e autorizo`}
+            onPress={() => mudar({ autorizo: !r.autorizo })}
+            style={[estilos.autoriza, { borderColor: t.borda, backgroundColor: t.painel }]}
+          >
+            <View
+              style={[
+                estilos.caixinha,
+                r.autorizo
+                  ? { borderColor: t.verde, backgroundColor: t.verde }
+                  : { borderColor: t.fraco }
+              ]}
+            >
+              {r.autorizo ? (
+                <Icone
+                  nome="feito"
+                  cor={t.nome === 'escuro' ? '#02161A' : '#FFFFFF'}
+                  tamanho={14}
+                />
+              ) : null}
+            </View>
+            <Texto style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>
+              Sou mãe, pai ou responsável por {nome} e autorizo o app a guardar o que {nome} estudar
+              nesta conta, que é minha.{' '}
+              <Texto
+                tom="destaque"
+                style={{ fontSize: 14, lineHeight: 20 }}
+                accessibilityRole="link"
+                onPress={() => router.push('/privacidade')}
+              >
+                Como cuidamos dos dados
+              </Texto>
+            </Texto>
+          </Pressable>
+          <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+            Na conta de criança: letra maior, sem compartilhar e sem links para fora. Só o nome e o
+            ano ficam guardados.
+          </Texto>
+        </>
+      ) : null}
+      <View style={{ flex: 1, minHeight: 12 }} />
+      <Botao
+        titulo="Continuar"
+        desligado={!pronto}
+        aoTocar={() => router.push('/cadastro/ritmo')}
+      />
+    </Tela>
+  )
 }
 
 /** por conta própria: o assunto, para quê, o que já sabe e se estuda de fone */
@@ -146,7 +288,7 @@ function DaProva(): React.JSX.Element {
   const { r, mudar } = useRascunho()
   const [busca, setBusca] = useState('')
   const [manual, setManual] = useState(r.tipo !== 'concurso' || (!r.catalogoId && !!r.titulo))
-  const tipo = r.tipo === 'livre' || !r.tipo ? 'concurso' : r.tipo
+  const tipo = r.tipo === 'livre' || r.tipo === 'escola' || !r.tipo ? 'concurso' : r.tipo
   const textos = TEXTOS[tipo]
 
   const iso = dataBrParaIso(r.dataProva)
@@ -338,5 +480,22 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed'
   },
-  mais: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }
+  mais: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  autoriza: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    padding: 14,
+    borderRadius: RAIO.grande,
+    borderWidth: 1
+  },
+  caixinha: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1
+  }
 })

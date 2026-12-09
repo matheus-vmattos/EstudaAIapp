@@ -38,6 +38,8 @@ export type NomeDoIcone =
   | 'semInternet'
   | 'enviando'
   | 'alerta'
+  | 'foto'
+  | 'colar'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -134,6 +136,14 @@ export function Icone({
           {...p}
         />
       )}
+      {/* exercícios do professor: foto da folha e colar o texto */}
+      {nome === 'foto' && (
+        <Path
+          d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+          {...p}
+        />
+      )}
+      {nome === 'colar' && <Path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5" {...p} />}
       {nome === 'fechar' && <Path d="M6 6l12 12M18 6L6 18" {...p} strokeWidth={2} />}
       {nome === 'fone' && (
         <>

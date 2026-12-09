@@ -1,4 +1,5 @@
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { editalEscola } from '@estudaai/core/exercicios'
 import { editalLivre, NIVEIS_LIVRES } from '@estudaai/core/livre'
 import { dataBrParaIso, lerNota, planoInicial } from '@estudaai/core/plano'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -23,6 +24,16 @@ function editalFinal(r: Rascunho): PacoteDeEdital {
       nivel: r.nivel,
       ouvir: r.ouvir,
       trilha: []
+    })
+  if (r.tipo === 'escola')
+    return editalEscola({
+      crianca: r.crianca
+        ? {
+            nome: r.nomeDaCrianca.trim(),
+            ano: r.ano.trim(),
+            autorizadoEm: new Date().toISOString()
+          }
+        : null
     })
   const nota = lerNota(r.notaMinima)
   const { notaMinima: _antiga, ...base } = r.edital ?? {
@@ -50,6 +61,7 @@ export default function Plano(): React.JSX.Element {
 
   const edital = editalFinal(r)
   const livre = r.tipo === 'livre'
+  const escola = r.tipo === 'escola'
   const notaDe0a10 = (edital.notaMinima ?? Infinity) <= 10
   const plano = planoInicial(
     edital,
@@ -116,7 +128,16 @@ export default function Plano(): React.JSX.Element {
         </Rotulo>
       </View>
 
-      {livre ? (
+      {escola ? (
+        <View style={estilos.numeros}>
+          <Caixa valor={r.crianca ? r.ano.trim() : 'Você'} legenda="quem estuda" brilha />
+          <Caixa
+            valor={`${String(plano.horasPorSemana).replace('.', ',')}h`}
+            legenda="por semana"
+          />
+          <Caixa valor="Na hora" legenda="a correção" />
+        </View>
+      ) : livre ? (
         <View style={estilos.numeros}>
           <Caixa valor={NIVEIS_LIVRES[r.nivel].nome} legenda="o que você já sabe" brilha />
           <Caixa
@@ -144,7 +165,7 @@ export default function Plano(): React.JSX.Element {
         </View>
       )}
 
-      {lista.length && !livre ? (
+      {lista.length && !livre && !escola ? (
         <>
           <Rotulo style={{ marginTop: 4 }}>
             {iguais ? 'As áreas da prova' : 'Comece pelo que mais pesa'}
@@ -173,11 +194,13 @@ export default function Plano(): React.JSX.Element {
       <View style={[estilos.passo, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}>
         <Texto>
           <Rotulo tom="ambar">Primeiro passo </Rotulo>
-          {livre
-            ? `Pedir à sua IA a sua trilha de ${edital.nome} e as 10 primeiras questões. É copiar, colar e voltar: de graça, com a conta grátis dela.`
-            : lista.length
-              ? 'Um simulado curto de diagnóstico (20 questões). Com ele sai a sua nota estimada.'
-              : 'Cadastre as matérias que caem na prova. Com elas, o plano do dia se monta sozinho.'}
+          {escola
+            ? 'Colocar os exercícios que o professor passou: foto da folha, texto colado ou um por um. Depois é responder, com a correção na hora.'
+            : livre
+              ? `Pedir à sua IA a sua trilha de ${edital.nome} e as 10 primeiras questões. É copiar, colar e voltar: de graça, com a conta grátis dela.`
+              : lista.length
+                ? 'Um simulado curto de diagnóstico (20 questões). Com ele sai a sua nota estimada.'
+                : 'Cadastre as matérias que caem na prova. Com elas, o plano do dia se monta sozinho.'}
         </Texto>
       </View>
 

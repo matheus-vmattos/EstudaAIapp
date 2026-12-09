@@ -25,6 +25,12 @@ export interface Rascunho {
   paraQue: string
   nivel: NivelLivre
   ouvir: boolean
+  /** exercícios do professor: é para uma criança (a conta é do adulto)? o
+   *  nome e o ano dela e se o adulto autorizou */
+  crianca: boolean
+  nomeDaCrianca: string
+  ano: string
+  autorizo: boolean
 }
 
 export const RASCUNHO_NOVO: Rascunho = {
@@ -40,7 +46,11 @@ export const RASCUNHO_NOVO: Rascunho = {
   lembrete: '19:00',
   paraQue: '',
   nivel: 0,
-  ouvir: false
+  ouvir: false,
+  crianca: false,
+  nomeDaCrianca: '',
+  ano: '',
+  autorizo: false
 }
 
 const Contexto = createContext<{

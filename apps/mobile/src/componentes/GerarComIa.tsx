@@ -34,7 +34,7 @@ import { Numero, Rotulo, Texto } from './Texto'
 
 type MateriaDoEdital = PacoteDeEdital['materias'][number]
 
-const IAS = [
+export const IAS = [
   { nome: 'Abrir o Claude', url: 'https://claude.ai/new' },
   { nome: 'Abrir o ChatGPT', url: 'https://chatgpt.com/' }
 ]

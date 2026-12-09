@@ -3,6 +3,7 @@ import { Barlow_400Regular } from '@expo-google-fonts/barlow/400Regular'
 import { Barlow_500Medium } from '@expo-google-fonts/barlow/500Medium'
 import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold'
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
+import { ehCrianca } from '@estudaai/core/exercicios'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import { ShareIntentProvider } from 'expo-share-intent'
@@ -10,10 +11,11 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
 import { ErroGeral } from '../componentes/ErroGeral'
 import { Tela } from '../componentes/Tela'
-import { Texto } from '../componentes/Texto'
+import { EscalaDoTexto, Texto } from '../componentes/Texto'
 import { AnotacoesProvider } from '../dados/Anotacoes'
 import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
+import { ExerciciosProvider } from '../dados/Exercicios'
 import { FilaProvider } from '../dados/Fila'
 import { GerarProvider } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
@@ -26,10 +28,12 @@ function Pilha(): React.JSX.Element {
   const { t } = useTema()
   const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
   const destino = !sessao ? '/entrar' : !objetivo ? '/cadastro' : '/'
+  // conta de criança: letra maior em todo o app
+  const escala = objetivo && ehCrianca(objetivo.edital) ? 1.15 : 1
   // a pilha monta sempre (o Expo Router exige); enquanto carrega ou se deu
   // erro, uma camada cobre a tela
   return (
-    <>
+    <EscalaDoTexto.Provider value={escala}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.fundo } }}>
         {/* redirectTo diz para onde ir quando a tela fecha; sem ele, o Expo
             Router escolhe outra tela liberada, e caía em Termos */}
@@ -46,6 +50,8 @@ function Pilha(): React.JSX.Element {
           <Stack.Screen name="anotacoes/[materia]" />
           <Stack.Screen name="nota/[id]" />
           <Stack.Screen name="apagar-conta" />
+          <Stack.Screen name="exercicios/conferir" />
+          <Stack.Screen name="exercicios/[lista]" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         {/* abrem com ou sem conta */}
         <Stack.Screen name="termos" />
@@ -70,7 +76,7 @@ function Pilha(): React.JSX.Element {
           </Tela>
         </View>
       ) : null}
-    </>
+    </EscalaDoTexto.Provider>
   )
 }
 
@@ -92,13 +98,15 @@ export default function RootLayout(): React.JSX.Element | null {
         <SessaoProvider>
           <FilaProvider>
             <EstudoProvider>
-              <GerarProvider>
-                <CartoesProvider>
-                  <AnotacoesProvider>
-                    <Pilha />
-                  </AnotacoesProvider>
-                </CartoesProvider>
-              </GerarProvider>
+              <ExerciciosProvider>
+                <GerarProvider>
+                  <CartoesProvider>
+                    <AnotacoesProvider>
+                      <Pilha />
+                    </AnotacoesProvider>
+                  </CartoesProvider>
+                </GerarProvider>
+              </ExerciciosProvider>
             </EstudoProvider>
           </FilaProvider>
         </SessaoProvider>

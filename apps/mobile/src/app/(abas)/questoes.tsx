@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { QuestoesDaEscola } from '../../componentes/Exercicios'
 import { FolhaChegou, FolhaGerar, FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
 import { Botao } from '../../componentes/Painel'
@@ -33,9 +34,15 @@ const umaCasa = (n: number): string => n.toFixed(1).replace('.', ',')
 const duasCasas = (n: number): string => n.toFixed(2).replace('.', ',')
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 
-/** Questões: a nota estimada, o próximo treino (o que mais rende ponto), os
- *  simulados, os erros por refazer e cada matéria do edital. */
+/** Questões. Exercícios do professor (objetivo 'escola') têm a aba deles. */
 export default function Questoes(): React.JSX.Element {
+  const { objetivo } = useSessao()
+  return objetivo?.tipo === 'escola' ? <QuestoesDaEscola /> : <QuestoesDoEdital />
+}
+
+/** a nota estimada, o próximo treino (o que mais rende ponto), os simulados,
+ *  os erros por refazer e cada matéria do edital */
+function QuestoesDoEdital(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
   const { objetivo } = useSessao()

@@ -31,6 +31,12 @@ const OPCOES: { tipo: TipoDeObjetivo; sigla: string; nome: string; desc: string 
     sigla: 'EU',
     nome: 'Por conta própria',
     desc: 'Idioma, reforço, curiosidade. Sem prova marcada'
+  },
+  {
+    tipo: 'escola',
+    sigla: 'ES',
+    nome: 'Exercícios do professor',
+    desc: 'A tarefa da escola, com correção na hora'
   }
 ]
 

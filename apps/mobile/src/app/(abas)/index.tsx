@@ -1,4 +1,5 @@
 import { textosDeSair } from '@estudaai/core/avisoDaFila'
+import { ordenarListas, situacaoDaLista } from '@estudaai/core/exercicios'
 import { diasAte, type PacoteDeEdital } from '@estudaai/core/edital'
 import {
   acertoGeral,
@@ -17,7 +18,7 @@ import {
   sequencia,
   type Passo
 } from '@estudaai/core/proximoPasso'
-import { useRouter } from 'expo-router'
+import { useRouter, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
@@ -29,6 +30,7 @@ import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useAtualizacao } from '../../dados/atualizacao'
 import { useEstudo } from '../../dados/Estudo'
+import { useExercicios } from '../../dados/Exercicios'
 import { useFila } from '../../dados/Fila'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
@@ -95,7 +97,9 @@ export default function Inicio(): React.JSX.Element {
       <FaixaDeAtualizacao />
       <CartaoDaFila />
 
-      {livre ? (
+      {objetivo?.tipo === 'escola' ? (
+        <InicioDaEscola seguidos={seguidos} />
+      ) : livre ? (
         <>
           <View style={estilos.chips}>
             <Chip rotulo="Nível" valor={NIVEIS_LIVRES[livre.nivel].curto} brilha />
@@ -300,6 +304,89 @@ export default function Inicio(): React.JSX.Element {
   )
 }
 
+/** exercícios do professor: o que fez, a sequência e a próxima tarefa */
+function InicioDaEscola({ seguidos }: { seguidos: number }): React.JSX.Element {
+  const { t } = useTema()
+  const router = useRouter()
+  const ex = useExercicios()
+  const listas = ex.listas
+  const feitos = listas?.reduce((a, l) => a + situacaoDaLista(l, ex.tentativas).feitos, 0) ?? 0
+  const deTodas = listas?.reduce(
+    (a, l) => {
+      const s = situacaoDaLista(l, ex.tentativas)
+      const respondidos = l.exercicios.filter((e) =>
+        ex.tentativas.some((x) => x.exercicioId === e.id)
+      ).length
+      return { certos: a.certos + s.dePrimeira, respondidos: a.respondidos + respondidos }
+    },
+    { certos: 0, respondidos: 0 }
+  )
+  const proxima = listas ? (ordenarListas(listas, ex.tentativas).porFazer[0] ?? null) : null
+  const s = proxima ? situacaoDaLista(proxima, ex.tentativas) : null
+  return (
+    <>
+      <View style={estilos.chips}>
+        <Chip rotulo="Feitos" valor={listas ? String(feitos) : '—'} brilha />
+        <Chip
+          rotulo="De primeira"
+          valor={
+            deTodas?.respondidos
+              ? `${Math.round((deTodas.certos / deTodas.respondidos) * 100)}%`
+              : '—'
+          }
+          tom="destaque"
+        />
+        <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
+      </View>
+      <View
+        style={[
+          estilos.heroi,
+          { borderColor: t.bordaForte, backgroundColor: t.painel },
+          t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+        ]}
+      >
+        <Rotulo>Próximo passo</Rotulo>
+        {!listas ? (
+          <View style={estilos.carregando}>
+            <ActivityIndicator color={t.destaque} />
+          </View>
+        ) : proxima && s ? (
+          <>
+            <Text accessibilityRole="header" style={[estilos.tituloDoPasso, { color: t.texto }]}>
+              {proxima.nome}
+            </Text>
+            <Numero tom="medio" style={{ lineHeight: 18 }}>
+              {s.comecada ? `${s.feitos} de ${s.total} feitos` : `${s.total} exercícios`}
+            </Numero>
+            <Botao
+              titulo={s.comecada ? 'Continuar' : 'Começar'}
+              aoTocar={() => router.push(`/exercicios/${proxima.id}` as Href)}
+            />
+          </>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={[estilos.tituloDoPasso, { color: t.texto }]}>
+              {listas.length ? 'Tarefa em dia!' : 'Coloque a primeira tarefa'}
+            </Text>
+            <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+              Chegou tarefa nova? Coloque aqui e faça no app, com correção na hora.
+            </Texto>
+            <Botao
+              titulo="Adicionar exercícios"
+              aoTocar={() =>
+                router.navigate({
+                  pathname: '/questoes',
+                  params: { adicionar: '1' }
+                } as unknown as Href)
+              }
+            />
+          </>
+        )}
+      </View>
+    </>
+  )
+}
+
 /** o próximo passo de quem estuda por conta própria */
 function HeroiLivre({
   perfil,
@@ -490,8 +577,10 @@ const TEMAS: { valor: Preferencia; nome: string }[] = [
 
 function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): React.JSX.Element {
   const { t, preferencia, mudarPreferencia } = useTema()
-  const { sessao, sair } = useSessao()
+  const { sessao, sair, objetivo } = useSessao()
   const { compartilha, mudarCompartilha } = useGerar()
+  // exercícios do professor nunca são compartilhados: a escolha não se aplica
+  const escola = objetivo?.tipo === 'escola'
   const { contagem, tentar } = useFila()
   // sair com a fila cheia perde o que não subiu: pergunta antes
   const [confirmar, setConfirmar] = useState(false)
@@ -538,22 +627,24 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
                 <Radio marcada={preferencia === x.valor} />
               </Opcao>
             ))}
-            <Rotulo style={{ marginTop: 6 }}>Questões da sua IA</Rotulo>
-            <View
-              style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
-            >
-              <Texto style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
-                Compartilhar as que passarem na conferência, sem o seu nome, com quem estuda o mesmo
-                edital
-              </Texto>
-              <Switch
-                accessibilityLabel="Compartilhar as questões da sua IA com quem estuda o mesmo edital"
-                value={compartilha !== false}
-                disabled={compartilha === null}
-                onValueChange={(v) => void mudarCompartilha(v)}
-                trackColor={{ true: t.destaque, false: t.trilho }}
-              />
-            </View>
+            {escola ? null : <Rotulo style={{ marginTop: 6 }}>Questões da sua IA</Rotulo>}
+            {escola ? null : (
+              <View
+                style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
+              >
+                <Texto style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
+                  Compartilhar as que passarem na conferência, sem o seu nome, com quem estuda o
+                  mesmo edital
+                </Texto>
+                <Switch
+                  accessibilityLabel="Compartilhar as questões da sua IA com quem estuda o mesmo edital"
+                  value={compartilha !== false}
+                  disabled={compartilha === null}
+                  onValueChange={(v) => void mudarCompartilha(v)}
+                  trackColor={{ true: t.destaque, false: t.trilho }}
+                />
+              </View>
+            )}
             <Painel style={{ padding: 0 }}>
               <Pressable
                 accessibilityRole="button"

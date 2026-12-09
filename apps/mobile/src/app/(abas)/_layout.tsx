@@ -1,4 +1,5 @@
 import { BlurView } from 'expo-blur'
+import { ehCrianca, pareceExercicios } from '@estudaai/core/exercicios'
 import { pareceChegada } from '@estudaai/core/gerarComIa'
 import { linkDoCompartilhado } from '@estudaai/core/links'
 import { Tabs, useRouter, type Href } from 'expo-router'
@@ -6,7 +7,9 @@ import { useShareIntentContext } from 'expo-share-intent'
 import { useEffect } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
+import { useExercicios } from '../../dados/Exercicios'
 import { useGerar } from '../../dados/Gerar'
+import { useSessao } from '../../dados/Sessao'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES } from '../../tema/tokens'
 
@@ -24,10 +27,29 @@ const ABAS: { nome: string; titulo: string; icone: NomeDoIcone }[] = [
 function useCompartilhado(): void {
   const router = useRouter()
   const { receber } = useGerar()
+  const exercicios = useExercicios()
+  const { objetivo } = useSessao()
+  const crianca = !!objetivo && ehCrianca(objetivo.edital)
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext()
   useEffect(() => {
     if (!hasShareIntent) return
     const texto = shareIntent.text ?? ''
+    // os exercícios do professor que a IA passou a limpo: vão para Conferir
+    if (exercicios.ativo && pareceExercicios(texto)) {
+      resetShareIntent()
+      const r = exercicios.receber(texto)
+      router.navigate(
+        (r.ok
+          ? '/exercicios/conferir'
+          : { pathname: '/questoes', params: { erro: r.erro } }) as Href
+      )
+      return
+    }
+    // conta de criança: sem links (nem os que chegam de outro app)
+    if (exercicios.ativo && crianca) {
+      resetShareIntent()
+      return
+    }
     if (pareceChegada(texto)) {
       resetShareIntent()
       router.navigate('/questoes')
@@ -45,11 +67,14 @@ function useCompartilhado(): void {
         pathname: '/links',
         params: { novo: achado.url, nome: achado.nome }
       } as unknown as Href)
-  }, [hasShareIntent, shareIntent, resetShareIntent, router, receber])
+  }, [hasShareIntent, shareIntent, resetShareIntent, router, receber, exercicios, crianca])
 }
 
 export default function LayoutDasAbas(): React.JSX.Element {
   const { t } = useTema()
+  const { objetivo } = useSessao()
+  // conta de criança: sem links para fora
+  const semLinks = !!objetivo && ehCrianca(objetivo.edital)
   useCompartilhado()
   return (
     <Tabs
@@ -80,6 +105,7 @@ export default function LayoutDasAbas(): React.JSX.Element {
           key={a.nome}
           name={a.nome}
           options={{
+            ...(a.nome === 'links' && semLinks ? { href: null } : {}),
             title: a.titulo.toUpperCase(),
             tabBarAccessibilityLabel: a.titulo,
             tabBarIcon: ({ color }) => <Icone nome={a.icone} cor={color} />

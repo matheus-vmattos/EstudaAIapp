@@ -4,7 +4,14 @@ import banestesTb from '../catalogo/banestes-tb.json'
 import enem from '../catalogo/enem.json'
 
 /** Tipos de objetivo do cadastro (mesmos do enum `tipo_objetivo` do banco) */
-export type TipoDeObjetivo = 'enem' | 'concurso' | 'vestibular' | 'oab' | 'faculdade' | 'livre'
+export type TipoDeObjetivo =
+  | 'enem'
+  | 'concurso'
+  | 'vestibular'
+  | 'oab'
+  | 'faculdade'
+  | 'livre'
+  | 'escola'
 
 export interface ItemDoCatalogo {
   id: string
