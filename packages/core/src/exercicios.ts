@@ -156,20 +156,42 @@ export function conferir(
   return false
 }
 
-/** o teclado da resposta: só números (com vírgula quando a resposta tem) ou letras */
+/** o teclado da resposta: só números (com vírgula e com o sinal de menos
+ *  quando a resposta tem) ou letras */
 export function tecladoDe(e: Pick<ExercicioNovo, 'resposta'>): {
   tipo: 'numeros' | 'letras'
   virgula: boolean
+  menos: boolean
 } {
   const aceitas = respostasAceitas(e.resposta)
   if (aceitas.length && aceitas.some(ehNumerica)) {
     const nums = aceitas.filter(ehNumerica)
     return {
       tipo: 'numeros',
-      virgula: nums.some((r) => !Number.isInteger(comoNumero(r)!) || /,/.test(r))
+      virgula: nums.some((r) => !Number.isInteger(comoNumero(r)!) || /,/.test(r)),
+      menos: nums.some((r) => comoNumero(r)! < 0)
     }
   }
-  return { tipo: 'letras', virgula: false }
+  return { tipo: 'letras', virgula: false, menos: false }
+}
+
+/** As teclas do teclado de números, de 3 em 3: 1–9, apagar, 0 e, quando
+ *  precisa, a vírgula e o menos (vazio: espaço sem tecla). */
+export function teclasDe(t: { virgula: boolean; menos: boolean }): string[] {
+  const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'apagar', '0']
+  if (t.virgula) teclas.push(',')
+  if (t.menos) teclas.push('menos')
+  while (teclas.length % 3) teclas.push('')
+  return teclas
+}
+
+/** O que fica digitado depois de uma tecla. O menos troca o sinal (vai
+ *  sempre na frente); a vírgula entra uma vez só. */
+export function digitar(atual: string, tecla: string, max = 12): string {
+  if (tecla === 'apagar') return atual.slice(0, -1)
+  if (tecla === 'menos') return atual.startsWith('-') ? atual.slice(1) : `-${atual}`.slice(0, max)
+  if (tecla === ',' && atual.includes(',')) return atual
+  return (atual + tecla).slice(0, max)
 }
 
 /** a resposta para mostrar: a primeira aceita */

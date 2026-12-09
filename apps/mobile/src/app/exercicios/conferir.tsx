@@ -215,6 +215,8 @@ function Formulario({
         )}
         {aberto === 'novo' ? (
           <Editor
+            // um editor novo (vazio) a cada exercício acrescentado
+            key={`novo-${itens.length}`}
             n={itens.length + 1}
             aoPronto={(novo) => {
               setItens((xs) => [...xs, novo])

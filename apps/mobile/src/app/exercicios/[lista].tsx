@@ -1,9 +1,11 @@
 import {
   cabecalhoDaLista,
+  digitar,
   notaDaLista,
   respostaPrincipal,
   situacaoDaLista,
   tecladoDe,
+  teclasDe,
   type Exercicio
 } from '@estudaai/core/exercicios'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
@@ -127,7 +129,7 @@ function Sessao({ listaId }: { listaId: string }): React.JSX.Element {
   const tocar = (k: string): void => {
     if (estado === 'certo') return
     if (estado === 'errado') setEstado('respondendo')
-    setDigitado((d) => (k === 'apagar' ? d.slice(0, -1) : (d + k).slice(0, 12)))
+    setDigitado((d) => digitar(d, k))
   }
   const botao =
     estado === 'certo'
@@ -148,20 +150,7 @@ function Sessao({ listaId }: { listaId: string }): React.JSX.Element {
         ? { borda: t.vermelho, fundo: t.vermelhoFundo, cor: t.vermelho }
         : { borda: t.bordaForte, fundo: t.painel, cor: t.texto }
   const resposta = `${respostaPrincipal(e)}${e.unidade ? ` ${e.unidade}` : ''}`
-  const teclas = [
-    '1',
-    '2',
-    '3',
-    '4',
-    '5',
-    '6',
-    '7',
-    '8',
-    '9',
-    'apagar',
-    '0',
-    teclado.virgula ? ',' : ''
-  ]
+  const teclas = teclasDe(teclado)
 
   return (
     <Tela abas={false}>
@@ -276,7 +265,9 @@ function Sessao({ listaId }: { listaId: string }): React.JSX.Element {
               <Pressable
                 key={j}
                 accessibilityRole="button"
-                accessibilityLabel={k === 'apagar' ? 'Apagar' : k}
+                accessibilityLabel={
+                  k === 'apagar' ? 'Apagar' : k === 'menos' ? 'Menos' : k === ',' ? 'Vírgula' : k
+                }
                 onPress={() => tocar(k)}
                 style={({ pressed }) => [
                   estilos.tecla,
@@ -289,7 +280,9 @@ function Sessao({ listaId }: { listaId: string }): React.JSX.Element {
                 {k === 'apagar' ? (
                   <Icone nome="voltar" cor={t.medio} tamanho={22} />
                 ) : (
-                  <Text style={[estilos.numeroDaTecla, { color: t.texto }]}>{k}</Text>
+                  <Text style={[estilos.numeroDaTecla, { color: t.texto }]}>
+                    {k === 'menos' ? '−' : k}
+                  </Text>
                 )}
               </Pressable>
             ) : (

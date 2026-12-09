@@ -3,6 +3,7 @@ import {
   cabecalhoDaLista,
   comoNumero,
   conferir,
+  digitar,
   editalEscola,
   ehCrianca,
   lerExercicios,
@@ -14,6 +15,7 @@ import {
   perfilEscola,
   situacaoDaLista,
   tecladoDe,
+  teclasDe,
   tituloDaEscola,
   validarExercicio,
   type ListaDeExercicios,
@@ -64,13 +66,35 @@ describe('conferir a resposta', () => {
     expect(comoNumero('abc')).toBeNull()
   })
   it('teclado de números (com vírgula só quando precisa) ou de letras', () => {
-    expect(tecladoDe({ resposta: '63' })).toEqual({ tipo: 'numeros', virgula: false })
-    expect(tecladoDe({ resposta: '2,5' })).toEqual({ tipo: 'numeros', virgula: true })
-    expect(tecladoDe({ resposta: '63|sessenta e três' })).toEqual({
-      tipo: 'numeros',
-      virgula: false
+    const n = { tipo: 'numeros', virgula: false, menos: false }
+    expect(tecladoDe({ resposta: '63' })).toEqual(n)
+    expect(tecladoDe({ resposta: '2,5' })).toEqual({ ...n, virgula: true })
+    expect(tecladoDe({ resposta: '-3' })).toEqual({ ...n, menos: true })
+    expect(tecladoDe({ resposta: '63|sessenta e três' })).toEqual(n)
+    expect(tecladoDe({ resposta: 'azul' })).toEqual({
+      tipo: 'letras',
+      virgula: false,
+      menos: false
     })
-    expect(tecladoDe({ resposta: 'azul' })).toEqual({ tipo: 'letras', virgula: false })
+  })
+  it('as teclas, de 3 em 3, com vírgula e menos só quando precisa', () => {
+    expect(teclasDe({ virgula: false, menos: false })).toHaveLength(12)
+    expect(teclasDe({ virgula: false, menos: false }).at(-1)).toBe('')
+    expect(teclasDe({ virgula: true, menos: false }).at(-1)).toBe(',')
+    expect(teclasDe({ virgula: false, menos: true }).at(-1)).toBe('menos')
+    const duas = teclasDe({ virgula: true, menos: true })
+    expect(duas).toHaveLength(15)
+    expect(duas).toContain(',')
+    expect(duas).toContain('menos')
+  })
+  it('digitar: o menos troca o sinal, a vírgula entra uma vez', () => {
+    expect(digitar('3', 'menos')).toBe('-3')
+    expect(digitar('-3', 'menos')).toBe('3')
+    expect(digitar('', 'menos')).toBe('-')
+    expect(digitar('2,5', ',')).toBe('2,5')
+    expect(digitar('2', ',')).toBe('2,')
+    expect(digitar('63', 'apagar')).toBe('6')
+    expect(conferir(digitar(digitar('', '3'), 'menos'), ex('-3'))).toBe(true)
   })
 })
 
