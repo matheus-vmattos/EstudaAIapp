@@ -1,7 +1,13 @@
 appId: app.estudaai
 ---
 # chega no apagar conta e confere que o botão só age com APAGAR (não apaga)
-- tapOn: "(?i)início"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "(?i)início"
+      - extendedWaitUntil:
+          visible: "Perfil e configurações"
+          timeout: 15000
 - tapOn: "Perfil e configurações"
 - tapOn: "Apagar conta"
 - assertVisible: "Apagar sua conta"
