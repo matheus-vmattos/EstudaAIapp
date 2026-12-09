@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { lerEmLotes } from '@estudaai/core/lotes'
+import { revisoesNaFila, type RevisaoNaFila } from '@estudaai/core/fila'
 import { CATALOGO } from '@estudaai/core/catalogo'
 import {
   carregarCartoes,
@@ -9,8 +10,17 @@ import {
 } from '@estudaai/core/cartoesDoBanco'
 import { responder, type Nota } from '@estudaai/core/flashcards'
 import type { Agenda } from '@estudaai/core/tipos'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
 import { useEstudo } from './Estudo'
+import { useFila } from './Fila'
 import { useSessao } from './Sessao'
 import { supabase } from './supabase'
 
@@ -48,6 +58,32 @@ interface LinhaDeRevisao {
   primeira_revisao: string | null
 }
 
+const doBanco = (l: LinhaDeRevisao | RevisaoNaFila): EstadoDoCartao => ({
+  agenda: l.agenda as Agenda,
+  ...(l.primeira_revisao ? { primeiraRevisao: Date.parse(l.primeira_revisao) } : {})
+})
+
+/** a cópia do aparelho: [cartão, agenda, primeira revisão em ms] */
+type Guardada = [string, Agenda, number | null][]
+
+function lerRevisoes(texto: string | null): Map<string, EstadoDoCartao> | null {
+  if (!texto) return null
+  try {
+    const g = JSON.parse(texto) as Guardada
+    if (!Array.isArray(g)) return null
+    return new Map(
+      g
+        .filter((l) => Array.isArray(l) && typeof l[0] === 'string' && !!l[1])
+        .map(([id, agenda, p]) => [id, { agenda, ...(p ? { primeiraRevisao: p } : {}) }])
+    )
+  } catch {
+    return null
+  }
+}
+
+const guardarRevisoes = (m: Map<string, EstadoDoCartao>): string =>
+  JSON.stringify([...m].map(([id, e]) => [id, e.agenda, e.primeiraRevisao ?? null]))
+
 const limitar = (n: number): number =>
   Math.max(
     LIMITES_DO_TEMPO.min,
@@ -64,6 +100,14 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
   const [estados, setEstados] = useState<Map<string, EstadoDoCartao>>(new Map())
   const [tempos, setTempos] = useState<Tempos>(TEMPOS_PADRAO)
   const [vez, setVez] = useState(0)
+  const [carregadas, setCarregadas] = useState(false)
+  /** revisões feitas enquanto a leitura vai: ficam por cima do que ela trouxer
+   *  (a leitura pode ter visto o banco antes delas subirem) */
+  const feitasNaLeitura = useRef<Map<string, EstadoDoCartao> | null>(null)
+  const fila = useFila()
+  const { enfileirar, pronta: filaPronta } = fila
+  const filaAtual = useRef(fila.atual)
+  filaAtual.current = fila.atual
 
   // os cartões: primeiro a cópia do aparelho, depois a caixa
   useEffect(() => {
@@ -95,10 +139,35 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     }
   }, [fonte, vez])
 
+  // as revisões: primeiro a cópia do aparelho, depois a nuvem; a da fila
+  // (ainda não subiu) é a mais nova e fica por cima
   useEffect(() => {
-    if (!objetivoId) return
+    if (!objetivoId || !filaPronta) return
     let vale = true
+    const chave = `revisoes:${objetivoId}`
+    setCarregadas(false)
+    const feitas = new Map<string, EstadoDoCartao>()
+    feitasNaLeitura.current = feitas
     void (async () => {
+      const naFila = (): RevisaoNaFila[] => revisoesNaFila(filaAtual.current(), objetivoId)
+      const comFila = (base: Map<string, EstadoDoCartao>, ...fs: RevisaoNaFila[][]) => {
+        const m = new Map(base)
+        for (const f of fs) for (const r of f) m.set(r.cartao_id, doBanco(r))
+        for (const [id, e] of feitas) m.set(id, e)
+        return m
+      }
+      let copia: Map<string, EstadoDoCartao> | null = null
+      try {
+        copia = lerRevisoes(await AsyncStorage.getItem(chave))
+      } catch {
+        // sem cópia
+      }
+      if (!vale) return
+      if (copia) {
+        setEstados(comFila(copia, naFila()))
+        setCarregadas(true)
+      }
+      const antes = naFila()
       const { data } = await lerEmLotes((de, ate) =>
         supabase
           .from('revisoes_de_cartao')
@@ -108,23 +177,31 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
           .range(de, ate)
           .returns<LinhaDeRevisao[]>()
       )
-      if (!vale || !data) return
-      setEstados(
-        new Map(
-          data.map((l) => [
-            l.cartao_id,
-            {
-              agenda: l.agenda,
-              ...(l.primeira_revisao ? { primeiraRevisao: Date.parse(l.primeira_revisao) } : {})
-            }
-          ])
-        )
-      )
+      if (!vale) return
+      if (data) {
+        const daNuvem = new Map(data.map((l) => [l.cartao_id, doBanco(l)]))
+        setEstados(comFila(daNuvem, antes, naFila()))
+        setCarregadas(true)
+      } else if (!copia) {
+        setEstados(comFila(new Map(), antes, naFila()))
+      }
     })()
     return () => {
       vale = false
+      if (feitasNaLeitura.current === feitas) feitasNaLeitura.current = null
     }
-  }, [objetivoId, vez])
+  }, [objetivoId, filaPronta, vez])
+
+  // a cópia acompanha a tela
+  useEffect(() => {
+    if (!objetivoId || !carregadas) return
+    const t = setTimeout(() => {
+      void AsyncStorage.setItem(`revisoes:${objetivoId}`, guardarRevisoes(estados)).catch(
+        () => undefined
+      )
+    }, 2000)
+    return () => clearTimeout(t)
+  }, [objetivoId, carregadas, estados])
 
   useEffect(() => {
     void AsyncStorage.getItem(CHAVE_DOS_TEMPOS)
@@ -156,21 +233,19 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
         primeiraRevisao: antes.primeiraRevisao ?? agora.getTime()
       }
       setEstados((m) => new Map(m).set(c.id, depois))
-      await Promise.all([
-        supabase.from('revisoes_de_cartao').upsert(
-          {
-            objetivo_id: objetivoId,
-            cartao_id: c.id,
-            agenda: depois.agenda,
-            primeira_revisao: new Date(depois.primeiraRevisao!).toISOString(),
-            atualizado_em: agora.toISOString()
-          },
-          { onConflict: 'user_id,objetivo_id,cartao_id' }
-        ),
-        marcarDia()
-      ])
+      feitasNaLeitura.current?.set(c.id, depois)
+      // na nuvem, pela fila (sem internet, fica guardada e sobe depois)
+      enfileirar({
+        tipo: 'revisao',
+        objetivo_id: objetivoId,
+        cartao_id: c.id,
+        agenda: depois.agenda,
+        primeira_revisao: new Date(depois.primeiraRevisao!).toISOString(),
+        atualizado_em: agora.toISOString()
+      })
+      await marcarDia()
     },
-    [objetivoId, estados, marcarDia]
+    [objetivoId, estados, marcarDia, enfileirar]
   )
 
   const valor: ValorDosCartoes = {

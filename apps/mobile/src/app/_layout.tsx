@@ -14,6 +14,7 @@ import { Texto } from '../componentes/Texto'
 import { AnotacoesProvider } from '../dados/Anotacoes'
 import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
+import { FilaProvider } from '../dados/Fila'
 import { GerarProvider } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
@@ -89,15 +90,17 @@ export default function RootLayout(): React.JSX.Element | null {
     <ShareIntentProvider>
       <TemaProvider>
         <SessaoProvider>
-          <EstudoProvider>
-            <GerarProvider>
-              <CartoesProvider>
-                <AnotacoesProvider>
-                  <Pilha />
-                </AnotacoesProvider>
-              </CartoesProvider>
-            </GerarProvider>
-          </EstudoProvider>
+          <FilaProvider>
+            <EstudoProvider>
+              <GerarProvider>
+                <CartoesProvider>
+                  <AnotacoesProvider>
+                    <Pilha />
+                  </AnotacoesProvider>
+                </CartoesProvider>
+              </GerarProvider>
+            </EstudoProvider>
+          </FilaProvider>
         </SessaoProvider>
       </TemaProvider>
     </ShareIntentProvider>

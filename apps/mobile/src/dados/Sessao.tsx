@@ -2,12 +2,12 @@ import { chavesDaConta } from '@estudaai/core/aparelho'
 import type { TipoDeObjetivo } from '@estudaai/core/catalogo'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { Session } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import * as Linking from 'expo-linking'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Platform } from 'react-native'
 import { tratarLinkDeVolta } from './auth'
-import { supabase } from './supabase'
+import { marcarComConta, supabase } from './supabase'
 
 /** linha de public.objetivos */
 export interface Objetivo {
@@ -37,18 +37,60 @@ interface ValorDaSessao {
 
 const Contexto = createContext<ValorDaSessao | null>(null)
 
+async function lerObjetivo(chave: string): Promise<Objetivo | null> {
+  try {
+    const texto = await AsyncStorage.getItem(chave)
+    const o = texto ? (JSON.parse(texto) as Objetivo) : null
+    return o && typeof o.id === 'string' ? o : null
+  } catch {
+    return null
+  }
+}
+
+/** a sessão que o supabase-js guardou (mesmo com o acesso vencido) */
+async function sessaoGuardada(): Promise<Session | null> {
+  try {
+    const chave = (supabase.auth as unknown as { storageKey: string }).storageKey
+    const texto =
+      Platform.OS === 'web'
+        ? globalThis.localStorage?.getItem(chave)
+        : await AsyncStorage.getItem(chave)
+    const s = texto ? (JSON.parse(texto) as Session) : null
+    return s?.user?.id && s.refresh_token ? s : null
+  } catch {
+    return null
+  }
+}
+
 export function SessaoProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const [sessao, setSessao] = useState<Session | null | undefined>(undefined)
+  const [sessao, guardarSessao] = useState<Session | null | undefined>(undefined)
+  // o aviso ao cliente vem antes do estado: nenhum pedido sai entre os dois
+  const setSessao = useCallback((s: Session | null) => {
+    marcarComConta(!!s)
+    guardarSessao(s)
+  }, [])
   const [objetivo, setObjetivo] = useState<Objetivo | null | undefined>(undefined)
   const [erro, setErro] = useState<string | null>(null)
   const url = Linking.useLinkingURL()
   const usuario = sessao?.user.id
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_evento, s) => setSessao(s))
+    void supabase.auth.getSession().then(async ({ data, error }) => {
+      // sem internet e com o acesso vencido, o supabase-js não consegue
+      // renovar e diz "sem sessão", mas a sessão continua guardada: o app
+      // abre com ela (o que fizer vai para a fila) e renova quando a rede voltar
+      if (!data.session && error && isAuthRetryableFetchError(error)) {
+        setSessao(await sessaoGuardada())
+        return
+      }
+      setSessao(data.session)
+    })
+    const { data } = supabase.auth.onAuthStateChange((evento, s) => {
+      // a primeira já veio do getSession acima (e, sem internet, viria vazia)
+      if (evento !== 'INITIAL_SESSION') setSessao(s)
+    })
     return () => data.subscription.unsubscribe()
-  }, [])
+  }, [setSessao])
 
   // no celular, o link de confirmação do e-mail abre o app com ?code=
   // (na web o supabase-js já faz isso sozinho)
@@ -61,6 +103,7 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
       setObjetivo(null)
       return
     }
+    const chave = `objetivo:${usuario}`
     const { data, error } = await supabase
       .from('objetivos')
       .select(
@@ -69,19 +112,38 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
       .eq('ativo', true)
       .maybeSingle<Objetivo>()
     if (error) {
+      // sem internet: fica a cópia do aparelho, se tiver
+      const copia = await lerObjetivo(chave)
+      if (copia) {
+        setErro(null)
+        setObjetivo((atual) => atual ?? copia)
+        return
+      }
       setErro('Não deu para carregar seus dados. Confira a internet.')
       return
     }
     setErro(null)
     setObjetivo(data)
+    void (
+      data ? AsyncStorage.setItem(chave, JSON.stringify(data)) : AsyncStorage.removeItem(chave)
+    ).catch(() => undefined)
   }, [usuario])
 
   const sabeDaSessao = sessao !== undefined
   useEffect(() => {
     if (!sabeDaSessao) return
+    let vale = true
     setObjetivo(undefined)
+    // abre na hora com a cópia do aparelho; a da nuvem chega em seguida
+    if (usuario)
+      void lerObjetivo(`objetivo:${usuario}`).then((copia) => {
+        if (vale && copia) setObjetivo((atual) => (atual === undefined ? copia : atual))
+      })
     void recarregar()
-  }, [sabeDaSessao, recarregar])
+    return () => {
+      vale = false
+    }
+  }, [sabeDaSessao, usuario, recarregar])
 
   const sair = useCallback(async () => {
     await supabase.auth.signOut()

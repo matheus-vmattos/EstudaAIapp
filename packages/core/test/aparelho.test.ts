@@ -4,6 +4,10 @@ import { chavesDaConta } from '../src/aparelho'
 const GUARDADO = [
   'notas:obj1',
   'compartilhado:obj1',
+  'objetivo:u1',
+  'estudo:obj1',
+  'revisoes:obj1',
+  'fila:u1',
   'notas:abertos:mat1',
   'estudaai:tema',
   'voz:velocidade',
@@ -23,13 +27,24 @@ describe('o que sai do aparelho ao sair da conta', () => {
     expect(chavesDaConta(GUARDADO, { objetivosApagados: ['obj1'] })).toEqual([
       'notas:obj1',
       'compartilhado:obj1',
+      'objetivo:u1',
+      'estudo:obj1',
+      'revisoes:obj1',
+      'fila:u1',
       'pedidos:obj1',
       'minhas:obj1'
     ])
   })
 
-  it('apaga a cópia das anotações e do banco com as privadas', () => {
-    expect(chavesDaConta(GUARDADO)).toEqual(['notas:obj1', 'compartilhado:obj1'])
+  it('apaga a cópia dos dados da conta e a fila', () => {
+    expect(chavesDaConta(GUARDADO)).toEqual([
+      'notas:obj1',
+      'compartilhado:obj1',
+      'objetivo:u1',
+      'estudo:obj1',
+      'revisoes:obj1',
+      'fila:u1'
+    ])
   })
 
   it('sem nada guardado, nada a apagar', () => {

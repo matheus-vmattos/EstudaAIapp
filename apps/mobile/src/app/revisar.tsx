@@ -27,6 +27,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Chave } from '../componentes/Formulario'
 import { Fundo } from '../componentes/Fundo'
+import { PilulaDaFila } from '../componentes/AvisoDaFila'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
@@ -212,7 +213,11 @@ export default function Revisar(): React.JSX.Element {
               style={[
                 estilos.redondo,
                 ouvindo
-                  ? { borderWidth: 1.5, borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }
+                  ? {
+                      borderWidth: 1.5,
+                      borderColor: t.bordaForte,
+                      backgroundColor: t.destaqueFundo
+                    }
                   : { borderColor: t.borda, backgroundColor: t.painel }
               ]}
             >
@@ -230,6 +235,7 @@ export default function Revisar(): React.JSX.Element {
               ]}
             />
           </View>
+          <PilulaDaFila />
         </View>
 
         {!fila ? (
@@ -261,7 +267,9 @@ export default function Revisar(): React.JSX.Element {
                 ]}
               >
                 <View style={estilos.cabecalhoDoCartao}>
-                  <Rotulo style={{ fontSize: 13 }}>{lado === 'frente' ? 'Pergunta' : 'Resposta'}</Rotulo>
+                  <Rotulo style={{ fontSize: 13 }}>
+                    {lado === 'frente' ? 'Pergunta' : 'Resposta'}
+                  </Rotulo>
                   <Numero tom="fraco" style={{ fontSize: 11, flexShrink: 1 }} numberOfLines={1}>
                     {c.materia}
                   </Numero>
@@ -341,7 +349,9 @@ export default function Revisar(): React.JSX.Element {
               ) : null}
 
               {ouvindo ? (
-                <View style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}>
+                <View
+                  style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}
+                >
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={pausado ? 'Continuar' : 'Pausar'}
@@ -456,7 +466,10 @@ function AjusteDoTempo({
               rotulo="Virar sozinho"
             />
           </View>
-          <View style={{ gap: 16, opacity: tempos.auto ? 1 : 0.4 }} pointerEvents={tempos.auto ? 'auto' : 'none'}>
+          <View
+            style={{ gap: 16, opacity: tempos.auto ? 1 : 0.4 }}
+            pointerEvents={tempos.auto ? 'auto' : 'none'}
+          >
             <Segundos
               rotulo="Virar depois de ler a pergunta"
               valor={tempos.virar}
@@ -511,7 +524,9 @@ function Segundos({
         >
           <Texto style={{ fontSize: 24, lineHeight: 28 }}>−</Texto>
         </Pressable>
-        <View style={[estilos.valor, { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }]}>
+        <View
+          style={[estilos.valor, { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }]}
+        >
           <TextInput
             value={texto}
             onChangeText={(novo) => {

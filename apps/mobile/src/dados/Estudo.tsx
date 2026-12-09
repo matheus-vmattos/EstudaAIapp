@@ -1,5 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { lerEmLotes } from '@estudaai/core/lotes'
+import {
+  guardarEstudo,
+  juntarDias,
+  juntarRespostas,
+  lerEstudo,
+  LIMITE_DA_COPIA,
+  type RespostaComId
+} from '@estudaai/core/copiaLocal'
+import { diasNaFila, respostasNaFila, type RespostaNaFila } from '@estudaai/core/fila'
 import { carregarBanco, juntarBanco, type QuestaoDoBanco } from '@estudaai/core/banco'
 import {
   COLUNAS_DO_BANCO,
@@ -10,16 +19,19 @@ import {
 } from '@estudaai/core/bancoCompartilhado'
 import { CATALOGO } from '@estudaai/core/catalogo'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
-import { diaLocal, type Passo, type Resposta } from '@estudaai/core/proximoPasso'
+import { diaLocal, type Passo } from '@estudaai/core/proximoPasso'
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react'
+import { novoId } from './Anotacoes'
+import { useFila } from './Fila'
 import { useSessao } from './Sessao'
 import { supabase } from './supabase'
 
@@ -41,7 +53,7 @@ interface ValorDoEstudo {
   banco: QuestaoDoBanco[] | null
   temBanco: boolean
   erroDoBanco: string | null
-  respostas: Resposta[] | null
+  respostas: RespostaComId[] | null
   dias: string[]
   dispensadas: string[]
   recarregar: () => void
@@ -60,6 +72,7 @@ interface ValorDoEstudo {
 const Contexto = createContext<ValorDoEstudo | null>(null)
 
 interface LinhaDeResposta {
+  id: string
   questao_id: string
   materia: string
   topico: string | null
@@ -67,7 +80,8 @@ interface LinhaDeResposta {
   respondida_em: string
 }
 
-const paraResposta = (l: LinhaDeResposta): Resposta => ({
+const paraResposta = (l: LinhaDeResposta | RespostaNaFila): RespostaComId => ({
+  id: l.id,
   questaoId: l.questao_id,
   materia: l.materia,
   topico: l.topico,
@@ -77,11 +91,20 @@ const paraResposta = (l: LinhaDeResposta): Resposta => ({
 
 export function EstudoProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const { objetivo } = useSessao()
+  const fila = useFila()
+  const { enfileirar, pronta: filaPronta } = fila
+  const filaAtual = useRef(fila.atual)
+  filaAtual.current = fila.atual
   const fonte = CATALOGO.find((c) => c.id === objetivo?.catalogo_id)?.banco
   const [curado, setCurado] = useState<QuestaoDoBanco[] | null>(null)
   const [compartilhado, setCompartilhado] = useState<QuestaoDoBanco[]>([])
   const [erroDoBanco, setErroDoBanco] = useState<string | null>(null)
-  const [respostas, setRespostas] = useState<Resposta[] | null>(null)
+  const [respostas, setRespostas] = useState<RespostaComId[] | null>(null)
+  /** já leu (da cópia ou da nuvem): pode guardar a cópia */
+  const [carregado, setCarregado] = useState(false)
+  /** dias que a nuvem já tem ou que já foram para a fila: não manda de novo
+   *  a cada resposta (era um pedido a mais por questão) */
+  const diasMandados = useRef(new Set<string>())
   const [dias, setDias] = useState<string[]>([])
   const [dispensadas, setDispensadas] = useState<string[]>([])
   const [sessao, setSessao] = useState<SessaoDeEstudo | null>(null)
@@ -187,17 +210,44 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     [curado, compartilhado]
   )
 
+  // respostas, dias e causas dispensadas: primeiro a cópia do aparelho (abre
+  // na hora e sem internet), depois a nuvem. O que ainda está na fila entra
+  // junto, para não sumir da tela enquanto não sobe.
   useEffect(() => {
-    if (!objetivoId) return
+    if (!objetivoId || !filaPronta) return
     let vale = true
+    const chave = `estudo:${objetivoId}`
     setRespostas(null)
+    setCarregado(false)
+    // dias são da conta: trocou de objetivo (ou de conta), confere de novo
+    diasMandados.current = new Set()
     void (async () => {
+      const naFila = (): { r: RespostaComId[]; d: string[] } => {
+        const f = filaAtual.current()
+        return { r: respostasNaFila(f, objetivoId).map(paraResposta), d: diasNaFila(f) }
+      }
+      let copia = null
+      try {
+        copia = lerEstudo(await AsyncStorage.getItem(chave))
+      } catch {
+        // sem cópia
+      }
+      if (!vale) return
+      if (copia) {
+        const f = naFila()
+        setRespostas(juntarRespostas(copia.respostas, f.r))
+        setDias(juntarDias(copia.dias, f.d))
+        setDispensadas(copia.dispensadas)
+        setCarregado(true)
+      }
+      // o que está na fila agora: se subir enquanto a leitura vai, não some
+      const antes = naFila()
       const [r, d, o] = await Promise.all([
         // todas: passou de 1.000, o servidor corta calado (lerEmLotes)
         lerEmLotes((de, ate) =>
           supabase
             .from('respostas')
-            .select('questao_id, materia, topico, certa, respondida_em')
+            .select('id, questao_id, materia, topico, certa, respondida_em')
             .eq('objetivo_id', objetivoId)
             .order('respondida_em', { ascending: true })
             .order('id')
@@ -208,32 +258,64 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
         supabase.from('objetivos').select('causas_dispensadas').eq('id', objetivoId).maybeSingle()
       ])
       if (!vale) return
-      setRespostas((r.data ?? []).map(paraResposta))
-      setDias((d.data ?? []).map((x: { dia: string }) => x.dia))
-      setDispensadas((o.data?.causas_dispensadas as string[] | undefined) ?? [])
+      const depois = naFila()
+      // respostas e dias só crescem: junta com o que já está na tela, para não
+      // perder o que foi feito (e já subiu) enquanto a leitura ia
+      if (r.data || !copia) {
+        const daNuvem = r.data ? r.data.map(paraResposta) : []
+        setRespostas((atual) => juntarRespostas(daNuvem, antes.r, depois.r, atual ?? []))
+      }
+      if (d.data) for (const x of d.data as { dia: string }[]) diasMandados.current.add(x.dia)
+      if (d.data || !copia) {
+        const daNuvem = d.data ? (d.data as { dia: string }[]).map((x) => x.dia) : []
+        setDias((atual) => juntarDias(daNuvem, antes.d, depois.d, atual))
+      }
+      if (o.data) setDispensadas((o.data.causas_dispensadas as string[] | undefined) ?? [])
+      setCarregado(true)
     })()
     return () => {
       vale = false
     }
-  }, [objetivoId, vez])
+  }, [objetivoId, filaPronta, vez])
 
+  // a cópia acompanha a tela (um pouco depois de mudar, para não gravar a
+  // cada toque)
+  useEffect(() => {
+    if (!objetivoId || !carregado || !respostas) return
+    const t = setTimeout(() => {
+      const texto = guardarEstudo({ respostas, dias, dispensadas })
+      const chave = `estudo:${objetivoId}`
+      void (
+        texto.length <= LIMITE_DA_COPIA
+          ? AsyncStorage.setItem(chave, texto)
+          : AsyncStorage.removeItem(chave)
+      ).catch(() => undefined)
+    }, 2000)
+    return () => clearTimeout(t)
+  }, [objetivoId, carregado, respostas, dias, dispensadas])
+
+  // a fila guarda no aparelho e sobe sozinha (já, ou quando a internet voltar)
   const marcarDia = useCallback(async () => {
     const hoje = diaLocal(new Date())
     setDias((ds) => (ds.includes(hoje) ? ds : [hoje, ...ds]))
-    await supabase
-      .from('dias_de_estudo')
-      .upsert({ dia: hoje }, { onConflict: 'user_id,dia', ignoreDuplicates: true })
-  }, [])
+    if (diasMandados.current.has(hoje)) return
+    diasMandados.current.add(hoje)
+    enfileirar({ tipo: 'dia', dia: hoje })
+  }, [enfileirar])
 
   const responder = useCallback(
     async (q: QuestaoDoBanco, marcada: string, segundos: number) => {
       if (!objetivoId) return
       const agora = new Date()
+      const hoje = diaLocal(agora)
       const certa = marcada === q.gabarito
-      // na tela, já; no banco, em seguida
+      // o id nasce aqui: reenviar a mesma resposta não duplica
+      const id = novoId()
+      // na tela, já; na nuvem, pela fila
       setRespostas((rs) => [
         ...(rs ?? []),
         {
+          id,
           questaoId: q.id,
           materia: q.materia,
           topico: q.topico ?? null,
@@ -241,20 +323,26 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
           quando: agora.toISOString()
         }
       ])
-      await Promise.all([
-        supabase.from('respostas').insert({
+      setDias((ds) => (ds.includes(hoje) ? ds : [hoje, ...ds]))
+      const dia = !diasMandados.current.has(hoje)
+      diasMandados.current.add(hoje)
+      enfileirar(
+        {
+          tipo: 'resposta',
+          id,
           objetivo_id: objetivoId,
           questao_id: q.id,
           materia: q.materia,
           topico: q.topico ?? null,
           marcada,
           certa,
-          segundos: Math.max(0, Math.min(86400, Math.round(segundos)))
-        }),
-        marcarDia()
-      ])
+          segundos: Math.max(0, Math.min(86400, Math.round(segundos))),
+          respondida_em: agora.toISOString()
+        },
+        ...(dia ? [{ tipo: 'dia' as const, dia: hoje }] : [])
+      )
     },
-    [objetivoId, marcarDia]
+    [objetivoId, enfileirar]
   )
 
   const dispensar = useCallback(
