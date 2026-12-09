@@ -22,7 +22,13 @@ export interface PerfilLivre {
   trilha: string[]
 }
 
-export const SUGESTOES_LIVRES = ['Inglês', 'Espanhol', 'Matemática básica', 'Informática', 'Português']
+export const SUGESTOES_LIVRES = [
+  'Inglês',
+  'Espanhol',
+  'Matemática básica',
+  'Informática',
+  'Português'
+]
 
 /** o que a pessoa já sabe: o botão do cadastro e o nome no Início */
 export const NIVEIS_LIVRES: { botao: string; desc: string; nome: string; curto: string }[] = [
@@ -39,6 +45,10 @@ const MAX_ETAPAS = 8
 
 const mesmo = (a: string | null | undefined, b: string): boolean =>
   !!a && semAcento(a).trim() === semAcento(b).trim()
+
+/** a questão é desta etapa? (é pelo tópico que a trilha anda) */
+export const daEtapa = (topico: string | null | undefined, etapa: string): boolean =>
+  mesmo(topico, etapa)
 
 /** o perfil guardado no edital do objetivo, se for um objetivo livre */
 export function perfilDoEdital(edital: unknown): PerfilLivre | null {
@@ -188,7 +198,12 @@ export function pedidoLivre(o: {
         quantas: QUESTOES_DA_ETAPA
       }
     ],
-    livre: { paraQue: perfil.paraQue, nivel, pedirTrilha: !temEtapa, ...(fim ? { depoisDe: perfil.trilha } : {}) },
+    livre: {
+      paraQue: perfil.paraQue,
+      nivel,
+      pedirTrilha: !temEtapa,
+      ...(fim ? { depoisDe: perfil.trilha } : {})
+    },
     criadoEm: (o.agora ?? new Date()).toISOString()
   }
 }

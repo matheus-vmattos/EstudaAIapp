@@ -19,7 +19,13 @@ import {
   type PedidoParaIa,
   type QuestaoDaIa
 } from '@estudaai/core/gerarComIa'
-import { editalLivre, etapaDaChegada, perfilDoEdital, semPedirTrilha } from '@estudaai/core/livre'
+import {
+  daEtapa,
+  editalLivre,
+  etapaDaChegada,
+  perfilDoEdital,
+  semPedirTrilha
+} from '@estudaai/core/livre'
 import * as Clipboard from 'expo-clipboard'
 import {
   createContext,
@@ -305,6 +311,13 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
         const l = porId.get(d.id)
         if (!l) {
           fora.push({ n: 0, motivo: 'repetida' })
+          continue
+        }
+        // por conta própria: a igual que já estava no banco volta com a etapa
+        // de quem guardou primeiro; não conta para esta etapa e entra nas que
+        // faltam (o pedido delas traz outra no lugar)
+        if (etapa && !daEtapa(l.assunto, etapa)) {
+          fora.push({ n: 0, motivo: 'já estava no banco, em outra etapa' })
           continue
         }
         aceitas.push(d.q)
