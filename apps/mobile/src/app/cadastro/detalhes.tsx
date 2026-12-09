@@ -109,29 +109,7 @@ function QuemVaiEstudar(): React.JSX.Element {
               style={{ flex: 2 }}
             />
           </View>
-          <View style={estilos.sugestoes}>
-            {ANOS.map((a) => {
-              const on = r.ano.trim() === a
-              return (
-                <Pressable
-                  key={a}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => mudar({ ano: a })}
-                  style={({ pressed }) => [
-                    estilos.sugestao,
-                    {
-                      borderColor: on ? t.bordaForte : t.borda,
-                      backgroundColor: on ? t.destaqueFundo : 'transparent',
-                      opacity: pressed ? 0.8 : 1
-                    }
-                  ]}
-                >
-                  <Texto style={{ fontSize: 14, color: on ? t.destaque : t.medio }}>{a}</Texto>
-                </Pressable>
-              )
-            })}
-          </View>
+          <Sugestoes opcoes={ANOS} atual={r.ano} aoEscolher={(ano) => mudar({ ano })} />
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: r.autorizo }}
@@ -158,15 +136,16 @@ function QuemVaiEstudar(): React.JSX.Element {
             </View>
             <Texto style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>
               Sou mãe, pai ou responsável por {nome} e autorizo o app a guardar o que {nome} estudar
-              nesta conta, que é minha.{' '}
-              <Texto
-                tom="destaque"
-                style={{ fontSize: 14, lineHeight: 20 }}
-                accessibilityRole="link"
-                onPress={() => router.push('/privacidade')}
-              >
-                Como cuidamos dos dados
-              </Texto>
+              nesta conta, que é minha.
+            </Texto>
+          </Pressable>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/privacidade')}
+            style={estilos.alvo}
+          >
+            <Texto tom="destaque" style={{ fontSize: 14, lineHeight: 20 }}>
+              Como cuidamos dos dados
             </Texto>
           </Pressable>
           <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
@@ -202,29 +181,11 @@ function PorContaPropria(): React.JSX.Element {
           onChangeText={(titulo) => mudar({ titulo })}
           maxLength={60}
         />
-        <View style={estilos.sugestoes}>
-          {SUGESTOES_LIVRES.map((s) => {
-            const on = r.titulo.trim() === s
-            return (
-              <Pressable
-                key={s}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                onPress={() => mudar({ titulo: s })}
-                style={({ pressed }) => [
-                  estilos.sugestao,
-                  {
-                    borderColor: on ? t.bordaForte : t.borda,
-                    backgroundColor: on ? t.destaqueFundo : 'transparent',
-                    opacity: pressed ? 0.8 : 1
-                  }
-                ]}
-              >
-                <Texto style={{ fontSize: 14, color: on ? t.destaque : t.medio }}>{s}</Texto>
-              </Pressable>
-            )
-          })}
-        </View>
+        <Sugestoes
+          opcoes={SUGESTOES_LIVRES}
+          atual={r.titulo}
+          aoEscolher={(titulo) => mudar({ titulo })}
+        />
       </View>
       <Campo
         rotulo="Para quê? (opcional)"
@@ -453,9 +414,54 @@ function DaProva(): React.JSX.Element {
   )
 }
 
+/** sugestões em chips: o chip fica com 36 px, o toque com 44 (mínimo do app) */
+function Sugestoes({
+  opcoes,
+  atual,
+  aoEscolher
+}: {
+  opcoes: readonly string[]
+  atual: string
+  aoEscolher: (v: string) => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <View style={estilos.sugestoes}>
+      {opcoes.map((o) => {
+        const on = atual.trim() === o
+        return (
+          <Pressable
+            key={o}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => aoEscolher(o)}
+            style={estilos.alvo}
+          >
+            {({ pressed }) => (
+              <View
+                style={[
+                  estilos.sugestao,
+                  {
+                    borderColor: on ? t.bordaForte : t.borda,
+                    backgroundColor: on ? t.destaqueFundo : 'transparent',
+                    opacity: pressed ? 0.8 : 1
+                  }
+                ]}
+              >
+                <Texto style={{ fontSize: 14, color: on ? t.destaque : t.medio }}>{o}</Texto>
+              </View>
+            )}
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  sugestoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sugestoes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
+  alvo: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   sugestao: {
     minHeight: 36,
     justifyContent: 'center',

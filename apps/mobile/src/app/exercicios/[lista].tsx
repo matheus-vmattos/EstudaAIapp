@@ -309,7 +309,7 @@ function Sessao({ listaId }: { listaId: string }): React.JSX.Element {
 
 const estilos = StyleSheet.create({
   barra: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  fechar: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -8 },
+  fechar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -12 },
   bolinhas: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   bolinha: { width: 10, height: 10, borderRadius: 5 },
   resposta: {

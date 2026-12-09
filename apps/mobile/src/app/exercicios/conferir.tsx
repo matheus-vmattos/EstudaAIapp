@@ -407,7 +407,7 @@ function Editor({
 
 const estilos = StyleSheet.create({
   barra: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  voltar: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginLeft: -8 },
+  voltar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -12 },
   aviso: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 },
   cartao: {
     flexDirection: 'row',
