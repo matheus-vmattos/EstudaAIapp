@@ -22,6 +22,7 @@ import {
 import { useEstudo } from './Estudo'
 import { useFila } from './Fila'
 import { useSessao } from './Sessao'
+import { buscarTexto } from './conteudo'
 import { supabase } from './supabase'
 
 /** Os cartões prontos da caixa do objetivo e a revisão de cada um (agenda do
@@ -126,7 +127,7 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
         // sem cópia: espera a da internet
       }
       try {
-        const novos = await carregarCartoes(fonte)
+        const novos = await carregarCartoes(fonte, buscarTexto)
         if (!vale) return
         setCartoes(novos)
         void AsyncStorage.setItem(chave, JSON.stringify(novos)).catch(() => undefined)

@@ -21,6 +21,7 @@ import {
 import { Platform } from 'react-native'
 import { carregarMaterias, type MateriaDoObjetivo } from './materias'
 import { useSessao } from './Sessao'
+import { buscarTexto } from './conteudo'
 import { supabase } from './supabase'
 
 /** A aba Anotações: a árvore matéria › assunto › tópico (public.topicos), o
@@ -275,7 +276,7 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
       if (!fonte) return
       setImportando(true)
       try {
-        const conteudo = await carregarConteudoDoClaude(fonte)
+        const conteudo = await carregarConteudoDoClaude(fonte, buscarTexto)
         if (!vale) return
         // o id de cada lugar sai do próprio lugar (idDoLugar): dois aparelhos
         // importando juntos geram os mesmos ids, e o banco guarda um só
