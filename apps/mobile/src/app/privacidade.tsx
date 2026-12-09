@@ -2,7 +2,7 @@ import { CONTATO, Documento, type SecaoDoDocumento } from '../componentes/Docume
 
 // Conferido no texto compilado da LGPD (Lei nº 13.709/2018) no planalto.gov.br:
 // art. 5º, VI e VII (controlador, operador); art. 7º, I, V e IX (bases legais);
-// art. 14, § 1º (crianças); art. 18 (direitos); nome da ANPD dado pela Lei nº 15.352/2026.
+// art. 14, caput e §§ 1º, 2º, 3º, 4º, 5º e 6º (crianças); art. 18 (direitos); nome da ANPD dado pela Lei nº 15.352/2026.
 const SECOES: SecaoDoDocumento[] = [
   {
     titulo: 'Quem cuida dos seus dados',
@@ -16,6 +16,7 @@ const SECOES: SecaoDoDocumento[] = [
       '• Conta: seu e-mail e, se entrar com o Google, o nome e a foto que o Google envia. A senha é guardada cifrada pelo serviço de login; ninguém a vê.',
       '• Estudo: o objetivo que você escolheu (prova, data, nota mínima, ritmo e lembrete), suas respostas às questões (qual alternativa, se acertou e quanto tempo levou), os dias em que estudou e as sugestões que você dispensou.',
       '• Questões da sua IA: as que você cola no app ficam na sua conta, com as denúncias que você fizer e a sua escolha de compartilhar ou não.',
+      '• Exercícios do professor: as listas que você coloca no app (pergunta, resposta, unidade e dica) e as respostas digitadas a cada uma (se acertou e quanto tempo levou). Ficam só na sua conta: nunca entram no banco de questões. A foto da folha não passa pelo app.',
       '• Anotações e áudios: o que você escreve na aba Anotações e as explicações que você grava. O microfone só liga quando você toca em Gravar; o áudio fica só na sua conta, ninguém mais ouve, e sai quando você o apaga ou apaga a conta.',
       '• No aparelho: a sessão de login, uma cópia das questões e os pedidos à sua IA que ainda esperam resposta, para abrir rápido e funcionar com internet fraca.',
       'A leitura em voz alta usa a voz do próprio aparelho: o texto não sai dele. Não coletamos localização, contatos nem documentos.'
@@ -64,7 +65,10 @@ const SECOES: SecaoDoDocumento[] = [
   {
     titulo: 'Crianças',
     texto: [
-      'O EstudaAI é feito para quem estuda para concursos, vestibulares e o ENEM. Não é destinado a crianças de até 12 anos; se uma criança usar, precisa do consentimento de um dos pais ou do responsável (LGPD, art. 14, § 1º).'
+      'Criança (até 12 anos incompletos) não tem conta própria. Para ela fazer no app a tarefa da escola, um dos pais ou o responsável usa a conta dele, escolhe “Uma criança” em Exercícios do professor e marca, em destaque, que autoriza o app a guardar o que ela estudar (LGPD, art. 14, § 1º). Guardamos a data dessa autorização.',
+      'Da criança, ficam só o nome (pode ser só o primeiro) e o ano escolar, além dos exercícios e das respostas dela. Nada além do necessário para a tarefa funcionar (art. 14, § 4º), tudo no melhor interesse dela (art. 14, caput).',
+      'Na conta de criança: letra maior, sem a aba Links e sem botões que abrem sites fora do app. Os dados dela nunca são compartilhados com outras pessoas nem com terceiros, e não são usados para propaganda.',
+      'O responsável pode ver, corrigir e apagar tudo a qualquer momento: apagar uma lista apaga as respostas dela, e apagar a conta apaga tudo. Os outros direitos estão em “Seus direitos” acima.'
     ]
   },
   {
@@ -82,5 +86,5 @@ const SECOES: SecaoDoDocumento[] = [
 ]
 
 export default function Privacidade(): React.JSX.Element {
-  return <Documento titulo="Política de Privacidade" atualizado="08/12/2026" secoes={SECOES} />
+  return <Documento titulo="Política de Privacidade" atualizado="09/12/2026" secoes={SECOES} />
 }

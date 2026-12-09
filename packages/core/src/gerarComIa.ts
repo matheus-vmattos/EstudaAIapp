@@ -210,10 +210,13 @@ export interface Chegada {
 const CAMPO = (nome: string): RegExp =>
   new RegExp(`["“”]${nome}["“”]\\s*:\\s*["“”]([^"“”]{1,120})["“”]`)
 
-/** Os objetos da lista "questoes", um por um, mesmo com a resposta cortada no
- *  meio: cada objeto que fechou vale; o que não fechou fica de fora. */
-function objetosDaLista(texto: string): { objetos: string[]; cortada: boolean } | null {
-  const achado = /["“”]questoes["“”]\s*:\s*\[/.exec(texto)
+/** Os objetos da lista "questoes" (ou outra), um por um, mesmo com a resposta
+ *  cortada no meio: cada objeto que fechou vale; o que não fechou fica de fora. */
+export function objetosDaLista(
+  texto: string,
+  nome = 'questoes'
+): { objetos: string[]; cortada: boolean } | null {
+  const achado = new RegExp(`["“”]${nome}["“”]\\s*:\\s*\\[`).exec(texto)
   if (!achado) return null
   const objetos: string[] = []
   let i = achado.index + achado[0].length
@@ -243,7 +246,7 @@ function objetosDaLista(texto: string): { objetos: string[]; cortada: boolean } 
   return { objetos, cortada: true }
 }
 
-function lerObjeto(bruto: string): unknown {
+export function lerObjeto(bruto: string): unknown {
   const json = dobrarBarrasDoLatex(bruto)
   try {
     return JSON.parse(json)

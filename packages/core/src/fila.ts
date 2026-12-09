@@ -33,7 +33,20 @@ export interface DiaNaFila {
   dia: string
 }
 
-export type ItemDaFila = RespostaNaFila | RevisaoNaFila | DiaNaFila
+/** resposta digitada num exercício do professor */
+export interface TentativaNaFila {
+  tipo: 'tentativa'
+  id: string
+  exercicio_id: string
+  digitada: string
+  certa: boolean
+  segundos: number
+  respondida_em: string
+}
+
+export type ItemDaFila = RespostaNaFila | RevisaoNaFila | DiaNaFila | TentativaNaFila
+
+const TIPOS: ItemDaFila['tipo'][] = ['resposta', 'revisao', 'dia', 'tentativa']
 
 export interface Pendente {
   item: ItemDaFila
@@ -63,6 +76,8 @@ export function chaveDoItem(i: ItemDaFila): string {
       return `revisao:${i.objetivo_id}:${i.cartao_id}`
     case 'dia':
       return `dia:${i.dia}`
+    case 'tentativa':
+      return `tentativa:${i.id}`
   }
 }
 
@@ -78,7 +93,7 @@ export function enfileirar(fila: Fila, item: ItemDaFila): Fila {
 }
 
 export interface Lote {
-  tabela: 'respostas' | 'revisoes_de_cartao' | 'dias_de_estudo'
+  tabela: 'respostas' | 'revisoes_de_cartao' | 'dias_de_estudo' | 'tentativas_de_exercicio'
   conflito: string
   /** só insere: o que já está lá fica (resposta e dia não mudam) */
   ignorar: boolean
@@ -94,7 +109,8 @@ const TABELAS = {
     conflito: 'user_id,objetivo_id,cartao_id',
     ignorar: false
   },
-  dia: { tabela: 'dias_de_estudo', conflito: 'user_id,dia', ignorar: true }
+  dia: { tabela: 'dias_de_estudo', conflito: 'user_id,dia', ignorar: true },
+  tentativa: { tabela: 'tentativas_de_exercicio', conflito: 'id', ignorar: true }
 } as const
 
 const marca = (p: Pendente): string => `${chaveDoItem(p.item)}@${p.n}`
@@ -108,7 +124,7 @@ const linha = (i: ItemDaFila): Record<string, unknown> => {
  *  recusadas ficam de fora até a pessoa pedir de novo. */
 export function lotes(fila: Fila, { tamanho = 500 }: { tamanho?: number } = {}): Lote[] {
   const out: Lote[] = []
-  for (const tipo of ['resposta', 'revisao', 'dia'] as const) {
+  for (const tipo of TIPOS) {
     const deste = fila.pendentes.filter((p) => p.item.tipo === tipo && !p.recusado)
     for (let i = 0; i < deste.length; i += tamanho) {
       const parte = deste.slice(i, i + tamanho)
@@ -170,6 +186,7 @@ export function tentarDeNovo(fila: Fila): Fila {
 }
 
 export interface Contagem {
+  /** respostas às questões e aos exercícios */
   respostas: number
   revisoes: number
   /** respostas + revisões: o dia vai junto e não aparece */
@@ -185,7 +202,7 @@ export function contar(fila: Fila): Contagem {
   let respostasRecusadas = 0
   let revisoesRecusadas = 0
   for (const p of fila.pendentes) {
-    if (p.item.tipo === 'resposta') {
+    if (p.item.tipo === 'resposta' || p.item.tipo === 'tentativa') {
       respostas++
       if (p.recusado) respostasRecusadas++
     } else if (p.item.tipo === 'revisao') {
@@ -219,7 +236,7 @@ export function lerFila(texto: string | null): Fila {
         !!p &&
         typeof p === 'object' &&
         !!p.item &&
-        ['resposta', 'revisao', 'dia'].includes(p.item.tipo) &&
+        TIPOS.includes(p.item.tipo) &&
         typeof p.n === 'number'
     )
     const maior = pendentes.reduce((m, p) => Math.max(m, p.n), 0)
@@ -245,4 +262,18 @@ export function revisoesNaFila(fila: Fila, objetivoId: string): RevisaoNaFila[] 
 
 export function diasNaFila(fila: Fila): string[] {
   return fila.pendentes.flatMap((p) => (p.item.tipo === 'dia' ? [p.item.dia] : []))
+}
+
+export function tentativasNaFila(fila: Fila): TentativaNaFila[] {
+  return fila.pendentes.flatMap((p) => (p.item.tipo === 'tentativa' ? [p.item] : []))
+}
+
+/** Tira da fila as tentativas destes exercícios (a lista foi apagada: a nuvem
+ *  recusaria, e o aviso de "não enviou" ficaria para sempre). */
+export function semTentativasDe(fila: Fila, exercicios: readonly string[]): Fila {
+  const fora = new Set(exercicios)
+  const pendentes = fila.pendentes.filter(
+    (p) => !(p.item.tipo === 'tentativa' && fora.has(p.item.exercicio_id))
+  )
+  return pendentes.length === fila.pendentes.length ? fila : { ...fila, pendentes }
 }

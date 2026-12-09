@@ -5,6 +5,7 @@ import { temNotaPropria } from './anotacoesDoClaude'
 import type { LeituraDaIa } from './questoes'
 import type { Dados, Edital, Id, MateriaNaProva, Questao, Simulado } from './tipos'
 import type { PerfilLivre } from './livre'
+import type { PerfilEscola } from './exercicios'
 
 /** Quanto cada matéria vale na nota final (0 a 1).
  *  As matérias com o mesmo peso formam uma prova (Gerais ×1, Específicos
@@ -307,6 +308,8 @@ export interface PacoteDeEdital {
   materias: { nome: string; questoes: number; peso: number; texto: string }[]
   /** só no objetivo "por conta própria": assunto, nível e a trilha */
   livre?: PerfilLivre
+  /** objetivo 'escola' (exercícios do professor): de quem é a tarefa */
+  escola?: PerfilEscola
 }
 
 /** lê o .json de edital publicado na caixa; recusa inteiro se algo faltar */

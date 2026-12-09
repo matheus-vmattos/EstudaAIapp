@@ -7,6 +7,7 @@ import {
   lerFila,
   lotes,
   resultado,
+  semTentativasDe,
   separar,
   tentarDeNovo,
   type Contagem,
@@ -49,6 +50,8 @@ interface ValorDaFila {
   enfileirar: (...itens: ItemDaFila[]) => void
   /** a pessoa tocou em TENTAR */
   tentar: () => void
+  /** a lista foi apagada: as tentativas dos exercícios dela não vão mais */
+  descartarTentativas: (exercicios: readonly string[]) => void
 }
 
 const Contexto = createContext<ValorDaFila | null>(null)
@@ -265,6 +268,11 @@ export function FilaProvider({ children }: { children: ReactNode }): React.JSX.E
     void enviar()
   }, [mudar, enviar])
 
+  const descartarTentativas = useCallback(
+    (exercicios: readonly string[]) => mudar((f) => semTentativasDe(f, exercicios)),
+    [mudar]
+  )
+
   const contagem = useMemo(() => contar(fila), [fila])
   const aviso: Aviso | null =
     enviando && avisar.current && contagem.itens
@@ -283,7 +291,8 @@ export function FilaProvider({ children }: { children: ReactNode }): React.JSX.E
     contagem,
     aviso,
     enfileirar,
-    tentar
+    tentar,
+    descartarTentativas
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }
