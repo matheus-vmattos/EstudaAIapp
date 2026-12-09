@@ -1,3 +1,5 @@
+import { chavesDaConta } from '@estudaai/core/aparelho'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
@@ -57,6 +59,14 @@ export default function ApagarConta(): React.JSX.Element {
     }
     // a conta já não existe no servidor: só limpa a sessão deste aparelho
     await supabase.auth.signOut({ scope: 'local' })
+    // a conta não existe mais: nada dela fica no aparelho
+    try {
+      await AsyncStorage.multiRemove(
+        chavesDaConta(await AsyncStorage.getAllKeys(), { contaApagada: true })
+      )
+    } catch {
+      // sem acesso ao armazenamento: nada a apagar
+    }
   }
 
   const provedor = String(sessao?.user.app_metadata?.provider ?? 'email')

@@ -124,6 +124,9 @@ export default function Links(): React.JSX.Element {
               key={f.nome}
               accessibilityRole="button"
               accessibilityState={{ selected: ligado }}
+              aria-pressed={ligado}
+              // 36 de altura + 4 em cima e embaixo = 44, o mínimo para o dedo
+              hitSlop={{ top: 4, bottom: 4 }}
               onPress={() => setFiltro(f.tipo)}
               style={[
                 estilos.filtro,
@@ -417,6 +420,9 @@ function FolhaDoLink({
                       key={m.id ?? 'sem'}
                       accessibilityRole="button"
                       accessibilityState={{ selected: ligada }}
+                      aria-pressed={ligada}
+                      // 36 de altura + 4 em cima e embaixo = 44, o mínimo para o dedo
+                      hitSlop={{ top: 4, bottom: 4 }}
                       onPress={() => setMateriaId(m.id)}
                       style={[
                         estilos.chip,

@@ -1,11 +1,14 @@
-import { Barlow_400Regular, Barlow_500Medium } from '@expo-google-fonts/barlow'
-import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed'
-import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono'
+// cada peso pelo caminho dele: importar do pacote leva todos os pesos (5,5 MB)
+import { Barlow_400Regular } from '@expo-google-fonts/barlow/400Regular'
+import { Barlow_500Medium } from '@expo-google-fonts/barlow/500Medium'
+import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold'
+import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import { ShareIntentProvider } from 'expo-share-intent'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
+import { ErroGeral } from '../componentes/ErroGeral'
 import { Tela } from '../componentes/Tela'
 import { Texto } from '../componentes/Texto'
 import { AnotacoesProvider } from '../dados/Anotacoes'
@@ -69,6 +72,9 @@ function Pilha(): React.JSX.Element {
     </>
   )
 }
+
+// uma tela que quebra mostra o erro em vez de ficar branca
+export { ErroGeral as ErrorBoundary }
 
 export default function RootLayout(): React.JSX.Element | null {
   const [prontas] = useFonts({

@@ -163,6 +163,7 @@ export function FolhaDeDenuncia({
                       key={m}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: on }}
+                      aria-checked={on}
                       onPress={() => setMotivo(m)}
                       style={[
                         estilos.motivo,
