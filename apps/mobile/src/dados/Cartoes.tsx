@@ -101,6 +101,9 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
   const [tempos, setTempos] = useState<Tempos>(TEMPOS_PADRAO)
   const [vez, setVez] = useState(0)
   const [carregadas, setCarregadas] = useState(false)
+  /** revisões feitas enquanto a leitura vai: ficam por cima do que ela trouxer
+   *  (a leitura pode ter visto o banco antes delas subirem) */
+  const feitasNaLeitura = useRef<Map<string, EstadoDoCartao> | null>(null)
   const fila = useFila()
   const { enfileirar, pronta: filaPronta } = fila
   const filaAtual = useRef(fila.atual)
@@ -143,11 +146,14 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     let vale = true
     const chave = `revisoes:${objetivoId}`
     setCarregadas(false)
+    const feitas = new Map<string, EstadoDoCartao>()
+    feitasNaLeitura.current = feitas
     void (async () => {
       const naFila = (): RevisaoNaFila[] => revisoesNaFila(filaAtual.current(), objetivoId)
       const comFila = (base: Map<string, EstadoDoCartao>, ...fs: RevisaoNaFila[][]) => {
         const m = new Map(base)
         for (const f of fs) for (const r of f) m.set(r.cartao_id, doBanco(r))
+        for (const [id, e] of feitas) m.set(id, e)
         return m
       }
       let copia: Map<string, EstadoDoCartao> | null = null
@@ -182,6 +188,7 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     })()
     return () => {
       vale = false
+      if (feitasNaLeitura.current === feitas) feitasNaLeitura.current = null
     }
   }, [objetivoId, filaPronta, vez])
 
@@ -226,6 +233,7 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
         primeiraRevisao: antes.primeiraRevisao ?? agora.getTime()
       }
       setEstados((m) => new Map(m).set(c.id, depois))
+      feitasNaLeitura.current?.set(c.id, depois)
       // na nuvem, pela fila (sem internet, fica guardada e sobe depois)
       enfileirar({
         tipo: 'revisao',

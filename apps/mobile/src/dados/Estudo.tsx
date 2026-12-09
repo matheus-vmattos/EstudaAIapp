@@ -219,6 +219,8 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     const chave = `estudo:${objetivoId}`
     setRespostas(null)
     setCarregado(false)
+    // dias são da conta: trocou de objetivo (ou de conta), confere de novo
+    diasMandados.current = new Set()
     void (async () => {
       const naFila = (): { r: RespostaComId[]; d: string[] } => {
         const f = filaAtual.current()
@@ -257,18 +259,17 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
       ])
       if (!vale) return
       const depois = naFila()
-      if (r.data) setRespostas(juntarRespostas(r.data.map(paraResposta), antes.r, depois.r))
-      else if (!copia) setRespostas(juntarRespostas(antes.r, depois.r))
+      // respostas e dias só crescem: junta com o que já está na tela, para não
+      // perder o que foi feito (e já subiu) enquanto a leitura ia
+      if (r.data || !copia) {
+        const daNuvem = r.data ? r.data.map(paraResposta) : []
+        setRespostas((atual) => juntarRespostas(daNuvem, antes.r, depois.r, atual ?? []))
+      }
       if (d.data) for (const x of d.data as { dia: string }[]) diasMandados.current.add(x.dia)
-      if (d.data)
-        setDias(
-          juntarDias(
-            (d.data as { dia: string }[]).map((x) => x.dia),
-            antes.d,
-            depois.d
-          )
-        )
-      else if (!copia) setDias(juntarDias(antes.d, depois.d))
+      if (d.data || !copia) {
+        const daNuvem = d.data ? (d.data as { dia: string }[]).map((x) => x.dia) : []
+        setDias((atual) => juntarDias(daNuvem, antes.d, depois.d, atual))
+      }
       if (o.data) setDispensadas((o.data.causas_dispensadas as string[] | undefined) ?? [])
       setCarregado(true)
     })()
