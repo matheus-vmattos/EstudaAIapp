@@ -9,6 +9,7 @@ import {
   type ResultadoDoEnvio
 } from '@estudaai/core/bancoCompartilhado'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { lerLacunaGuardada, QUESTOES_DA_LACUNA, type LacunaGuardada } from '@estudaai/core/lacuna'
 import {
   conferirChegada,
   lerChegada,
@@ -95,6 +96,8 @@ interface ValorDoGerar {
   denunciar: (q: QuestaoDoBanco, motivo: MotivoDaDenuncia) => Promise<boolean>
   /** Perfil: as geradas entram em teste no banco? null enquanto carrega */
   compartilha: boolean | null
+  /** o treino da lacuna que chegou (a aula e as questões), até treinar */
+  lacuna: LacunaGuardada | null
   mudarCompartilha: (sim: boolean) => Promise<boolean>
 }
 
@@ -126,6 +129,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   // aberto pelo Compartilhar: a resposta espera os pedidos saírem do aparelho
   const [carregado, setCarregado] = useState(false)
   const [naFila, setNaFila] = useState<string | null>(null)
+  const [lacuna, setLacuna] = useState<LacunaGuardada | null>(null)
 
   const chavePendentes = `pedidos:${objetivoId}`
   const chaveMinhas = `minhas:${objetivoId}`
@@ -134,15 +138,18 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     if (!objetivoId) return
     let vale = true
     setCarregado(false)
+    setLacuna(null)
     void (async () => {
       try {
-        const [p, m] = await Promise.all([
+        const [p, m, l] = await Promise.all([
           AsyncStorage.getItem(`pedidos:${objetivoId}`),
-          AsyncStorage.getItem(`minhas:${objetivoId}`)
+          AsyncStorage.getItem(`minhas:${objetivoId}`),
+          AsyncStorage.getItem(`lacuna:${objetivoId}`)
         ])
         if (!vale) return
         setPendentes(p ? (JSON.parse(p) as PedidoParaIa[]) : [])
         setMinhas(m ? (JSON.parse(m) as string[]) : [])
+        setLacuna(lerLacunaGuardada(l))
       } catch {
         // sem nada guardado
       }
@@ -332,6 +339,45 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
       setMinhas(novasMinhas)
       void AsyncStorage.setItem(chaveMinhas, JSON.stringify(novasMinhas)).catch(() => undefined)
 
+      // treino da lacuna: a aula e as questões (as do banco que já testavam o
+      // engano + as que chegaram) ficam guardadas até ele treinar
+      if (pedido.lacuna) {
+        const nova: LacunaGuardada = {
+          pedidoId: pedido.id,
+          materia: pedido.materia,
+          assunto: pedido.lacuna.assunto,
+          engano: pedido.lacuna.engano,
+          aula: lido.chegada.aula ?? null,
+          questoes: [...new Set([...pedido.lacuna.doBanco, ...guardadas.map((q) => q.id)])].slice(
+            0,
+            QUESTOES_DA_LACUNA
+          ),
+          criadaEm: new Date().toISOString()
+        }
+        if (!nova.aula && !nova.questoes.length) {
+          setRecebido({
+            estado: 'erro',
+            erro: 'A resposta veio sem a aula e sem questões. Copie a resposta inteira da IA e cole de novo.'
+          })
+          return
+        }
+        setLacuna(nova)
+        void AsyncStorage.setItem(`lacuna:${objetivo.id}`, JSON.stringify(nova)).catch(
+          () => undefined
+        )
+        guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
+        setRecebido({
+          estado: 'pronto',
+          pedido,
+          vieram: lido.chegada.prontas.length + lido.chegada.fora.length,
+          cortada: lido.chegada.cortada,
+          guardadas,
+          fora,
+          faltam: null
+        })
+        return
+      }
+
       // o que ainda falta, contando só as que o banco aceitou
       const depois = conferirChegada(
         {
@@ -436,7 +482,8 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     eMinha,
     denunciar,
     compartilha,
-    mudarCompartilha
+    mudarCompartilha,
+    lacuna
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

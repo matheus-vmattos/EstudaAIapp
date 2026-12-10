@@ -57,10 +57,21 @@ export function questoesDoArquivo(arquivo: string, json: unknown): QuestaoDoBanc
       comentarios: (bruta.comentarios as Record<string, string> | undefined) ?? undefined,
       conceito: texto('conceito'),
       topico: texto('topico'),
-      habilidade: texto('habilidade')
+      habilidade: texto('habilidade'),
+      enganos: enganosDoArquivo(bruta.enganos, bruta.gabarito)
     })
   })
   return saida
+}
+
+/** o propósito de cada letra errada, quando o conteúdo traz (`enganos`) */
+function enganosDoArquivo(e: unknown, gabarito: string): Record<string, string> | undefined {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return undefined
+  const saida: Record<string, string> = {}
+  for (const [l, t] of Object.entries(e as Record<string, unknown>))
+    if (LETRAS.includes(l) && l !== gabarito && typeof t === 'string' && t.trim())
+      saida[l] = t.trim()
+  return Object.keys(saida).length ? saida : undefined
 }
 
 /** junta os arquivos; a mesma questão em dois arquivos (ex.: a prova e um

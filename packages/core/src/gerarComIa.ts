@@ -8,6 +8,7 @@
 import { chaveDeTexto, formatoDaBanca, type FormatoNoBanco } from './bancoCompartilhado'
 import { consertarJsonCopiado, HABILIDADES, lerQuestao } from './questoes'
 import { dobrarBarrasDoLatex } from './formulas'
+import { lerAula, textoDoPedidoDaLacuna, type AulaDaLacuna, type PedidoDaLacuna } from './lacuna'
 import { limparTrilha, textoDoPedidoLivre, type NivelLivre } from './livre'
 import type { Nivel, Questao } from './tipos'
 
@@ -44,6 +45,8 @@ export interface PedidoParaIa {
     /** a trilha que acabou (para a nova continuar dela) */
     depoisDe?: string[]
   }
+  /** treino da lacuna: a aula do engano + as questões que faltam */
+  lacuna?: PedidoDaLacuna
 }
 
 /** Os itens do conteúdo de uma matéria, inteiros (o que vai no pedido) */
@@ -120,6 +123,7 @@ const ESTILO_DA_BANCA: Record<string, string> = {
 /** O texto que o aluno cola na IA */
 export function textoDoPedido(p: PedidoParaIa): string {
   if (p.livre) return textoDoPedidoLivre(p, HABILIDADES)
+  if (p.lacuna) return textoDoPedidoDaLacuna(p, HABILIDADES)
   const total = totalDoPedido(p)
   const multipla = p.formato === 'multipla'
   const banca = p.banca ? `da banca ${p.banca}` : 'de concurso público'
@@ -161,7 +165,7 @@ Cada questão precisa de:
 - enunciado, alternativas e gabarito;
 - resolucao: o porquê do gabarito em 2 a 4 frases (a regra, o artigo ou a conta, uma etapa por linha); nunca só "a resposta é D";
 - comentarios: para cada opção (${letras}), 1 frase dizendo por que está certa ou errada;
-- enganos: para cada opção ERRADA, o engano de quem a marca, em até 12 palavras (ex.: "aplicou juros simples onde eram compostos");
+- enganos: para cada opção ERRADA, o propósito dela: o engano de quem a marca, em até 8 palavras (ex.: "aplicou juros simples onde eram compostos"); o mesmo engano, sempre com o mesmo texto; opção errada que não testa um engano claro fica de fora (não invente);
 - conceito: 2 a 3 frases com a regra que a questão cobra;
 - habilidade: uma destas: ${HABILIDADES.join('; ')}.
 
@@ -205,6 +209,8 @@ export interface Chegada {
   cortada: boolean
   /** a trilha de etapas (só no pedido de objetivo livre que pediu) */
   trilha?: string[] | null
+  /** a aula do treino da lacuna (só no pedido da lacuna) */
+  aula?: AulaDaLacuna | null
 }
 
 const CAMPO = (nome: string): RegExp =>
@@ -261,7 +267,9 @@ export function lerChegada(
   texto: string
 ): { ok: true; chegada: Chegada } | { ok: false; erro: string } {
   const lista = objetosDaLista(texto)
-  if (!lista || !lista.objetos.length) {
+  const aula = lerAula(texto)
+  // o treino da lacuna pode vir só com a aula (o banco já tinha as questões)
+  if (!lista || (!lista.objetos.length && !aula)) {
     return { ok: false, erro: 'Não achei as questões na resposta. Copie a resposta inteira da IA.' }
   }
   const prontas: Chegada['prontas'] = []
@@ -295,7 +303,8 @@ export function lerChegada(
       prontas,
       fora,
       cortada: lista.cortada,
-      trilha: trilhaDaResposta(texto)
+      trilha: trilhaDaResposta(texto),
+      aula
     }
   }
 }
@@ -452,4 +461,5 @@ export function sessoesDe(prontas: number, por = 10): string {
 /** A resposta parece questões geradas pelo pedido do app? (para saber, no
  *  Compartilhar, se é questão ou link) */
 export const pareceChegada = (texto: string): boolean =>
-  /["“”]questoes["“”]\s*:\s*\[/.test(texto) && /["“”]gabarito["“”]\s*:/.test(texto)
+  /["“”]questoes["“”]\s*:\s*\[/.test(texto) &&
+  (/["“”]gabarito["“”]\s*:/.test(texto) || /["“”]aula["“”]\s*:\s*\{/.test(texto))
