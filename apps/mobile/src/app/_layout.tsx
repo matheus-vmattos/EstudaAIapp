@@ -5,8 +5,9 @@ import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import { ehCrianca } from '@estudaai/core/exercicios'
 import { useFonts } from 'expo-font'
-import { Stack } from 'expo-router'
+import { Stack, useRouter, type Href } from 'expo-router'
 import { ShareIntentProvider } from 'expo-share-intent'
+import { useEffect } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
 import { ErroGeral } from '../componentes/ErroGeral'
@@ -17,7 +18,7 @@ import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
 import { ExerciciosProvider } from '../dados/Exercicios'
 import { FilaProvider } from '../dados/Fila'
-import { GerarProvider } from '../dados/Gerar'
+import { GerarProvider, useGerar } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
@@ -26,6 +27,7 @@ import { TemaProvider, useTema } from '../tema/TemaProvider'
  *  troca de tela sozinho. */
 function Pilha(): React.JSX.Element {
   const { t } = useTema()
+  useLacunaQueChegou()
   const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
   const destino = !sessao ? '/entrar' : !objetivo ? '/cadastro' : '/'
   // conta de criança: letra maior em todo o app
@@ -46,6 +48,8 @@ function Pilha(): React.JSX.Element {
         <Stack.Protected guard={!!sessao && !!objetivo} redirectTo={destino}>
           <Stack.Screen name="(abas)" />
           <Stack.Screen name="estudar" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="resultado" />
+          <Stack.Screen name="lacuna" />
           <Stack.Screen name="revisar" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="anotacoes/[materia]" />
           <Stack.Screen name="nota/[id]" />
@@ -78,6 +82,18 @@ function Pilha(): React.JSX.Element {
       ) : null}
     </EscalaDoTexto.Provider>
   )
+}
+
+/** a resposta da IA ao treino da lacuna (pelo Colar ou pelo Compartilhar)
+ *  abre a tela da lacuna, em vez da folha "Chegaram" de Questões */
+function useLacunaQueChegou(): void {
+  const router = useRouter()
+  const { recebido, fecharRecebido } = useGerar()
+  useEffect(() => {
+    if (recebido?.estado !== 'pronto' || !recebido.pedido.lacuna) return
+    fecharRecebido()
+    router.navigate('/lacuna' as Href)
+  }, [recebido, fecharRecebido, router])
 }
 
 // uma tela que quebra mostra o erro em vez de ficar branca

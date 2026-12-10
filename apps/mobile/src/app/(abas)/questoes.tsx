@@ -302,7 +302,9 @@ function QuestoesDoEdital(): React.JSX.Element {
       </Modal>
 
       <Modal
-        visible={!!gerar.recebido}
+        visible={
+          !!gerar.recebido && !(gerar.recebido.estado === 'pronto' && gerar.recebido.pedido.lacuna)
+        }
         transparent
         animationType="fade"
         onRequestClose={gerar.fecharRecebido}

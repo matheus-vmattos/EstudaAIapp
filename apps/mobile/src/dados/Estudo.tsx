@@ -49,6 +49,15 @@ export interface SessaoDeEstudo {
   prova?: { minutos: number | null }
 }
 
+/** A sessão que acabou, para a tela de Resultado */
+export interface FimDaSessao {
+  titulo: string
+  questoes: QuestaoDoBanco[]
+  /** a letra de cada questão que valeu (conferida ou entregue); null: em branco */
+  marcadas: (string | null)[]
+  segundos: number
+}
+
 interface ValorDoEstudo {
   /** null enquanto carrega; [] se o objetivo não tem banco */
   banco: QuestaoDoBanco[] | null
@@ -68,6 +77,9 @@ interface ValorDoEstudo {
   marcarDia: () => Promise<void>
   sessao: SessaoDeEstudo | null
   abrir: (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => void
+  /** a última sessão que terminou (só na memória) */
+  fim: FimDaSessao | null
+  terminar: (f: FimDaSessao) => void
 }
 
 const Contexto = createContext<ValorDoEstudo | null>(null)
@@ -109,6 +121,7 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
   const [dias, setDias] = useState<string[]>([])
   const [dispensadas, setDispensadas] = useState<string[]>([])
   const [sessao, setSessao] = useState<SessaoDeEstudo | null>(null)
+  const [fim, setFim] = useState<FimDaSessao | null>(null)
   const [vez, setVez] = useState(0)
   const objetivoId = objetivo?.id
 
@@ -409,7 +422,9 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     retirar,
     marcarDia,
     sessao,
-    abrir
+    abrir,
+    fim,
+    terminar: setFim
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }
