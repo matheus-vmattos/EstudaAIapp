@@ -55,6 +55,20 @@ describe('resultado da sessão', () => {
     expect(r.assuntos[0].erros[0]).toMatchObject({ n: 2, marcada: 'C', gabarito: 'B' })
   })
 
+  it('simulado entregue: em branco conta como erro, sem engano', () => {
+    const qs = [
+      q('Média', 'A', { B: VARIANCIA }),
+      ...Array.from({ length: 9 }, () => q('Média', 'B', { C: VARIANCIA }))
+    ]
+    const marcadas = ['A', ...Array(9).fill(null)]
+    const r = resultadoDaSessao(qs, marcadas, true)
+    expect([r.certas, r.total]).toEqual([1, 10])
+    expect(r.resumo).not.toBe('Acertou todas.')
+    expect(r.padrao).toBeNull()
+    expect(linhaDoErro(r.assuntos[0].erros[0])).toMatch(/^em branco · era B/)
+    expect(resultadoDaSessao([q('Média', 'A')], [null], true).total).toBe(1)
+  })
+
   it('sem tópico, o assunto é a matéria', () => {
     const r = resultadoDaSessao([q('', 'A')], ['B'])
     expect(r.assuntos[0].nome).toBe('Estatística')

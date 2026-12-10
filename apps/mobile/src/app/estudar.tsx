@@ -214,13 +214,14 @@ function Sessao(): React.JSX.Element {
   // terminou com alguma respondida: vai para o Resultado (no lugar desta tela)
   const terminar = (): void => {
     const valeram = marcadas.map((m, k) => (conferidas[k] ? m : null))
-    if (!valeram.some(Boolean)) return sair()
+    if (!valeram.some(Boolean) && !(prova && entregue)) return sair()
     leitor.parar()
     terminarSessao({
       titulo: sessao!.titulo,
       questoes,
       marcadas: valeram,
-      segundos: Math.round(decorrido / 1000)
+      segundos: Math.round(decorrido / 1000),
+      brancoConta: !!prova && entregue
     })
     router.replace('/resultado' as Href)
   }

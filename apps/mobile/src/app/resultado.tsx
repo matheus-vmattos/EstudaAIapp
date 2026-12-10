@@ -35,7 +35,7 @@ function Placar(): React.JSX.Element {
   const gerar = useGerar()
   const { objetivo } = useSessao()
   const fim = estudo.fim!
-  const r = useMemo(() => resultadoDaSessao(fim.questoes, fim.marcadas), [fim])
+  const r = useMemo(() => resultadoDaSessao(fim.questoes, fim.marcadas, fim.brancoConta), [fim])
   const [aberto, setAberto] = useState<string | null>(
     () => r.assuntos.find((a) => a.erros.length)?.nome ?? null
   )

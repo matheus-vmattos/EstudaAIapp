@@ -34,6 +34,7 @@ export interface ErroNaSessao {
   materia: string
   assunto: string
   enunciado: string
+  /** '' quando ficou em branco (simulado) */
   marcada: string
   gabarito: string
   /** o texto da alternativa marcada e o da certa */
@@ -64,7 +65,7 @@ export interface PadraoDeErro {
 
 export interface ResultadoDaSessao {
   certas: number
-  /** as respondidas (em branco não entra) */
+  /** as respondidas; no simulado entregue, todas (em branco conta como erro) */
   total: number
   assuntos: AssuntoNoResultado[]
   padrao: PadraoDeErro | null
@@ -82,7 +83,9 @@ const juntar = (nomes: string[]): string =>
 /** marcadas[k]: a letra da questão k, ou null se ficou sem resposta */
 export function resultadoDaSessao(
   questoes: QuestaoDoBanco[],
-  marcadas: (string | null)[]
+  marcadas: (string | null)[],
+  /** simulado entregue: em branco conta como erro (como no placar da prova) */
+  brancoConta = false
 ): ResultadoDaSessao {
   const porNome = new Map<string, AssuntoNoResultado>()
   const erros: ErroNaSessao[] = []
@@ -90,30 +93,30 @@ export function resultadoDaSessao(
   let total = 0
   questoes.forEach((q, k) => {
     const m = marcadas[k]
-    if (!m) return
+    if (!m && !brancoConta) return
     total++
     const nome = assuntoDe(q)
     const a = porNome.get(nome) ?? { nome, certas: 0, total: 0, erros: [] }
     porNome.set(nome, a)
     a.total++
-    if (m === q.gabarito) {
+    if (m && m === q.gabarito) {
       a.certas++
       certas++
       return
     }
-    const engano = q.enganos?.[m]?.trim() || null
+    const engano = m ? q.enganos?.[m]?.trim() || null : null
     const e: ErroNaSessao = {
       n: k + 1,
       questaoId: q.id,
       materia: q.materia,
       assunto: nome,
       enunciado: q.enunciado,
-      marcada: m,
+      marcada: m ?? '',
       gabarito: q.gabarito,
-      marcou: textoDa(q, m),
+      marcou: m ? textoDa(q, m) : '',
       era: textoDa(q, q.gabarito),
       engano,
-      comentario: q.comentarios?.[m]?.trim() || null
+      comentario: m ? q.comentarios?.[m]?.trim() || null : null
     }
     a.erros.push(e)
     erros.push(e)
@@ -176,6 +179,7 @@ export function fraseDoPadrao(p: PadraoDeErro): string {
 /** "marcou 16 (parou na variância) · era 4" */
 export function linhaDoErro(e: ErroNaSessao, max = 36): string {
   const curto = (t: string): string => (t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t)
+  if (!e.marcada) return `em branco · era ${curto(e.era)}`
   return `marcou ${curto(e.marcou)}${e.engano ? ` (${e.engano})` : ''} · era ${curto(e.era)}`
 }
 

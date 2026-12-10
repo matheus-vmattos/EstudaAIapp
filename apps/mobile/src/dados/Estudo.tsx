@@ -56,6 +56,8 @@ export interface FimDaSessao {
   /** a letra de cada questão que valeu (conferida ou entregue); null: em branco */
   marcadas: (string | null)[]
   segundos: number
+  /** simulado: em branco conta como erro */
+  brancoConta?: boolean
 }
 
 interface ValorDoEstudo {
