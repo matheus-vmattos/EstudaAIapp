@@ -178,8 +178,15 @@ describe('nota e sequência', () => {
       ...vendas,
       ...mf.slice(0, 3).map((q) => responder(q, true))
     ]
-    // erra tudo em Bancários (25%), acerta o resto: o geral (6 de 9) vale para as não medidas
-    expect(notaEstimada(edital, metade)).toBe(5.8)
+    // erra tudo em Bancários (25%), acerta Vendas (17%) e MF (8%): só as
+    // medidas contam (25 de 50 pontos medidos), as outras não herdam o acerto
+    expect(notaEstimada(edital, metade)).toBe(5)
+    // refazer certo depois de ver o gabarito não apaga o erro da nota
+    const refeitas = bancarios(true, 3).map((r) => ({
+      ...r,
+      quando: r.quando.replace('2026-12-02', '2026-12-03')
+    }))
+    expect(notaEstimada(edital, [...metade, ...refeitas])).toBe(7.5)
   })
 
   it('sequência conta até hoje, ou até ontem se hoje ainda não estudou', () => {

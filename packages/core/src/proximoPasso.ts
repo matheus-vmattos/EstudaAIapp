@@ -68,6 +68,20 @@ function somar(
   return m
 }
 
+/** quantas respostas recentes de cada matéria contam no acerto (como no app
+ *  do computador): o que você sabe hoje, não o do primeiro dia */
+export const RECENTES = 40
+
+/** As respostas recentes da matéria, contando cada tentativa: refazer certo
+ *  depois de ver o gabarito não apaga o erro da conta do acerto (apaga só da
+ *  lista do que refazer). */
+export function recentesDaMateria(respostas: Resposta[], materia: string): Resposta[] {
+  return respostas
+    .filter((r) => mesmo(r.materia, materia))
+    .sort((a, b) => b.quando.localeCompare(a.quando))
+    .slice(0, RECENTES)
+}
+
 export const desempenhoPorTopico = (respostas: Resposta[]): Record<string, Desempenho> =>
   Object.fromEntries(somar(ultimas(respostas).values(), (r) => r.topico))
 
@@ -248,21 +262,21 @@ export function passoDaCausa(
 /** nota de 0 a 10 pelo acerto em cada matéria (a última resposta de cada
  *  questão). Matéria sem medida usa o acerto geral. null enquanto as
  *  matérias medidas (3+ respostas) não somam metade da nota: cedo demais. */
+/** A nota (0–10) como a banca calcula (cada prova de 0 a 10, ponderada pelo
+ *  peso), só com as matérias medidas, como no app do computador. Cada
+ *  tentativa conta (refazer certo não apaga o erro) e matéria não medida não
+ *  entra com o acerto das outras. Sem medir metade da nota, não há número. */
 export function notaEstimada(edital: PacoteDeEdital, respostas: Resposta[]): number | null {
-  const ult = [...ultimas(respostas).values()]
-  if (!ult.length) return null
-  const geral = ult.filter((r) => r.certa).length / ult.length
-  const porMateria = somar(ult, (r) => r.materia)
   const fracoes = fracaoDaNota(edital)
-  let nota = 0
+  let pontos = 0
   let medida = 0
   edital.materias.forEach((m, i) => {
-    const d = [...porMateria.entries()].find(([k]) => mesmo(k, m.nome))?.[1]
-    const vale = d && d.total >= MIN_PARA_MEDIR
-    if (vale) medida += fracoes[i]
-    nota += fracoes[i] * (vale ? d.certas / d.total : geral)
+    const r = recentesDaMateria(respostas, m.nome)
+    if (r.length < MIN_PARA_MEDIR) return
+    medida += fracoes[i]
+    pontos += fracoes[i] * (r.filter((x) => x.certa).length / r.length)
   })
-  return medida < 0.5 ? null : Math.round(nota * 100) / 10
+  return medida < 0.5 ? null : Math.round((pontos / medida) * 100) / 10
 }
 
 /** "2026-12-04" no fuso do aparelho */
