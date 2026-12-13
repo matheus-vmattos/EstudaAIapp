@@ -5,7 +5,14 @@
 import type { QuestaoDoBanco } from './banco'
 import type { PacoteDeEdital } from './edital'
 import { fracaoDaNota } from './plano'
-import { MINUTOS_POR_QUESTAO, nomeCurto, ultimas, type Passo, type Resposta } from './proximoPasso'
+import {
+  MINUTOS_POR_QUESTAO,
+  nomeCurto,
+  recentesDaMateria,
+  ultimas,
+  type Passo,
+  type Resposta
+} from './proximoPasso'
 import { semAcento } from './texto'
 
 /** respostas para a matéria contar como medida (o mesmo da nota estimada) */
@@ -85,7 +92,9 @@ export function materiasDaAba(
     .map((m, i) => {
       const daMateria = banco.filter((q) => mesmo(q.materia, m.nome))
       const respondidas = [...ult.values()].filter((r) => mesmo(r.materia, m.nome))
-      const certas = respondidas.filter((r) => r.certa).length
+      // o acerto conta cada tentativa (refazer certo não apaga o erro)
+      const recentes = recentesDaMateria(respostas, m.nome)
+      const certas = recentes.filter((r) => r.certa).length
       const erros = respondidas
         .filter((r) => !r.certa && doBanco.has(r.questaoId))
         .sort((a, b) => b.quando.localeCompare(a.quando))
@@ -96,7 +105,7 @@ export function materiasDaAba(
         peso: m.peso,
         fracao: fracoes[i],
         pontos: notaDe0a10 ? Math.round(fracoes[i] * 1000) / 100 : null,
-        acerto: respondidas.length >= MIN_PARA_MEDIR ? certas / respondidas.length : null,
+        acerto: recentes.length >= MIN_PARA_MEDIR ? certas / recentes.length : null,
         feitas: respondidas.length,
         erros,
         livres: ordemDeTreino(

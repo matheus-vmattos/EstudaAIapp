@@ -58,11 +58,12 @@ describe('materiasDaAba', () => {
     expect(materiasDaAba(BANCO, [], edital, false)[0].pontos).toBeNull()
   })
 
-  it('acerto pela última resposta; erro refeito certo sai dos erros', () => {
+  it('acerto conta cada tentativa; erro refeito certo sai dos erros', () => {
     const [q1, q2, q3, q4] = de('Português')
     const rs = [resp(q1, false), resp(q2, false), resp(q3, true), resp(q4, true), resp(q1, true)]
     const pt = materiasDaAba(BANCO, rs, edital, true).find((m) => m.nome === 'Português')!
-    expect(pt.acerto).toBe(0.75)
+    // 3 certas em 5 tentativas: refazer q1 certo não apaga o erro do acerto
+    expect(pt.acerto).toBe(0.6)
     expect(pt.feitas).toBe(4)
     expect(pt.erros.map((q) => q.id)).toEqual([q2.id])
     expect(pt.livres).toHaveLength(16)
