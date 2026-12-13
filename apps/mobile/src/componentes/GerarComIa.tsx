@@ -12,6 +12,7 @@ import {
   type NivelDoPedido,
   type PedidoParaIa
 } from '@estudaai/core/gerarComIa'
+import { descricaoDaLacuna } from '@estudaai/core/lacuna'
 import { NIVEIS_LIVRES, pedidoLivre, type PerfilLivre } from '@estudaai/core/livre'
 import * as Linking from 'expo-linking'
 import { useState } from 'react'
@@ -143,6 +144,7 @@ function Cabeca({ materia }: { materia: string }): React.JSX.Element {
 }
 
 const descricaoDoPedido = (p: PedidoParaIa): string => {
+  if (p.lacuna) return descricaoDaLacuna(p)
   const n = totalDoPedido(p)
   if (p.livre)
     return `O pedido leva: ${p.livre.pedirTrilha ? `a trilha de ${p.materia} e ` : ''}${n} questões${
@@ -357,7 +359,7 @@ export function FolhaLivre({
 }
 
 /** Pedido copiado: abrir a IA, colar, voltar com a resposta */
-function Enviado({
+export function Enviado({
   pedido,
   colar
 }: {

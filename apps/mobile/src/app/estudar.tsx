@@ -1,5 +1,5 @@
 import { falasDaQuestao, falasDaResolucao } from '@estudaai/core/falar'
-import { Redirect, useRouter } from 'expo-router'
+import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
@@ -51,7 +51,7 @@ type Lendo = 'questao' | 'resolucao'
 function Sessao(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
-  const { sessao, responder } = useEstudo()
+  const { sessao, responder, terminar: terminarSessao } = useEstudo()
   const questoes = sessao!.questoes
   const leitor = useLeitor()
   const [i, setI] = useState(0)
@@ -209,6 +209,21 @@ function Sessao(): React.JSX.Element {
     leitor.parar()
     if (router.canGoBack()) router.back()
     else router.replace('/')
+  }
+
+  // terminou com alguma respondida: vai para o Resultado (no lugar desta tela)
+  const terminar = (): void => {
+    const valeram = marcadas.map((m, k) => (conferidas[k] ? m : null))
+    if (!valeram.some(Boolean) && !(prova && entregue)) return sair()
+    leitor.parar()
+    terminarSessao({
+      titulo: sessao!.titulo,
+      questoes,
+      marcadas: valeram,
+      segundos: Math.round(decorrido / 1000),
+      brancoConta: !!prova && entregue
+    })
+    router.replace('/resultado' as Href)
   }
 
   // no simulado conta o que foi marcado; no treino, o que foi conferido
@@ -611,7 +626,7 @@ function Sessao(): React.JSX.Element {
                 titulo="Terminar sessão"
                 aoTocar={() => {
                   setMapa(false)
-                  sair()
+                  terminar()
                 }}
               />
             )}

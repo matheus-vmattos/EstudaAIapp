@@ -13,7 +13,8 @@ export const DA_CONTA = [
   'estudo:',
   'revisoes:',
   'fila:',
-  'exercicios:'
+  'exercicios:',
+  'lacuna:'
 ] as const
 /** só existem no aparelho: saem apenas quando a conta é apagada, e só os
  *  dos objetivos dela (outra conta no mesmo aparelho guarda os seus) */
