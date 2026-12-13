@@ -23,7 +23,8 @@ function Aula(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
   const estudo = useEstudo()
-  const l = useGerar().lacuna!
+  const gerar = useGerar()
+  const l = gerar.lacuna!
   const a = l.aula
   const [escolha, setEscolha] = useState<string | null>(null)
   // só as que o aparelho tem (as do banco e as que chegaram)
@@ -38,6 +39,7 @@ function Aula(): React.JSX.Element {
   }
 
   const comecar = (): void => {
+    gerar.comecouLacuna()
     estudo.abrir(
       { motivo: 'lacunas', titulo: `Lacuna · ${l.assunto}`, detalhe: '', questoes },
       false

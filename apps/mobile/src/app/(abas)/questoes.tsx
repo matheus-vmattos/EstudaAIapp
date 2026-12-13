@@ -15,7 +15,7 @@ import type { PacoteDeEdital } from '@estudaai/core/edital'
 import { passoLivre, perfilDoEdital } from '@estudaai/core/livre'
 import { notaEstimada, type Passo } from '@estudaai/core/proximoPasso'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useRouter } from 'expo-router'
+import { useRouter, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { QuestoesDaEscola } from '../../componentes/Exercicios'
@@ -101,6 +101,27 @@ function QuestoesDoEdital(): React.JSX.Element {
           {[objetivo?.titulo, objetivo?.banca].filter(Boolean).join(' · ')}
         </Numero>
       </View>
+
+      {gerar.lacuna && !gerar.lacuna.iniciada ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sua lacuna está pronta: ${gerar.lacuna.assunto}. Abrir`}
+          onPress={() => router.push('/lacuna' as Href)}
+          style={[estilos.lacuna, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}
+        >
+          <Icone nome="bussola" cor={t.ambar} tamanho={18} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Texto style={{ fontFamily: FONTES.textoMedio }}>Sua lacuna está pronta</Texto>
+            <Texto tom="medio" numberOfLines={1} style={{ fontSize: 13 }}>
+              {gerar.lacuna.assunto} · aula de 5 min
+              {gerar.lacuna.questoes.length
+                ? ` + ${gerar.lacuna.questoes.length} ${gerar.lacuna.questoes.length === 1 ? 'questão' : 'questões'}`
+                : ''}
+            </Texto>
+          </View>
+          <Icone nome="seguir" cor={t.fraco} tamanho={18} />
+        </Pressable>
+      ) : null}
 
       {!estudo.temBanco && perfil ? (
         <View style={{ gap: 12 }}>
@@ -600,6 +621,16 @@ function BotaoGerar({ aoTocar }: { aoTocar: () => void }): React.JSX.Element {
 }
 
 const estilos = StyleSheet.create({
+  lacuna: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RAIO.medio,
+    borderWidth: 1
+  },
   topo: {
     flexDirection: 'row',
     alignItems: 'center',

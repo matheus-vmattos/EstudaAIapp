@@ -98,6 +98,8 @@ interface ValorDoGerar {
   compartilha: boolean | null
   /** o treino da lacuna que chegou (a aula e as questões), até treinar */
   lacuna: LacunaGuardada | null
+  /** começou o treino da lacuna: some o aviso da aba Questões */
+  comecouLacuna: () => void
   mudarCompartilha: (sim: boolean) => Promise<boolean>
 }
 
@@ -473,6 +475,13 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     [usuario, compartilha]
   )
 
+  const comecouLacuna = useCallback((): void => {
+    if (!lacuna || lacuna.iniciada || !objetivo) return
+    const l = { ...lacuna, iniciada: true }
+    setLacuna(l)
+    void AsyncStorage.setItem(`lacuna:${objetivo.id}`, JSON.stringify(l)).catch(() => undefined)
+  }, [lacuna, objetivo])
+
   const valor: ValorDoGerar = {
     pedir,
     receber,
@@ -483,7 +492,8 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     denunciar,
     compartilha,
     mudarCompartilha,
-    lacuna
+    lacuna,
+    comecouLacuna
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

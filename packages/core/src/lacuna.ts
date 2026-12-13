@@ -466,6 +466,8 @@ export interface LacunaGuardada {
   /** ids do banco, na ordem do treino */
   questoes: string[]
   criadaEm: string
+  /** começou o treino: sai da aba Questões (a tela continua abrindo) */
+  iniciada?: boolean
 }
 
 export function lerLacunaGuardada(t: string | null): LacunaGuardada | null {
