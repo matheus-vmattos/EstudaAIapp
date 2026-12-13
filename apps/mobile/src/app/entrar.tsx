@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { Campo, Link } from '../componentes/Formulario'
 import { Icone } from '../componentes/Icone'
@@ -25,6 +25,22 @@ export default function Entrar(): React.JSX.Element {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+
+  // do e-mail volta para a escolha (Google ou e-mail): pelo botão do topo e
+  // pelo voltar do Android, que antes fechava o app
+  const voltar = (): void => {
+    setErro(null)
+    setAviso(null)
+    setModo('inicio')
+  }
+  useEffect(() => {
+    if (modo === 'inicio') return
+    const s = BackHandler.addEventListener('hardwareBackPress', () => {
+      voltar()
+      return true
+    })
+    return () => s.remove()
+  }, [modo])
 
   const emailOk = EMAIL.test(email.trim())
   const senhaOk = senha.length >= 8
@@ -55,7 +71,17 @@ export default function Entrar(): React.JSX.Element {
 
   return (
     <Tela abas={false}>
-      <View style={estilos.marca}>
+      {modo !== 'inicio' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Voltar"
+          onPress={voltar}
+          style={estilos.voltar}
+        >
+          <Icone nome="voltar" cor={t.texto} />
+        </Pressable>
+      ) : null}
+      <View style={[estilos.marca, modo !== 'inicio' && { paddingTop: 0 }]}>
         <View
           style={[estilos.selo, { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }]}
         >
@@ -153,7 +179,7 @@ export default function Entrar(): React.JSX.Element {
             {modo === 'criar' ? 'Já tenho conta · ' : 'Ainda não tenho conta · '}
             <Texto tom="destaque">{modo === 'criar' ? 'Entrar' : 'Criar conta'}</Texto>
           </Link>
-          <Link tom="fraco" aoTocar={() => setModo('inicio')}>
+          <Link tom="fraco" aoTocar={voltar}>
             Outras formas de entrar
           </Link>
         </View>
@@ -227,6 +253,13 @@ function Social({
 
 const estilos = StyleSheet.create({
   marca: { alignItems: 'center', gap: 12, paddingTop: 48 },
+  voltar: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -10
+  },
   selo: {
     width: 84,
     height: 84,

@@ -42,6 +42,9 @@ export function mensagemDeErro(e: AuthError | Error | null | undefined): string 
   const codigo = 'code' in e ? e.code : undefined
   if (typeof codigo === 'string' && MENSAGENS[codigo]) return MENSAGENS[codigo]
   if (/network|fetch/i.test(e.message)) return 'Sem conexão. Confira a internet.'
+  // 5xx: o servidor caiu (ex.: 526 do Supabase em 13/12); não é culpa de quem tenta
+  const status = 'status' in e ? Number(e.status) : 0
+  if (status >= 500) return 'O servidor está fora do ar agora. Tente de novo em alguns minutos.'
   return 'Não deu certo. Tente de novo.'
 }
 
