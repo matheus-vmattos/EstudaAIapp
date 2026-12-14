@@ -9,6 +9,7 @@ import {
   type ResultadoDoEnvio
 } from '@estudaai/core/bancoCompartilhado'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { ehOPedido } from '@estudaai/core/entrega'
 import { lerLacunaGuardada, QUESTOES_DA_LACUNA, type LacunaGuardada } from '@estudaai/core/lacuna'
 import {
   conferirChegada,
@@ -420,6 +421,13 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   const receber = useCallback(
     async (texto: string, opcoes?: { arquivoApagado?: boolean }) => {
       setArquivoApagado(!!opcoes?.arquivoApagado)
+      if (ehOPedido(texto)) {
+        setRecebido({
+          estado: 'erro',
+          erro: 'Isso é o pedido, não a resposta. Cole o pedido na sua IA e traga o que ela responder.'
+        })
+        return
+      }
       if (carregado && objetivo) return processar(texto)
       setRecebido({ estado: 'lendo' })
       setNaFila(texto)
@@ -471,6 +479,8 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
           if (!tem) return
           const texto = await Clipboard.getStringAsync().catch(() => '')
           const id = pedidoDoTexto(texto)
+          // ainda é o pedido que o app copiou (voltou sem copiar a resposta)
+          if (ehOPedido(texto)) return
           if (!id || !ids.includes(id) || lidaAgora.current === id || !pareceChegada(texto)) return
           lidaAgora.current = id
           await receber(texto)

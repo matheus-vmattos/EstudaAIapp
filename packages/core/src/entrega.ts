@@ -8,8 +8,17 @@ export const ARQUIVO_DA_RESPOSTA = 'estudaai-questoes.json'
 
 /** o fim do pedido, antes do formato; `oQue`: o que o aluno não pode ver
  *  (ex.: "as questões nem o gabarito") */
+/** a frase que todo pedido do app leva (de antes e de agora); a resposta da
+ *  IA, só JSON, não tem */
+const DO_PEDIDO = 'NÃO pode ver as respostas'
+
+/** O texto é o próprio pedido (ainda na área de transferência, ou colado por
+ *  engano), não a resposta: o exemplo do formato tem "pedido", "questoes" e
+ *  "gabarito", e passaria por resposta. */
+export const ehOPedido = (texto: string): boolean => texto.includes(DO_PEDIDO)
+
 export const comoEntregar = (oQue: string): string =>
-  `O estudante vai resolver depois e NÃO pode ver as respostas. Na conversa, não escreva ${oQue}.
+  `O estudante vai resolver depois e ${DO_PEDIDO}. Na conversa, não escreva ${oQue}.
 Entregue o JSON como um ARQUIVO para baixar, chamado ${ARQUIVO_DA_RESPOSTA}, e na conversa escreva só uma linha avisando que o arquivo está pronto.
 Se você não puder criar arquivos, responda SOMENTE com UM bloco de código json com o JSON inteiro numa linha só (sem quebras de linha), sem texto antes ou depois.
 O formato:`
