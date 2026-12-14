@@ -16,6 +16,7 @@ import {
   soltarQuadro,
   trocarLinha,
   type CorDoQuadro,
+  type LinhaDeConta,
   type Quadro
 } from '@estudaai/core/quadro'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -582,8 +583,9 @@ function NoTeclado({
   const daEdicao = useRef<Campo>(null)
   // onde as teclas de sinais escrevem: a linha nova ou a que está sendo corrigida
   const ativo = useRef<'novo' | 'edicao'>('novo')
-  // corrigindo uma linha já escrita
-  const [edicao, setEdicao] = useState<{ onde: number; texto: string } | null>(null)
+  // corrigindo uma linha já escrita. A linha é achada pelo objeto, não pela
+  // posição: apagar, desfazer ou limpar outra linha muda as posições
+  const [edicao, setEdicao] = useState<{ linha: LinhaDeConta; texto: string } | null>(null)
   const pendente = useRef(edicao)
   pendente.current = edicao
 
@@ -591,7 +593,10 @@ function NoTeclado({
     const e = pendente.current
     if (!e) return
     pendente.current = null
-    mudar((q) => trocarLinha(q, e.onde, e.texto))
+    mudar((q) => {
+      const onde = q.linhas.indexOf(e.linha)
+      return onde < 0 ? q : trocarLinha(q, onde, e.texto)
+    })
     setEdicao(null)
     ativo.current = 'novo'
   }
@@ -599,6 +604,18 @@ function NoTeclado({
   const guardarAoSair = useRef(guardarEdicao)
   guardarAoSair.current = guardarEdicao
   useEffect(() => () => guardarAoSair.current(), [])
+  // a borracha liga: a correção em curso é guardada antes
+  useEffect(() => {
+    if (apagando) guardarAoSair.current()
+  }, [apagando])
+  // a linha corrigida sumiu (desfazer, limpar): a correção não tem mais onde ir
+  useEffect(() => {
+    if (pendente.current && !quadro.linhas.includes(pendente.current.linha)) {
+      pendente.current = null
+      setEdicao(null)
+      ativo.current = 'novo'
+    }
+  }, [quadro.linhas])
 
   const guardar = (): void => {
     if (!texto.trim()) return
@@ -608,8 +625,8 @@ function NoTeclado({
   }
   const corrigir = (onde: number): void => {
     guardarEdicao()
-    const l = quadro.linhas[onde]
-    if (l) setEdicao({ onde, texto: l.texto })
+    const linha = quadro.linhas[onde]
+    if (linha) setEdicao({ linha, texto: linha.texto })
     ativo.current = 'edicao'
   }
   const inserir = (sinal: string): void =>
@@ -632,7 +649,7 @@ function NoTeclado({
           }}
         >
           {quadro.linhas.map((l, k) =>
-            edicao?.onde === k ? (
+            edicao?.linha === l ? (
               <View
                 key={k}
                 style={[
@@ -644,7 +661,7 @@ function NoTeclado({
                 <CampoDaLinha
                   ref={daEdicao}
                   valor={edicao.texto}
-                  mudar={(texto) => setEdicao({ onde: k, texto })}
+                  mudar={(texto) => setEdicao({ linha: l, texto })}
                   aoEnviar={guardarEdicao}
                   aoFocar={() => (ativo.current = 'edicao')}
                   cor={cores[l.cor]}
