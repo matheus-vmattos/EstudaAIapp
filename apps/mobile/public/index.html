@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <!-- viewport-fit=cover: o app vai até as bordas; o notch e a barra de
+         baixo ficam por conta do SafeAreaView -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
+    />
+    <title>%WEB_TITLE%</title>
+    <!-- Adicionar à Tela de Início: ícone, nome e tela cheia (iPhone e Android).
+         %BASE_URL% vira /EstudaAIapp no build do site (site.yml). -->
+    <link rel="manifest" href="%BASE_URL%/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="%BASE_URL%/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="EstudaAI" />
+    <!-- "default": barra do iPhone com texto legível nos dois temas -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#F7F7F4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0A1E" media="(prefers-color-scheme: dark)" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+        /* a cor do app enquanto carrega (sem clarão) */
+        background-color: #e6e7e5;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #03050a;
+        }
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>O EstudaAI precisa de JavaScript ligado.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
