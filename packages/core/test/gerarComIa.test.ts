@@ -14,6 +14,7 @@ import {
   sessoesDe,
   textoDoPedido,
   totalDoPedido,
+  pedidoDoTexto,
   type PedidoParaIa
 } from '../src/gerarComIa'
 
@@ -81,6 +82,13 @@ describe('o pedido', () => {
     expect(t).toContain('Estilo FCC')
     expect(t).toContain('sem LaTeX')
     expect(t).toContain('"enganos"')
+  })
+
+  it('pede a resposta como arquivo; sem arquivo, o bloco numa linha só', () => {
+    const t = textoDoPedido(pacote())
+    expect(t).toContain('ARQUIVO para baixar, chamado estudaai-questoes.json')
+    expect(t).toContain('numa linha só (sem quebras de linha)')
+    expect(t).toContain('não escreva as questões nem o gabarito.')
   })
 
   it('o rótulo curto do item', () => {
@@ -208,5 +216,16 @@ describe('a conferência', () => {
   it('sessões', () => {
     expect(sessoesDe(28)).toBe('dá para 2 sessões de 10')
     expect(sessoesDe(7)).toBe('dá para 1 sessão de 7')
+  })
+})
+
+describe('pedidoDoTexto', () => {
+  it('acha o id do pedido na resposta, com aspas curvas ou numa linha só', () => {
+    expect(pedidoDoTexto('{"pedido": "pmj3k9x0a1", "materia": "Português", "questoes": []}')).toBe(
+      'pmj3k9x0a1'
+    )
+    expect(pedidoDoTexto('{“pedido”:“p1”,“questoes”:[]}')).toBe('p1')
+    expect(pedidoDoTexto('Olá, tudo bem?')).toBeNull()
+    expect(pedidoDoTexto('{"pedido": "outra coisa"}')).toBeNull()
   })
 })

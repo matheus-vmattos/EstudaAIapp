@@ -3,6 +3,7 @@
  *  IA dela monta uma trilha de etapas (no primeiro pedido, junto com as 10
  *  primeiras questões) e cada etapa vira 10 questões. Acertou 8, avança. */
 
+import { comoEntregar } from './entrega'
 import type { QuestaoDoBanco } from './banco'
 import type { PacoteDeEdital } from './edital'
 import type { NivelDoPedido, PedidoParaIa } from './gerarComIa'
@@ -258,7 +259,7 @@ Gabaritos espalhados entre A e E, sem padrão; alternativas numéricas em ordem 
 
 Antes de entregar, confira CADA questão em silêncio e conserte o que falhar: resolva de novo sem olhar o gabarito (deu outra letra? corrija); só uma opção certa; refaça cada conta.
 
-O estudante vai resolver depois e NÃO pode ver as respostas. Na conversa, não escreva as questões nem o gabarito: responda SOMENTE com UM bloco de código json, sem texto antes ou depois, neste formato:
+${comoEntregar('as questões nem o gabarito')}
 {
   "pedido": "${p.id}",
   "materia": "${materia}",${l.pedirTrilha ? '\n  "trilha": ["...", "...", "..."],' : ''}

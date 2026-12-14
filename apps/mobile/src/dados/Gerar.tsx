@@ -9,11 +9,14 @@ import {
   type ResultadoDoEnvio
 } from '@estudaai/core/bancoCompartilhado'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
+import { ehOPedido } from '@estudaai/core/entrega'
 import { lerLacunaGuardada, QUESTOES_DA_LACUNA, type LacunaGuardada } from '@estudaai/core/lacuna'
 import {
   conferirChegada,
   lerChegada,
   nivelNoBanco,
+  pareceChegada,
+  pedidoDoTexto,
   pedidoDaChegada,
   pedidoDasQueFaltam,
   type Conferencia,
@@ -28,12 +31,14 @@ import {
   semPedirTrilha
 } from '@estudaai/core/livre'
 import * as Clipboard from 'expo-clipboard'
+import { AppState, Platform } from 'react-native'
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react'
@@ -86,7 +91,11 @@ export type Recebido =
 interface ValorDoGerar {
   /** copia o pedido e guarda à espera da resposta */
   pedir: (p: PedidoParaIa, texto: string) => Promise<boolean>
-  receber: (texto: string) => Promise<void>
+  receber: (texto: string, opcoes?: { arquivoApagado?: boolean }) => Promise<void>
+  /** mostra um aviso na folha "Chegaram" (ex.: o arquivo não abriu) */
+  avisar: (erro: string) => void
+  /** o que chegou veio num arquivo, e a cópia dele já foi apagada */
+  arquivoApagado: boolean
   /** lê a área de transferência e recebe */
   colar: () => Promise<void>
   recebido: Recebido | null
@@ -106,6 +115,8 @@ interface ValorDoGerar {
 const Contexto = createContext<ValorDoGerar | null>(null)
 
 const MAX_PENDENTES = 6
+/** ao voltar da IA, o app lê a resposta copiada sozinho por este tempo */
+const LER_SOZINHO_MS = 30 * 60 * 1000
 const LOTE = 60
 
 const MOTIVO_DO_BANCO: Record<string, string> = {
@@ -131,6 +142,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   // aberto pelo Compartilhar: a resposta espera os pedidos saírem do aparelho
   const [carregado, setCarregado] = useState(false)
   const [naFila, setNaFila] = useState<string | null>(null)
+  const [arquivoApagado, setArquivoApagado] = useState(false)
   const [lacuna, setLacuna] = useState<LacunaGuardada | null>(null)
 
   const chavePendentes = `pedidos:${objetivoId}`
@@ -407,7 +419,15 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   )
 
   const receber = useCallback(
-    async (texto: string) => {
+    async (texto: string, opcoes?: { arquivoApagado?: boolean }) => {
+      setArquivoApagado(!!opcoes?.arquivoApagado)
+      if (ehOPedido(texto)) {
+        setRecebido({
+          estado: 'erro',
+          erro: 'Isso é o pedido, não a resposta. Cole o pedido na sua IA e traga o que ela responder.'
+        })
+        return
+      }
       if (carregado && objetivo) return processar(texto)
       setRecebido({ estado: 'lendo' })
       setNaFila(texto)
@@ -437,6 +457,38 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     }
     await receber(texto)
   }, [receber])
+
+  // voltou da IA com a resposta copiada: lê sozinho, sem procurar o Colar.
+  // Só com pedido à espera e só se o que está copiado é a resposta dele
+  // (o "pedido" do JSON), para não ler a área de transferência à toa.
+  const lidaAgora = useRef<string | null>(null)
+  useEffect(() => {
+    // só os pedidos da última meia hora: com um pedido velho esquecido, abrir
+    // o app não fica lendo a área de transferência (o Android avisa a cada vez)
+    const recentes = pendentes.filter(
+      (p) => Date.now() - new Date(p.criadoEm).getTime() < LER_SOZINHO_MS
+    )
+    if (Platform.OS === 'web' || !recentes.length) return
+    const ids = recentes.map((p) => p.id)
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active') return
+      // o Android só deixa ler com o app em foco: espera a janela voltar
+      setTimeout(() => {
+        void (async () => {
+          const tem = await Clipboard.hasStringAsync().catch(() => false)
+          if (!tem) return
+          const texto = await Clipboard.getStringAsync().catch(() => '')
+          const id = pedidoDoTexto(texto)
+          // ainda é o pedido que o app copiou (voltou sem copiar a resposta)
+          if (ehOPedido(texto)) return
+          if (!id || !ids.includes(id) || lidaAgora.current === id || !pareceChegada(texto)) return
+          lidaAgora.current = id
+          await receber(texto)
+        })()
+      }, 400)
+    })
+    return () => sub.remove()
+  }, [pendentes, receber])
 
   const minhasSet = useMemo(() => new Set(minhas), [minhas])
   const eMinha = useCallback((id: string) => minhasSet.has(id), [minhasSet])
@@ -487,7 +539,15 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     receber,
     colar,
     recebido,
-    fecharRecebido: () => setRecebido(null),
+    fecharRecebido: () => {
+      setRecebido(null)
+      setArquivoApagado(false)
+    },
+    avisar: (erro: string) => {
+      setArquivoApagado(false)
+      setRecebido({ estado: 'erro', erro })
+    },
+    arquivoApagado,
     eMinha,
     denunciar,
     compartilha,

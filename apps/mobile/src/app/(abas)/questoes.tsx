@@ -4,10 +4,11 @@ import {
   duracaoEscrita,
   materiasDaAba,
   porqueDoTreino,
-  proximoTreino,
+  prontasDaMateria,
   sessaoDaMateria,
   sessaoDeErros,
   simulado,
+  treinosEmOrdem,
   valeEscrito,
   type MateriaDaAba
 } from '@estudaai/core/abaQuestoes'
@@ -69,7 +70,11 @@ function QuestoesDoEdital(): React.JSX.Element {
       banco && respostas && edital ? materiasDaAba(banco, respostas, edital, notaDe0a10) : null,
     [banco, respostas, edital, notaDe0a10]
   )
-  const treino = materias ? proximoTreino(materias) : null
+  // o cartão do topo: a matéria que mais rende; "trocar" passa para a próxima
+  const [vez, setVez] = useState(0)
+  const ordem = useMemo(() => (materias ? treinosEmOrdem(materias) : []), [materias])
+  const treino = ordem.length ? ordem[vez % ordem.length] : null
+  const prontas = treino ? prontasDaMateria(treino) : null
   const sessaoDoTreino = treino ? sessaoDaMateria(treino, 10) : null
   const nota = edital && respostas ? notaEstimada(edital, respostas) : null
   const medidas = materias?.filter((m) => m.acerto !== null).length ?? 0
@@ -167,8 +172,10 @@ function QuestoesDoEdital(): React.JSX.Element {
             ]}
           >
             <View style={estilos.linha}>
-              <Icone nome="bussola" cor={t.destaque} tamanho={16} />
-              <Rotulo style={{ fontSize: 13 }}>Próximo treino</Rotulo>
+              <Icone nome={perfil ? 'bussola' : 'feito'} cor={t.destaque} tamanho={16} />
+              <Rotulo style={{ fontSize: 13 }}>
+                {perfil ? 'Próximo treino' : 'Prontas para você'}
+              </Rotulo>
             </View>
             {treino ? (
               <>
@@ -178,6 +185,13 @@ function QuestoesDoEdital(): React.JSX.Element {
                 >
                   {treino.nome}
                 </Text>
+                {perfil ? null : (
+                  <Texto style={{ fontSize: 15, lineHeight: 22 }}>
+                    {prontas!.n} {prontas!.n === 1 ? 'questão nova' : 'questões novas'}
+                    {prontas!.conferidas ? ', conferidas nas fontes' : ''}
+                    {edital?.banca ? `, no estilo ${edital.banca}` : ''}.
+                  </Texto>
+                )}
                 <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
                   {perfil
                     ? treino.acerto === null
@@ -186,14 +200,50 @@ function QuestoesDoEdital(): React.JSX.Element {
                     : porqueDoTreino(treino)}
                 </Texto>
                 <Botao
-                  titulo={`${treino.acerto === null ? 'Medir com' : 'Começar'} ${sessaoDoTreino!.questoes.length} questões`}
+                  titulo={`Treinar ${sessaoDoTreino!.questoes.length} agora`}
                   aoTocar={() => ir(sessaoDoTreino)}
                 />
+                {ordem.length > 1 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Outra matéria: trocar"
+                    onPress={() => setVez((v) => v + 1)}
+                    style={({ pressed }) => [estilos.trocar, { opacity: pressed ? 0.7 : 1 }]}
+                  >
+                    <Texto tom="medio" style={{ fontSize: 14 }}>
+                      Outra matéria ·{' '}
+                      <Text style={{ color: t.destaque, fontFamily: FONTES.textoMedio }}>
+                        trocar
+                      </Text>
+                    </Texto>
+                  </Pressable>
+                ) : null}
               </>
             ) : (
               <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
             )}
           </View>
+
+          {treino || perfil ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Quer mais ou um assunto específico? Peça à sua IA"
+              onPress={() => (perfil ? setPedirLivre(true) : setGerarDe(treino!.nome))}
+              style={({ pressed }) => [
+                estilos.linhaDeToque,
+                { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+              ]}
+            >
+              <Icone nome="bussola" cor={t.destaque} tamanho={18} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Texto style={{ fontSize: 15 }}>Quer mais ou um assunto específico?</Texto>
+                <Texto tom="fraco" style={{ fontSize: 13 }}>
+                  Peça à sua IA{treino && !perfil ? ` · ${treino.nome}` : ''} · a grátis serve
+                </Texto>
+              </View>
+              <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+            </Pressable>
+          ) : null}
 
           {perfil ? null : (
             <View style={estilos.dupla}>
@@ -680,6 +730,7 @@ const estilos = StyleSheet.create({
     borderWidth: 1
   },
   cabecalho: { flexDirection: 'row', justifyContent: 'space-between' },
+  trocar: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   veu: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   folha: {
     borderTopLeftRadius: RAIO.cartao,

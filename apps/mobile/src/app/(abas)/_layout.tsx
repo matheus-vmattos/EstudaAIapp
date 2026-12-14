@@ -7,6 +7,7 @@ import { useShareIntentContext } from 'expo-share-intent'
 import { useEffect } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
+import { lerEApagar } from '../../dados/arquivoCompartilhado'
 import { useExercicios } from '../../dados/Exercicios'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
@@ -26,13 +27,38 @@ const ABAS: { nome: string; titulo: string; icone: NomeDoIcone }[] = [
  *  Fica nas abas, então só age depois do login (o compartilhado espera). */
 function useCompartilhado(): void {
   const router = useRouter()
-  const { receber } = useGerar()
+  const { receber, avisar } = useGerar()
   const exercicios = useExercicios()
   const { objetivo } = useSessao()
   const crianca = !!objetivo && ehCrianca(objetivo.edital)
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext()
   useEffect(() => {
     if (!hasShareIntent) return
+    // o arquivo que a IA criou: lê, apaga a cópia e segue como texto
+    if (!shareIntent.text && shareIntent.files?.length) {
+      const arquivos = shareIntent.files
+      resetShareIntent()
+      void lerEApagar(arquivos).then((lido) => {
+        if (!lido) return
+        if ('erro' in lido) {
+          router.navigate('/questoes')
+          avisar(lido.erro)
+          return
+        }
+        if (exercicios.ativo && pareceExercicios(lido.texto)) {
+          const r = exercicios.receber(lido.texto)
+          router.navigate(
+            (r.ok
+              ? '/exercicios/conferir'
+              : { pathname: '/questoes', params: { erro: r.erro } }) as Href
+          )
+          return
+        }
+        router.navigate('/questoes')
+        void receber(lido.texto, { arquivoApagado: lido.apagado })
+      })
+      return
+    }
     const texto = shareIntent.text ?? ''
     // os exercícios do professor que a IA passou a limpo: vão para Conferir
     if (exercicios.ativo && pareceExercicios(texto)) {
@@ -67,7 +93,7 @@ function useCompartilhado(): void {
         pathname: '/links',
         params: { novo: achado.url, nome: achado.nome }
       } as unknown as Href)
-  }, [hasShareIntent, shareIntent, resetShareIntent, router, receber, exercicios, crianca])
+  }, [hasShareIntent, shareIntent, resetShareIntent, router, receber, avisar, exercicios, crianca])
 }
 
 export default function LayoutDasAbas(): React.JSX.Element {

@@ -5,6 +5,7 @@
  *  O formato do JSON é o contrato entre `textoDoPedido` e `lerChegada`:
  *  mudou um, muda o outro. */
 
+import { comoEntregar } from './entrega'
 import { chaveDeTexto, formatoDaBanca, type FormatoNoBanco } from './bancoCompartilhado'
 import { consertarJsonCopiado, HABILIDADES, lerQuestao } from './questoes'
 import { dobrarBarrasDoLatex } from './formulas'
@@ -175,7 +176,7 @@ ${multipla ? 'Gabaritos espalhados entre A e E, sem padrão; alternativas numér
 
 Antes de entregar, confira CADA questão em silêncio e conserte o que falhar: resolva de novo sem olhar o gabarito (deu outra letra? corrija); só uma opção certa; refaça cada conta; nada fora do item pedido.
 
-O estudante vai resolver depois e NÃO pode ver as respostas. Na conversa, não escreva as questões nem o gabarito: responda SOMENTE com UM bloco de código json, sem texto antes ou depois, neste formato:
+${comoEntregar('as questões nem o gabarito')}
 {
   "pedido": "${p.id}",
   "materia": "${p.materia.replace(/"/g, "'")}",
@@ -463,3 +464,8 @@ export function sessoesDe(prontas: number, por = 10): string {
 export const pareceChegada = (texto: string): boolean =>
   /["“”]questoes["“”]\s*:\s*\[/.test(texto) &&
   (/["“”]gabarito["“”]\s*:/.test(texto) || /["“”]aula["“”]\s*:\s*\{/.test(texto))
+
+/** o id do pedido que a resposta traz ("pedido": "p…"), sem ler o resto */
+export function pedidoDoTexto(texto: string): string | null {
+  return /["“”]pedido["“”]\s*:\s*["“”](p[a-z0-9]{1,24})["“”]/.exec(texto)?.[1] ?? null
+}

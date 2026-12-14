@@ -4,10 +4,12 @@ import {
   duracaoEscrita,
   materiasDaAba,
   porqueDoTreino,
+  prontasDaMateria,
   proximoTreino,
   sessaoDaMateria,
   sessaoDeErros,
-  simulado
+  simulado,
+  treinosEmOrdem
 } from '../src/abaQuestoes'
 import type { QuestaoDoBanco } from '../src/banco'
 import { CATALOGO } from '../src/catalogo'
@@ -203,5 +205,27 @@ describe('simulado', () => {
     expect(duracaoEscrita(69)).toBe('1h09')
     expect(duracaoEscrita(240)).toBe('4h')
     expect(duracaoEscrita(45)).toBe('45 min')
+  })
+})
+
+describe('treinosEmOrdem e prontasDaMateria', () => {
+  it('a ordem do trocar começa pelo próximo treino e só tem matéria com questão nova', () => {
+    const ms = materiasDaAba(BANCO, [], edital, true)
+    const ordem = treinosEmOrdem(ms)
+    expect(ordem[0]).toBe(proximoTreino(ms))
+    expect(ordem.every((m) => m.livres.length > 0)).toBe(true)
+    // nunca medidas: pela parte da nota, da maior para a menor
+    for (let i = 1; i < ordem.length; i++)
+      expect(ordem[i - 1].fracao).toBeGreaterThanOrEqual(ordem[i].fracao)
+  })
+
+  it('conferidas só quando todas as prontas são do conteúdo curado', () => {
+    const [m] = materiasDaAba(BANCO, [], edital, true)
+    expect(prontasDaMateria(m)).toEqual({ n: m.livres.length, conferidas: true })
+    const comIa = {
+      ...m,
+      livres: [...m.livres, { ...m.livres[0], id: 'x', origem: 'ia_do_aluno' as const }]
+    }
+    expect(prontasDaMateria(comIa)).toEqual({ n: m.livres.length + 1, conferidas: false })
   })
 })

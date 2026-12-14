@@ -18,6 +18,7 @@ import * as Linking from 'expo-linking'
 import { useState } from 'react'
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +33,9 @@ import { FONTES, RAIO } from '../tema/tokens'
 import { Icone } from './Icone'
 import { Botao } from './Painel'
 import { Numero, Rotulo, Texto } from './Texto'
+
+/** no celular, a resposta vem por arquivo compartilhado; na web, colando */
+const NO_CELULAR = Platform.OS !== 'web'
 
 type MateriaDoEdital = PacoteDeEdital['materias'][number]
 
@@ -403,15 +407,32 @@ export function Enviado({
       </View>
       <View style={{ gap: 8 }}>
         <Passo n={1}>Cole o pedido e envie. Outra IA serve também.</Passo>
-        <Passo n={2}>
-          Quando a resposta chegar, toque em{' '}
-          <Text style={{ fontFamily: FONTES.textoMedio, color: t.texto }}>
-            Compartilhar › EstudaAI
-          </Text>
-          . Ou copie tudo e volte aqui.
-        </Passo>
+        {NO_CELULAR ? (
+          <Passo n={2}>
+            A IA responde com um{' '}
+            <Text style={{ fontFamily: FONTES.textoMedio, color: t.texto }}>arquivo</Text>. Toque
+            nele ›{' '}
+            <Text style={{ fontFamily: FONTES.textoMedio, color: t.texto }}>
+              Compartilhar › EstudaAI
+            </Text>
+            . O app confere e apaga o arquivo depois de ler.
+          </Passo>
+        ) : (
+          <Passo n={2}>
+            Na resposta, toque em Copiar (veio arquivo? abra e copie tudo). Volte aqui e cole.
+          </Passo>
+        )}
       </View>
-      <Botao titulo="Colar a resposta" aoTocar={colar} />
+      {NO_CELULAR ? (
+        <>
+          <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+            Sua IA não fez arquivo? Toque em Copiar na resposta e volte: o app lê sozinho.
+          </Texto>
+          <Secundario titulo="Colar a resposta" aoTocar={colar} />
+        </>
+      ) : (
+        <Botao titulo="Colar a resposta" aoTocar={colar} />
+      )}
       <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
         Usa a sua conta da IA (a grátis serve). O EstudaAI não cobra por isso.
       </Texto>
@@ -552,6 +573,11 @@ export function FolhaChegou({
         {guardadas.length ? (
           <Linha marca="✓" cor={t.verde}>
             Guardadas em Suas questões: {sessoesDe(guardadas.length)} sem voltar à IA
+          </Linha>
+        ) : null}
+        {gerar.arquivoApagado ? (
+          <Linha marca="✓" cor={t.verde}>
+            O arquivo foi apagado deste celular depois de lido
           </Linha>
         ) : null}
       </View>

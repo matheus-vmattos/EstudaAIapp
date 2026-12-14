@@ -6,6 +6,7 @@
  *  engano marcado, ou com enganos diferentes, não há padrão: o resultado só
  *  mostra o placar. Nada de adivinhar (nenhum falso positivo). */
 
+import { comoEntregar } from './entrega'
 import type { QuestaoDoBanco } from './banco'
 import type { PedidoParaIa } from './gerarComIa'
 import { consertarJsonCopiado } from './questoes'
@@ -335,7 +336,7 @@ Faça ${k ? 'duas coisas' : 'uma coisa'}:
 
 Lei ou norma só na redação vigente; se não tiver certeza de um detalhe, troque por outro de que tem certeza.
 
-O estudante vai resolver depois e NÃO pode ver as respostas. Na conversa, não escreva a aula nem as questões: responda SOMENTE com UM bloco de código json, sem texto antes ou depois, neste formato:
+${comoEntregar('a aula nem as questões')}
 {
   "pedido": "${p.id}",
   "materia": "${aspas(p.materia)}",
