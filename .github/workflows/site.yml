@@ -36,6 +36,9 @@ jobs:
       - name: Rotas como páginas
         working-directory: apps/mobile/dist
         run: |
+          # links do ícone e do manifest (public/index.html) com o prefixo do site
+          sed -i 's#%BASE_URL%#/EstudaAIapp#g' index.html
+          grep -q '%BASE_URL%' index.html && exit 1
           for rota in entrar termos privacidade estudar cadastro; do
             mkdir -p "$rota" && cp index.html "$rota/index.html"
           done
