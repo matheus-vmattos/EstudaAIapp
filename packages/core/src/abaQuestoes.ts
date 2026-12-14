@@ -121,14 +121,25 @@ export function materiasDaAba(
 /** O que mais rende na nota: a matéria nunca medida vem primeiro (pela parte
  *  da nota), depois o que falta acertar × a parte da nota. Só entra matéria
  *  com questão nova para treinar. */
-export function proximoTreino(materias: MateriaDaAba[]): MateriaDaAba | null {
+export function treinosEmOrdem(materias: MateriaDaAba[]): MateriaDaAba[] {
   const ganho = (m: MateriaDaAba): number =>
     m.acerto === null ? 1 + m.fracao : m.fracao * (1 - m.acerto)
-  return (
-    materias
-      .filter((m) => m.livres.length > 0 && m.fracao > 0)
-      .sort((a, b) => ganho(b) - ganho(a))[0] ?? null
-  )
+  return materias
+    .filter((m) => m.livres.length > 0 && m.fracao > 0)
+    .sort((a, b) => ganho(b) - ganho(a))
+}
+
+export const proximoTreino = (materias: MateriaDaAba[]): MateriaDaAba | null =>
+  treinosEmOrdem(materias)[0] ?? null
+
+/** As prontas de uma matéria no cartão do topo: "38 questões de Português"
+ *  e se todas são do conteúdo curado (conferido nas fontes). As do banco
+ *  compartilhado (geradas pela IA de alguém) têm `origem`. */
+export function prontasDaMateria(m: MateriaDaAba): { n: number; conferidas: boolean } {
+  return {
+    n: m.livres.length,
+    conferidas: m.livres.every((q) => !q.origem || q.origem === 'curada')
+  }
 }
 
 /** "vale 2,50 pontos" ou "vale 25% da nota" */

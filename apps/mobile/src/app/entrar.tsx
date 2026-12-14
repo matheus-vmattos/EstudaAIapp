@@ -1,6 +1,14 @@
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View
+} from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { Campo, Link } from '../componentes/Formulario'
 import { Icone } from '../componentes/Icone'
@@ -34,7 +42,8 @@ export default function Entrar(): React.JSX.Element {
     setModo('inicio')
   }
   useEffect(() => {
-    if (modo === 'inicio') return
+    // o voltar do Android (na web não existe e avisa no console)
+    if (modo === 'inicio' || Platform.OS === 'web') return
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
       voltar()
       return true

@@ -33,7 +33,7 @@
       [
         "expo-share-intent",
         {
-          "androidIntentFilters": ["text/*"],
+          "androidIntentFilters": ["text/*", "application/json", "application/octet-stream"],
           "disableIOS": true
         }
       ],
