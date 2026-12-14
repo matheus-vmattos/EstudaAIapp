@@ -3,16 +3,7 @@ import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
-import {
-  AppState,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View
-} from 'react-native'
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
 import { Fundo } from '../componentes/Fundo'
@@ -66,10 +57,8 @@ function Sessao(): React.JSX.Element {
   const [quadroAberto, setQuadroAberto] = useState(false)
   const quadros = useQuadros()
   const teclado = useTecladoDoCelular()
-  const { height: alturaDaTela } = useWindowDimensions()
-  const alturaDoQuadro = teclado.aberto
-    ? 230
-    : Math.round(Math.min(340, Math.max(240, alturaDaTela * 0.4)))
+  // o espaço que a questão e o quadro dividem (encolhe com o teclado aberto)
+  const [area, setArea] = useState(0)
   // simulado: nada de gabarito até entregar; o tempo da prova corre para baixo
   const prova = sessao!.prova
   const [entregue, setEntregue] = useState(false)
@@ -316,190 +305,195 @@ function Sessao(): React.JSX.Element {
           />
         </View>
 
-        <ScrollView
-          ref={rolagem}
+        <View
           style={{ flex: 1 }}
-          contentContainerStyle={[estilos.coluna, estilos.corpo]}
+          onLayout={(e) => setArea(Math.round(e.nativeEvent.layout.height))}
         >
-          <View
-            style={[
-              estilos.enunciado,
-              lida >= 0 && lida < primeiraAlternativa
-                ? { backgroundColor: t.destaqueFundo, borderColor: t.destaque }
-                : { borderColor: 'transparent' }
-            ]}
+          <ScrollView
+            ref={rolagem}
+            style={{ flex: 1 }}
+            contentContainerStyle={[estilos.coluna, estilos.corpo]}
           >
-            <Texto style={{ fontSize: 18, lineHeight: 28 }}>{q.enunciado}</Texto>
-          </View>
+            <View
+              style={[
+                estilos.enunciado,
+                lida >= 0 && lida < primeiraAlternativa
+                  ? { backgroundColor: t.destaqueFundo, borderColor: t.destaque }
+                  : { borderColor: 'transparent' }
+              ]}
+            >
+              <Texto style={{ fontSize: 18, lineHeight: 28 }}>{q.enunciado}</Texto>
+            </View>
 
-          <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
-            {q.alternativas.map((a, k) => {
-              const minha = marcada === a.letra
-              const gabarito = conferida && a.letra === q.gabarito
-              const errada = conferida && minha && !gabarito
-              const sendoLida = lida === primeiraAlternativa + k
-              const borda = gabarito
-                ? t.verde
-                : errada
-                  ? t.vermelho
-                  : minha
-                    ? t.bordaForte
-                    : sendoLida
-                      ? t.destaque
-                      : t.borda
-              const fundo = gabarito
-                ? t.verdeFundo
-                : errada
-                  ? t.vermelhoFundo
-                  : minha || sendoLida
-                    ? t.destaqueFundo
-                    : t.painel
-              return (
-                <Pressable
-                  key={a.letra}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: minha, disabled: conferida }}
-                  aria-checked={minha}
-                  accessibilityLabel={`Alternativa ${a.letra}: ${a.texto}`}
-                  disabled={conferida}
-                  onPress={() => setMarcadas((m) => m.map((x, j) => (j === i ? a.letra : x)))}
-                  style={[
-                    estilos.alternativa,
-                    {
-                      borderColor: borda,
-                      borderWidth: gabarito || errada || minha || sendoLida ? 1.5 : 1,
-                      backgroundColor: fundo
-                    }
-                  ]}
-                >
-                  <View
+            <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
+              {q.alternativas.map((a, k) => {
+                const minha = marcada === a.letra
+                const gabarito = conferida && a.letra === q.gabarito
+                const errada = conferida && minha && !gabarito
+                const sendoLida = lida === primeiraAlternativa + k
+                const borda = gabarito
+                  ? t.verde
+                  : errada
+                    ? t.vermelho
+                    : minha
+                      ? t.bordaForte
+                      : sendoLida
+                        ? t.destaque
+                        : t.borda
+                const fundo = gabarito
+                  ? t.verdeFundo
+                  : errada
+                    ? t.vermelhoFundo
+                    : minha || sendoLida
+                      ? t.destaqueFundo
+                      : t.painel
+                return (
+                  <Pressable
+                    key={a.letra}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: minha, disabled: conferida }}
+                    aria-checked={minha}
+                    accessibilityLabel={`Alternativa ${a.letra}: ${a.texto}`}
+                    disabled={conferida}
+                    onPress={() => setMarcadas((m) => m.map((x, j) => (j === i ? a.letra : x)))}
                     style={[
-                      estilos.letra,
+                      estilos.alternativa,
                       {
-                        backgroundColor: gabarito
-                          ? t.verde
-                          : errada
-                            ? t.vermelho
-                            : minha
-                              ? t.destaque
-                              : t.trilho
+                        borderColor: borda,
+                        borderWidth: gabarito || errada || minha || sendoLida ? 1.5 : 1,
+                        backgroundColor: fundo
                       }
                     ]}
                   >
-                    <Numero
-                      style={{
-                        fontSize: 14,
-                        color: gabarito || errada ? '#FFFFFF' : minha ? t.acaoTexto : t.medio
-                      }}
+                    <View
+                      style={[
+                        estilos.letra,
+                        {
+                          backgroundColor: gabarito
+                            ? t.verde
+                            : errada
+                              ? t.vermelho
+                              : minha
+                                ? t.destaque
+                                : t.trilho
+                        }
+                      ]}
                     >
-                      {a.letra}
-                    </Numero>
-                  </View>
-                  <Texto style={{ flex: 1, fontSize: 17, lineHeight: 24 }}>{a.texto}</Texto>
-                </Pressable>
-              )
-            })}
-          </View>
+                      <Numero
+                        style={{
+                          fontSize: 14,
+                          color: gabarito || errada ? '#FFFFFF' : minha ? t.acaoTexto : t.medio
+                        }}
+                      >
+                        {a.letra}
+                      </Numero>
+                    </View>
+                    <Texto style={{ flex: 1, fontSize: 17, lineHeight: 24 }}>{a.texto}</Texto>
+                  </Pressable>
+                )
+              })}
+            </View>
 
-          {conferida ? (
-            <View
-              style={[
-                estilos.retorno,
-                {
-                  backgroundColor: certa ? t.verdeFundo : t.vermelhoFundo,
-                  borderColor: certa ? t.verde : t.vermelho
-                }
-              ]}
-            >
-              <Texto style={{ fontSize: 15, lineHeight: 22 }}>
-                <Text
-                  style={{
-                    fontFamily: FONTES.titulo,
-                    letterSpacing: 1.5,
-                    color: certa ? t.verde : t.vermelho
-                  }}
-                >
-                  {certa ? 'CERTO. ' : `RESPOSTA: ${q.gabarito}. `}
-                </Text>
-                {q.resolucao}
-              </Texto>
-              {engano ? (
-                <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
-                  Você marcou {marcada}: {engano}
-                </Texto>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={ouvirResolucao}
-                style={estilos.ouvirResolucao}
+            {conferida ? (
+              <View
+                style={[
+                  estilos.retorno,
+                  {
+                    backgroundColor: certa ? t.verdeFundo : t.vermelhoFundo,
+                    borderColor: certa ? t.verde : t.vermelho
+                  }
+                ]}
               >
-                <Icone nome="tocar" cor={t.destaque} tamanho={16} />
-                <Texto tom="destaque" style={{ fontSize: 14 }}>
-                  Ouvir a resolução
+                <Texto style={{ fontSize: 15, lineHeight: 22 }}>
+                  <Text
+                    style={{
+                      fontFamily: FONTES.titulo,
+                      letterSpacing: 1.5,
+                      color: certa ? t.verde : t.vermelho
+                    }}
+                  >
+                    {certa ? 'CERTO. ' : `RESPOSTA: ${q.gabarito}. `}
+                  </Text>
+                  {q.resolucao}
                 </Texto>
-              </Pressable>
+                {engano ? (
+                  <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+                    Você marcou {marcada}: {engano}
+                  </Texto>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={ouvirResolucao}
+                  style={estilos.ouvirResolucao}
+                >
+                  <Icone nome="tocar" cor={t.destaque} tamanho={16} />
+                  <Texto tom="destaque" style={{ fontSize: 14 }}>
+                    Ouvir a resolução
+                  </Texto>
+                </Pressable>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          {ouvindo ? (
+            <View style={[estilos.coluna, { paddingBottom: 10 }]}>
+              <View
+                style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={leitor.falando ? 'Pausar a leitura' : 'Continuar a leitura'}
+                  onPress={alternarPausa}
+                  style={estilos.play}
+                >
+                  <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
+                  <View style={estilos.sobre}>
+                    <Icone
+                      nome={leitor.falando ? 'pausar' : 'tocar'}
+                      cor={t.acaoTexto}
+                      tamanho={20}
+                    />
+                  </View>
+                </Pressable>
+                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                  <Texto numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
+                    {leitor.falando ? 'Lendo · ' : 'Pausado · '}
+                    {rotuloDaFala(lendo, leitor.atual, primeiraAlternativa, q.alternativas)}
+                  </Texto>
+                  <View style={estilos.pontos}>
+                    {falas.map((_, k) => (
+                      <View
+                        key={k}
+                        style={[
+                          estilos.ponto,
+                          { backgroundColor: k <= leitor.atual ? t.destaque : t.trilho }
+                        ]}
+                      />
+                    ))}
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pular para a próxima parte"
+                  onPress={leitor.pular}
+                  style={estilos.pular}
+                >
+                  <Icone nome="pular" cor={t.texto} tamanho={20} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Velocidade da voz: ${velocidadeEscrita(leitor.velocidade)}`}
+                  onPress={leitor.trocarVelocidade}
+                  style={[estilos.velocidade, { borderColor: t.borda }]}
+                >
+                  <Numero tom="medio">{velocidadeEscrita(leitor.velocidade)}</Numero>
+                </Pressable>
+              </View>
             </View>
           ) : null}
-        </ScrollView>
 
-        {ouvindo ? (
-          <View style={[estilos.coluna, { paddingBottom: 10 }]}>
-            <View style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={leitor.falando ? 'Pausar a leitura' : 'Continuar a leitura'}
-                onPress={alternarPausa}
-                style={estilos.play}
-              >
-                <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
-                <View style={estilos.sobre}>
-                  <Icone
-                    nome={leitor.falando ? 'pausar' : 'tocar'}
-                    cor={t.acaoTexto}
-                    tamanho={20}
-                  />
-                </View>
-              </Pressable>
-              <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-                <Texto numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
-                  {leitor.falando ? 'Lendo · ' : 'Pausado · '}
-                  {rotuloDaFala(lendo, leitor.atual, primeiraAlternativa, q.alternativas)}
-                </Texto>
-                <View style={estilos.pontos}>
-                  {falas.map((_, k) => (
-                    <View
-                      key={k}
-                      style={[
-                        estilos.ponto,
-                        { backgroundColor: k <= leitor.atual ? t.destaque : t.trilho }
-                      ]}
-                    />
-                  ))}
-                </View>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Pular para a próxima parte"
-                onPress={leitor.pular}
-                style={estilos.pular}
-              >
-                <Icone nome="pular" cor={t.texto} tamanho={20} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Velocidade da voz: ${velocidadeEscrita(leitor.velocidade)}`}
-                onPress={leitor.trocarVelocidade}
-                style={[estilos.velocidade, { borderColor: t.borda }]}
-              >
-                <Numero tom="medio">{velocidadeEscrita(leitor.velocidade)}</Numero>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-
-        {quadroAberto ? (
-          <QuadroDeContas id={q.id} estado={quadros} altura={alturaDoQuadro} />
-        ) : null}
+          {quadroAberto ? <QuadroDeContas id={q.id} estado={quadros} area={area} /> : null}
+        </View>
 
         <View style={[estilos.barra, { backgroundColor: t.barra, borderTopColor: t.borda }]}>
           <View style={[estilos.coluna, estilos.botoes]}>

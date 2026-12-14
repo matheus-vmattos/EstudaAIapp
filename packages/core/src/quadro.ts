@@ -21,6 +21,7 @@ type Passo =
   | { tipo: 'apagouTracos'; antes: Traco[] }
   | { tipo: 'linha' }
   | { tipo: 'apagouLinha'; linha: LinhaDeConta; onde: number }
+  | { tipo: 'trocouLinha'; antes: LinhaDeConta; onde: number }
   | { tipo: 'limpou'; tracos: Traco[]; linhas: LinhaDeConta[] }
 
 export interface Quadro {
@@ -89,6 +90,20 @@ export function semLinha(q: Quadro, onde: number): Quadro {
   }
 }
 
+/** corrige uma linha já escrita; texto vazio apaga a linha */
+export function trocarLinha(q: Quadro, onde: number, texto: string): Quadro {
+  const antes = q.linhas[onde]
+  if (!antes) return q
+  const novo = texto.trim()
+  if (!novo) return semLinha(q, onde)
+  if (novo === antes.texto) return q
+  return {
+    ...q,
+    linhas: q.linhas.map((l, k) => (k === onde ? { ...l, texto: novo } : l)),
+    passos: [...q.passos, { tipo: 'trocouLinha', antes, onde }]
+  }
+}
+
 export function limpar(q: Quadro): Quadro {
   if (quadroVazio(q)) return q
   return {
@@ -117,9 +132,45 @@ export function desfazer(q: Quadro): Quadro {
       linhas.splice(passo.onde, 0, passo.linha)
       return { ...q, linhas, passos }
     }
+    case 'trocouLinha':
+      return { ...q, linhas: q.linhas.map((l, k) => (k === passo.onde ? passo.antes : l)), passos }
     case 'limpou':
       return { tracos: passo.tracos, linhas: passo.linhas, passos }
   }
+}
+
+/* ---- tamanho do quadro na tela ----
+ * O quadro divide com a questão o espaço entre o topo e a barra de baixo
+ * (a "área"). O tamanho é guardado como fração da área: assim ele segue
+ * certo quando o teclado do celular abre e a área encolhe. */
+
+/** onde a alça encaixa ao ser solta perto: baixo, meio, alto */
+export const ENCAIXES = [0.25, 0.5, 0.75] as const
+/** a alça, as ferramentas, duas linhas e as teclas ainda cabem */
+export const QUADRO_MINIMO = 190
+/** a questão nunca some: sobra ao menos a primeira linha dela */
+export const QUESTAO_MINIMA = 72
+/** a fração de quem abre o quadro pela primeira vez */
+export const FRACAO_INICIAL = 0.5
+
+/** a altura do quadro, em px, para a fração pedida e a área que há */
+export function alturaDoQuadro(fracao: number, area: number): number {
+  const maximo = Math.max(QUADRO_MINIMO, area - QUESTAO_MINIMA)
+  return Math.round(Math.min(maximo, Math.max(QUADRO_MINIMO, fracao * area)))
+}
+
+/** a alça foi solta com o quadro nesta altura: a fração que fica.
+ *  Perto de um encaixe (até 6% da área), encaixa; senão fica onde soltou. */
+export function soltarQuadro(altura: number, area: number): number {
+  if (!(area > 0)) return FRACAO_INICIAL
+  const f = Math.min(1, Math.max(0, altura / area))
+  return ENCAIXES.find((e) => Math.abs(e - f) <= 0.06) ?? f
+}
+
+/** o próximo encaixe para cima (+1) ou para baixo (-1), para leitor de tela */
+export function proximoEncaixe(fracao: number, sentido: 1 | -1): number {
+  const lista = sentido > 0 ? ENCAIXES : [...ENCAIXES].reverse()
+  return lista.find((e) => (sentido > 0 ? e > fracao + 0.01 : e < fracao - 0.01)) ?? fracao
 }
 
 /** o traço como caminho SVG, suavizado pelos pontos médios */
