@@ -82,6 +82,9 @@ interface ValorDasTurmas {
   apagarGrupo: (id: string) => Promise<boolean>
   convitePendente: string | null
   guardarConvite: (codigo: string | null) => void
+  /** grupos de cartões que chegaram e a pessoa deixou para depois; null carregando */
+  vistos: Set<string> | null
+  marcarVisto: (grupoId: string) => void
 }
 
 const Contexto = createContext<ValorDasTurmas | null>(null)
@@ -95,6 +98,30 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
   const [erro, setErro] = useState<string | null>(null)
   const [vez, setVez] = useState(0)
   const [convitePendente, setConvite] = useState<string | null>(null)
+  const [vistos, setVistos] = useState<Set<string> | null>(null)
+
+  useEffect(() => {
+    setVistos(null)
+    if (!eu) return
+    void AsyncStorage.getItem(`turmas:vistos:${eu}`)
+      .then((v) => setVistos(new Set(v ? (JSON.parse(v) as string[]) : [])))
+      .catch(() => setVistos(new Set()))
+  }, [eu])
+
+  const marcarVisto = useCallback(
+    (grupoId: string) => {
+      if (!eu) return
+      setVistos((atual) => {
+        const novo = new Set(atual ?? [])
+        novo.add(grupoId)
+        void AsyncStorage.setItem(`turmas:vistos:${eu}`, JSON.stringify([...novo])).catch(
+          () => undefined
+        )
+        return novo
+      })
+    },
+    [eu]
+  )
 
   useEffect(() => {
     void AsyncStorage.getItem(CHAVE_DO_CONVITE)
@@ -321,7 +348,9 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
     mandarCartoes,
     apagarGrupo,
     convitePendente,
-    guardarConvite
+    guardarConvite,
+    vistos,
+    marcarVisto
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

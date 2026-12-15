@@ -56,13 +56,13 @@ function Pilha(): React.JSX.Element {
           <Stack.Screen name="estudar" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="resultado" />
           <Stack.Screen name="lacuna" />
+          <Stack.Screen name="evolucao" />
           <Stack.Screen name="revisar" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="anotacoes/[materia]" />
           <Stack.Screen name="nota/[id]" />
           <Stack.Screen name="apagar-conta" />
           <Stack.Screen name="exercicios/conferir" />
           <Stack.Screen name="exercicios/[lista]" options={{ animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="turmas/index" />
           <Stack.Screen name="turmas/nova" />
           <Stack.Screen name="turmas/entrar" />
           <Stack.Screen name="turmas/[id]" />

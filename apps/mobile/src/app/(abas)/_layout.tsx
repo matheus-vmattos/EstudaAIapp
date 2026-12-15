@@ -7,6 +7,7 @@ import { useShareIntentContext } from 'expo-share-intent'
 import { useEffect } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
+import { useEsperando } from '../../componentes/Turmas'
 import { lerEApagar } from '../../dados/arquivoCompartilhado'
 import { useExercicios } from '../../dados/Exercicios'
 import { useGerar } from '../../dados/Gerar'
@@ -19,6 +20,7 @@ const ABAS: { nome: string; titulo: string; icone: NomeDoIcone }[] = [
   { nome: 'notas', titulo: 'Notas', icone: 'notas' },
   { nome: 'questoes', titulo: 'Questões', icone: 'questoes' },
   { nome: 'cartoes', titulo: 'Cartões', icone: 'cartoes' },
+  { nome: 'turmas', titulo: 'Turmas', icone: 'pessoas' },
   { nome: 'links', titulo: 'Links', icone: 'links' }
 ]
 
@@ -102,13 +104,22 @@ export default function LayoutDasAbas(): React.JSX.Element {
   // conta de criança: sem links para fora
   const semLinks = !!objetivo && ehCrianca(objetivo.edital)
   useCompartilhado()
+  // o que espera a pessoa nas turmas: o número na aba
+  const { total: esperando } = useEsperando()
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: t.destaque,
         tabBarInactiveTintColor: t.fraco,
-        tabBarLabelStyle: { fontFamily: FONTES.titulo, fontSize: 12, letterSpacing: 1 },
+        // 6 abas: o rótulo cabe inteiro num celular de 360 de largura
+        tabBarLabelStyle: { fontFamily: FONTES.titulo, fontSize: 11, letterSpacing: 0.4 },
+        tabBarBadgeStyle: {
+          backgroundColor: t.ambar,
+          color: t.fundo,
+          fontFamily: FONTES.titulo,
+          fontSize: 11
+        },
         tabBarStyle: {
           position: 'absolute',
           backgroundColor: t.barra,
@@ -133,7 +144,13 @@ export default function LayoutDasAbas(): React.JSX.Element {
           options={{
             ...(a.nome === 'links' && semLinks ? { href: null } : {}),
             title: a.titulo.toUpperCase(),
-            tabBarAccessibilityLabel: a.titulo,
+            ...(a.nome === 'turmas' && esperando
+              ? { tabBarBadge: esperando > 9 ? '9+' : esperando }
+              : {}),
+            tabBarAccessibilityLabel:
+              a.nome === 'turmas' && esperando
+                ? `${a.titulo}, ${esperando} ${esperando === 1 ? 'coisa espera' : 'coisas esperam'} você`
+                : a.titulo,
             tabBarIcon: ({ color }) => <Icone nome={a.icone} cor={color} />
           }}
         />

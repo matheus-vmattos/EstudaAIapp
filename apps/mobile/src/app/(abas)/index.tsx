@@ -18,12 +18,13 @@ import {
   sequencia,
   type Passo
 } from '@estudaai/core/proximoPasso'
+import { lacunas, notaPorSemana, quantoFalta } from '@estudaai/core/evolucao'
 import { useRouter, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
-import { CartaoDasTurmas } from '../../componentes/Turmas'
 import { CartaoDoObjetivo } from '../../componentes/SemObjetivo'
+import { GraficoDaNota, Lacunas, SemEvolucao, umaCasa } from '../../componentes/Evolucao'
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
@@ -36,12 +37,9 @@ import { useExercicios } from '../../dados/Exercicios'
 import { useFila } from '../../dados/Fila'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
-import { useTurmas } from '../../dados/Turmas'
 import type { Preferencia } from '../../tema/TemaProvider'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
-
-const umaCasa = (n: number): string => n.toFixed(1).replace('.', ',')
 
 /** Início: uma ação óbvia (o próximo passo), a direção leve da causa raiz
  *  e o que vem depois. Tudo sai das respostas e do peso de cada matéria. */
@@ -75,6 +73,26 @@ export default function Inicio(): React.JSX.Element {
   const nota = edital && respostas ? notaEstimada(edital, respostas) : null
   const notaDe0a10 = objetivo?.nota_minima != null && objetivo.nota_minima <= 10
   const seguidos = sequencia(estudo.dias)
+  // a evolução: a nota semana a semana e as lacunas que mais tiram ponto
+  const minima = notaDe0a10 ? objetivo!.nota_minima! : null
+  const semanas = useMemo(
+    () =>
+      !livre && edital && respostas && minima !== null ? notaPorSemana(edital, respostas) : null,
+    [livre, edital, respostas, minima]
+  )
+  const falta = useMemo(() => {
+    if (!edital || nota === null || minima === null) return null
+    const f = quantoFalta(edital, nota, minima)
+    if (!f) return `Acima do ${umaCasa(minima)}: mantenha o ritmo até a prova.`
+    const pontos = String(Number(f.pontos.toFixed(2))).replace('.', ',')
+    return `Faltam ${pontos} ${f.pontos < 2 ? 'ponto' : 'pontos'}: na prova, ${
+      f.acertos === 1 ? '1 acerto' : `${f.acertos} acertos`
+    } a mais em ${f.materia}.`
+  }, [edital, nota, minima])
+  const asLacunas = useMemo(
+    () => (!livre && banco && respostas && edital ? lacunas(banco, respostas, edital) : []),
+    [livre, banco, respostas, edital]
+  )
 
   const ir = (passo: Passo, ouvir: boolean): void => {
     estudo.abrir(passo, ouvir)
@@ -99,7 +117,12 @@ export default function Inicio(): React.JSX.Element {
 
       <FaixaDeAtualizacao />
       <CartaoDaFila />
-      {objetivo ? <CartaoDasTurmas onde="topo" /> : <SemObjetivo />}
+      {objetivo ? null : (
+        <>
+          <CartaoDoObjetivo grande />
+          <SemEvolucao />
+        </>
+      )}
 
       {!objetivo ? null : objetivo.tipo === 'escola' ? (
         <InicioDaEscola seguidos={seguidos} />
@@ -173,6 +196,15 @@ export default function Inicio(): React.JSX.Element {
             <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
           </View>
 
+          {semanas && minima !== null ? (
+            <GraficoDaNota
+              semanas={semanas}
+              minima={minima}
+              falta={falta}
+              aoTocar={() => router.push('/evolucao' as Href)}
+            />
+          ) : null}
+
           <View
             style={[
               estilos.heroi,
@@ -202,29 +234,37 @@ export default function Inicio(): React.JSX.Element {
               <>
                 <Text
                   accessibilityRole="header"
-                  style={[estilos.tituloDoPasso, { color: t.texto }]}
+                  style={[estilos.tituloCompacto, { color: t.texto }]}
                 >
                   {passos.agora.titulo}
                 </Text>
                 <Numero tom="medio" style={{ lineHeight: 18 }}>
                   {passos.agora.detalhe}
                 </Numero>
-                <Botao titulo="Continuar" aoTocar={() => ir(passos.agora!, false)} />
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => ir(passos.agora!, true)}
-                  style={({ pressed }) => [estilos.ouvir, { opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <Icone nome="fone" cor={t.medio} tamanho={18} />
-                  <Texto tom="medio" style={{ fontSize: 15 }}>
-                    Ouvir no fone
-                  </Texto>
-                </Pressable>
+                <View style={estilos.linha}>
+                  <View style={{ flex: 1 }}>
+                    <Botao titulo="Ir" aoTocar={() => ir(passos.agora!, false)} />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Ouvir no fone"
+                    onPress={() => ir(passos.agora!, true)}
+                    style={({ pressed }) => [
+                      estilos.fone,
+                      { borderColor: t.borda, opacity: pressed ? 0.7 : 1 }
+                    ]}
+                  >
+                    <Icone nome="fone" cor={t.medio} tamanho={20} />
+                  </Pressable>
+                </View>
               </>
             ) : (
               <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
             )}
           </View>
+          {asLacunas.length ? (
+            <Lacunas lista={asLacunas} treinar={(l) => ir(l.passo, false)} />
+          ) : null}
         </>
       )}
 
@@ -274,57 +314,8 @@ export default function Inicio(): React.JSX.Element {
         </View>
       ) : null}
 
-      {passos?.depois.length ? (
-        <>
-          <Rotulo tom="fraco" style={{ fontSize: 13 }}>
-            Depois
-          </Rotulo>
-          <View style={{ gap: 8 }}>
-            {passos.depois.map((p) => (
-              <Pressable
-                key={p.titulo}
-                accessibilityRole="button"
-                onPress={() => ir(p, false)}
-                style={({ pressed }) => [
-                  estilos.depois,
-                  { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
-                ]}
-              >
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Texto style={{ fontSize: 15, lineHeight: 20 }}>{p.titulo}</Texto>
-                  <Numero tom="fraco" style={{ fontSize: 11 }}>
-                    {p.detalhe}
-                  </Numero>
-                </View>
-                <Icone nome="seguir" cor={t.fraco} tamanho={16} />
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
-
-      {objetivo ? <CartaoDasTurmas onde="baixo" /> : null}
-
       <Perfil aberto={perfil} fechar={() => setPerfil(false)} />
     </Tela>
-  )
-}
-
-/** sem objetivo (é opcional): quem já está numa turma vê as turmas primeiro
- *  e o objetivo num cartão pequeno; quem não está, o convite a escolher */
-function SemObjetivo(): React.JSX.Element {
-  const { turmas } = useTurmas()
-  const emTurma = !!turmas?.length
-  return emTurma ? (
-    <>
-      <CartaoDasTurmas onde="sempre" />
-      <CartaoDoObjetivo grande={false} />
-    </>
-  ) : (
-    <>
-      <CartaoDoObjetivo grande />
-      <CartaoDasTurmas onde="sempre" />
-    </>
   )
 }
 
@@ -832,6 +823,15 @@ const estilos = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 }
   },
   tituloDoPasso: { fontFamily: FONTES.titulo, fontSize: 28, lineHeight: 31 },
+  tituloCompacto: { fontFamily: FONTES.titulo, fontSize: 22, lineHeight: 26 },
+  fone: {
+    width: 52,
+    height: 52,
+    borderRadius: RAIO.medio,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   carregando: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54 },
   ouvir: {
     flexDirection: 'row',
