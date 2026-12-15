@@ -6,6 +6,9 @@ import type { CartaoDoBanco } from './cartoesDoBanco'
 import { lerRespostaDaIa } from './questoes'
 import type { Questao } from './tipos'
 
+/** os cartões de um grupo têm id `turma-<grupo>#<n>`: o começo identifica o grupo
+ *  (o nome não: dois grupos podem ter o mesmo) */
+export const prefixoDoGrupo = (grupoId: string): string => `turma-${grupoId}#`
 export type Papel = 'professor' | 'aluno'
 export type ModoDoRanking = 'desligado' | 'cinco' | 'todos'
 
@@ -329,7 +332,7 @@ export function cartoesDosGrupos(
     g.cartoes
       .filter((c) => c.frente.trim() && c.verso.trim())
       .map((c, i) => ({
-        id: `turma-${g.id}#${i}`,
+        id: `${prefixoDoGrupo(g.id)}${i}`,
         materia: g.nome,
         lugar: [turmaDoGrupo(g.id)],
         tipo: 'basico' as const,
