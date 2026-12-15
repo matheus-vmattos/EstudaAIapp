@@ -61,7 +61,7 @@ describe('paraFala', () => {
       'Assinale a incorreta, não a exceto.'
     )
     expect(paraFala('SELIC, IPCA, CMN, ANPD, BNDES, VIII')).toBe(
-      'selic, IPCA, CMN, ANPD, BNDES, VIII'
+      'selic, IPCA, CMN, ANPD, BNDES, oito'
     )
   })
 
@@ -99,6 +99,50 @@ describe('romano', () => {
       null,
       null
     ])
+  })
+})
+
+describe('romanos na fala (a voz lê "I" e "IV" em inglês)', () => {
+  it.each([
+    [
+      'I – Os bancos captam.\nII) O BC fiscaliza.',
+      'Item um. Os bancos captam.\nItem dois. O BC fiscaliza.'
+    ],
+    ['I e III, apenas.', 'um e três, apenas.'],
+    ['Considere as afirmativas I, II e III.', 'Considere as afirmativas um, dois e três.'],
+    ['As afirmações I e IV estão corretas.', 'As afirmações um e quatro estão corretas.'],
+    ['Somente a afirmativa I está correta.', 'Somente a afirmativa um está correta.'],
+    ['Item IV: ok', 'Item quatro: ok'],
+    ['art. 37, I, da CF', 'artigo trinta e sete, inciso um, da CF'],
+    ['art. 5º, XXXV', 'artigo quinto, inciso trinta e cinco'],
+    ['século XXI', 'século vinte e um']
+  ])('%s', (texto, fala) => {
+    expect(paraFala(texto)).toBe(fala)
+  })
+  it('verdadeiro e falso continuam letras', () => {
+    expect([
+      paraFala('V – F – V – F'),
+      paraFala('V –  F – V – F'),
+      paraFala('V, V, F e F'),
+      paraFala('V e V')
+    ]).toEqual(['V – F – V – F', 'V – F – V – F', 'V, V, F e F', 'V e V'])
+  })
+  it('itens com travessão: as alternativas falam os números', () => {
+    const q = {
+      enunciado:
+        'Considere:\nI – A taxa é mensal.\nII – A taxa é anual.\nEstá correto o que se afirma em',
+      alternativas: [
+        { letra: 'A', texto: 'I, apenas.' },
+        { letra: 'B', texto: 'I e II.' }
+      ],
+      gabarito: 'B',
+      resolucao: 'As afirmativas I e II estão certas.'
+    }
+    expect(falasDaQuestao(q).slice(-2)).toEqual([
+      'Alternativa A. um, apenas.',
+      'Alternativa B. um e dois.'
+    ])
+    expect(falasDaResolucao(q)[1]).toBe('As afirmativas um e dois estão certas.')
   })
 })
 
