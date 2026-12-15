@@ -364,7 +364,7 @@ export function paraFala(texto: string): string {
     .replace(/\binc\.\s?/gi, 'inciso ')
     // números romanos: a voz do aparelho lê "I" e "IV" em inglês ("ai", "I've")
     .replace(
-      /(^|\n)[ \t]*([IVX]{1,4})[ \t]*[.)–—-][ \t]+(?![VF](?:[\s,.;–—-]|$))/g,
+      /(^|\n)[ \t]*([IVX]{1,4})[ \t]*[.)–—-][ \t]+(?![ \t]*[VF](?:[\s,.;–—-]|$))/g,
       (m, ini: string, r: string) => (romano(r) ? `${ini}Item ${porExtenso(romano(r)!)}. ` : m)
     )
     // "inciso XXXV", "itens I e II", "afirmativas I, II e III": o romano vira número

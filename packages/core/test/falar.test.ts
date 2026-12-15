@@ -120,11 +120,12 @@ describe('romanos na fala (a voz lê "I" e "IV" em inglês)', () => {
     expect(paraFala(texto)).toBe(fala)
   })
   it('verdadeiro e falso continuam letras', () => {
-    expect([paraFala('V – F – V – F'), paraFala('V, V, F e F'), paraFala('V e V')]).toEqual([
-      'V – F – V – F',
-      'V, V, F e F',
-      'V e V'
-    ])
+    expect([
+      paraFala('V – F – V – F'),
+      paraFala('V –  F – V – F'),
+      paraFala('V, V, F e F'),
+      paraFala('V e V')
+    ]).toEqual(['V – F – V – F', 'V – F – V – F', 'V, V, F e F', 'V e V'])
   })
   it('itens com travessão: as alternativas falam os números', () => {
     const q = {
