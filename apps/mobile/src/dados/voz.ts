@@ -1,5 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { ritmo, type Trecho } from '@estudaai/core/falar'
+import {
+  pausaNaVelocidade,
+  ritmo,
+  taxaDaVoz,
+  velocidadeGuardada,
+  VELOCIDADES_DA_VOZ,
+  type Trecho
+} from '@estudaai/core/falar'
 import * as Speech from 'expo-speech'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -8,11 +15,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  *  uma por vez, no ritmo da questão (ritmo, no core): a letra da alternativa
  *  sozinha, pausa longa antes das alternativas, média entre elas. Pausar
  *  para e lembra onde estava; continuar recomeça aquela fala (nem todo
- *  aparelho pausa no meio). A velocidade escolhida fica guardada. */
+ *  aparelho pausa no meio). A velocidade escolhida fica guardada; as pausas
+ *  encurtam ou alongam com ela. */
 
-// 1× no Android já é rápido para texto de concurso: começa um pouco abaixo
-export const VELOCIDADES = [0.9, 1, 1.15, 1.3, 0.75] as const
-const CHAVE_DA_VELOCIDADE = 'voz:velocidade'
+export const VELOCIDADES = VELOCIDADES_DA_VOZ
+// a chave antiga guardava a taxa da voz; a nova guarda a velocidade do botão
+const CHAVE_ANTIGA = 'voz:velocidade'
+const CHAVE_DA_VELOCIDADE = 'voz:velocidade:botao'
 
 export interface Leitor {
   falando: boolean
@@ -33,10 +42,10 @@ export function useLeitor(): Leitor {
   const [falando, setFalando] = useState(false)
   const [atual, setAtual] = useState(0)
   const [total, setTotal] = useState(0)
-  const [velocidade, setVelocidade] = useState<number>(VELOCIDADES[0])
+  const [velocidade, setVelocidade] = useState<number>(1)
   const trechos = useRef<Trecho[][]>([])
   const posicao = useRef(0)
-  const taxa = useRef<number>(VELOCIDADES[0])
+  const escolhida = useRef<number>(1)
   // a cada falar() ou parar(), uma nova vez; callbacks de vezes antigas não fazem nada
   const vez = useRef(0)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -72,11 +81,14 @@ export function useLeitor(): Leitor {
         const t = trechos.current[i]?.[j]
         if (!t) return passo(i + 1)
         const seguir = (): void => {
-          espera.current = setTimeout(() => trecho(i, j + 1), t.pausaDepois)
+          espera.current = setTimeout(
+            () => trecho(i, j + 1),
+            pausaNaVelocidade(t.pausaDepois, escolhida.current)
+          )
         }
         Speech.speak(t.texto, {
           language: 'pt-BR',
-          rate: taxa.current,
+          rate: taxaDaVoz(escolhida.current),
           pitch: t.tom ?? 1,
           onDone: seguir,
           // sem voz no aparelho (ou erro dela): segue, para o fone não travar
@@ -107,10 +119,10 @@ export function useLeitor(): Leitor {
   }, [ler])
 
   const trocarVelocidade = useCallback(() => {
-    const i = VELOCIDADES.indexOf(taxa.current as (typeof VELOCIDADES)[number])
-    taxa.current = VELOCIDADES[(i + 1) % VELOCIDADES.length]
-    setVelocidade(taxa.current)
-    void AsyncStorage.setItem(CHAVE_DA_VELOCIDADE, String(taxa.current)).catch(() => undefined)
+    const i = VELOCIDADES.indexOf(escolhida.current as (typeof VELOCIDADES)[number])
+    escolhida.current = VELOCIDADES[(i + 1) % VELOCIDADES.length]
+    setVelocidade(escolhida.current)
+    void AsyncStorage.setItem(CHAVE_DA_VELOCIDADE, String(escolhida.current)).catch(() => undefined)
     // a nova velocidade vale já: recomeça a fala de agora
     if (falando) ler(posicao.current)
   }, [falando, ler])
@@ -118,13 +130,13 @@ export function useLeitor(): Leitor {
   // a velocidade que você escolheu da última vez
   useEffect(() => {
     let vale = true
-    void AsyncStorage.getItem(CHAVE_DA_VELOCIDADE)
-      .then((v) => {
-        const n = Number(v)
-        if (vale && VELOCIDADES.includes(n as (typeof VELOCIDADES)[number])) {
-          taxa.current = n
-          setVelocidade(n)
-        }
+    void AsyncStorage.multiGet([CHAVE_DA_VELOCIDADE, CHAVE_ANTIGA])
+      .then(([[, nova], [, antiga]]) => {
+        if (!vale || (!nova && !antiga)) return
+        const v = velocidadeGuardada(nova, antiga)
+        escolhida.current = v
+        setVelocidade(v)
+        if (!nova) void AsyncStorage.setItem(CHAVE_DA_VELOCIDADE, String(v)).catch(() => undefined)
       })
       .catch(() => undefined)
     return () => {
