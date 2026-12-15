@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Questao } from '../src/tipos'
 import {
+  prefixoDoGrupo,
   apelidoSugerido,
   cartoesDosGrupos,
   cartoesDoTexto,
@@ -222,6 +223,19 @@ describe('cartões da turma', () => {
         frente: '2/3 × 4/5?',
         verso: '8/15'
       }
+    ])
+  })
+
+  it('o começo do id separa grupos de mesmo nome', () => {
+    const cs = cartoesDosGrupos(
+      [
+        { id: 'g1', nome: 'Frações', cartoes: [{ frente: 'a', verso: 'b' }] },
+        { id: 'g12', nome: 'Frações', cartoes: [{ frente: 'c', verso: 'd' }] }
+      ],
+      () => 'Turma'
+    )
+    expect(cs.filter((c) => c.id.startsWith(prefixoDoGrupo('g1'))).map((c) => c.frente)).toEqual([
+      'a'
     ])
   })
 

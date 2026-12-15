@@ -269,7 +269,7 @@ export function CartaoDasTurmas({
                   aoTocar={() =>
                     router.push({
                       pathname: '/revisar',
-                      params: { materia: g.nome }
+                      params: { materia: g.nome, grupo: g.id }
                     } as unknown as Href)
                   }
                 />

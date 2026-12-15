@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { lerEmLotes } from '@estudaai/core/lotes'
 import type { CartaoDoBanco } from '@estudaai/core/cartoesDoBanco'
 import {
   cartoesDosGrupos,
@@ -365,11 +366,18 @@ export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfe
   const ids = (a.data ?? []).map((x) => x.id)
   let respostas: RespostaDeAluno[] = []
   if (ids.length) {
-    const r = await supabase
-      .from('respostas_da_atividade')
-      .select('atividade_id, user_id, n, letra, certa')
-      .in('atividade_id', ids)
-      .returns<RespostaDeAluno[]>()
+    // uma turma passa fácil das 1000 respostas (limite por pedido do servidor)
+    const r = await lerEmLotes((de, ate) =>
+      supabase
+        .from('respostas_da_atividade')
+        .select('atividade_id, user_id, n, letra, certa')
+        .in('atividade_id', ids)
+        .order('atividade_id')
+        .order('user_id')
+        .order('n')
+        .range(de, ate)
+        .returns<RespostaDeAluno[]>()
+    )
     if (r.error) return null
     respostas = r.data ?? []
   }
