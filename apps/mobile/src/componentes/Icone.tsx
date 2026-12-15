@@ -42,6 +42,9 @@ export type NomeDoIcone =
   | 'colar'
   | 'expandir'
   | 'recolher'
+  | 'pessoas'
+  | 'enviar'
+  | 'trofeu'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -111,6 +114,21 @@ export function Icone({
         </>
       )}
       {nome === 'mais' && <Path d="M12 5v14M5 12h14" {...p} />}
+      {nome === 'pessoas' && (
+        <>
+          <Circle cx={9} cy={8} r={3.5} {...p} />
+          <Path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5" {...p} />
+          <Circle cx={17} cy={9} r={2.5} {...p} />
+          <Path d="M17 14c2.5 0 4 1.5 4.8 4" {...p} />
+        </>
+      )}
+      {nome === 'enviar' && <Path d="M4 12l16-8-6 16-3-7z" {...p} />}
+      {nome === 'trofeu' && (
+        <Path
+          d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 3 4M16 6h4a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4"
+          {...p}
+        />
+      )}
       {nome === 'feito' && <Path d="M5 12l5 5 9-10" {...p} />}
       {nome === 'marca' && (
         <>

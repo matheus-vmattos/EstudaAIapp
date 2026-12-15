@@ -15,6 +15,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode
@@ -22,6 +23,7 @@ import {
 import { useEstudo } from './Estudo'
 import { useFila } from './Fila'
 import { useSessao } from './Sessao'
+import { useTurmas } from './Turmas'
 import { buscarTexto } from './conteudo'
 import { supabase } from './supabase'
 
@@ -249,8 +251,15 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     [objetivoId, estados, marcarDia, enfileirar]
   )
 
+  // os cartões que a turma mandou entram junto (a matéria é o nome do grupo)
+  const { cartoesDaTurma } = useTurmas()
+  const todos = useMemo(
+    () => (cartoes && cartoesDaTurma.length ? [...cartoes, ...cartoesDaTurma] : cartoes),
+    [cartoes, cartoesDaTurma]
+  )
+
   const valor: ValorDosCartoes = {
-    cartoes,
+    cartoes: todos,
     erro,
     estados,
     avaliar,

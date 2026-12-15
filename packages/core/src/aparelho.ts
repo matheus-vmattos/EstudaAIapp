@@ -1,7 +1,7 @@
 /** O que o app guarda no aparelho e o que sai dele quando a pessoa sai da
  *  conta. Sai a cópia dos dados dela que a internet devolve no próximo
  *  login (anotações, questões do banco com as privadas dela, o objetivo, as
- *  respostas e revisões, os exercícios do professor) e a fila do que ainda
+ *  respostas e revisões, os exercícios do professor, as turmas) e a fila do que ainda
  *  não foi enviado (sair com a fila cheia pede confirmação antes). Fica o que é
  *  do aparelho (tema, velocidade da voz, o que estava aberto), o conteúdo
  *  público (banco e cartões prontos) e o que só existe aqui (pedidos à IA
@@ -14,7 +14,8 @@ export const DA_CONTA = [
   'revisoes:',
   'fila:',
   'exercicios:',
-  'lacuna:'
+  'lacuna:',
+  'turmas:'
 ] as const
 /** só existem no aparelho: saem apenas quando a conta é apagada, e só os
  *  dos objetivos dela (outra conta no mesmo aparelho guarda os seus) */

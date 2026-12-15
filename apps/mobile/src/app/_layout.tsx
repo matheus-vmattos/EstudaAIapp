@@ -4,11 +4,13 @@ import { Barlow_500Medium } from '@expo-google-fonts/barlow/500Medium'
 import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold'
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import { ehCrianca } from '@estudaai/core/exercicios'
+import { codigoDoTexto } from '@estudaai/core/turmas'
+import * as Linking from 'expo-linking'
 import { useFonts } from 'expo-font'
-import { Stack, useRouter, type Href } from 'expo-router'
+import { Stack, usePathname, useRouter, type Href } from 'expo-router'
 import { ShareIntentProvider } from 'expo-share-intent'
 import { useEffect } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native'
 import { Botao } from '../componentes/Painel'
 import { ErroGeral } from '../componentes/ErroGeral'
 import { Tela } from '../componentes/Tela'
@@ -20,6 +22,7 @@ import { ExerciciosProvider } from '../dados/Exercicios'
 import { FilaProvider } from '../dados/Fila'
 import { GerarProvider, useGerar } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
+import { TurmasProvider, useTurmas } from '../dados/Turmas'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
 /** Quem vê o quê: sem conta → entrar; com conta e sem objetivo → cadastro;
@@ -29,6 +32,7 @@ function Pilha(): React.JSX.Element {
   const { t } = useTema()
   useLacunaQueChegou()
   const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
+  useConviteDoLink(pronto, !!sessao && !!objetivo)
   const destino = !sessao ? '/entrar' : !objetivo ? '/cadastro' : '/'
   // conta de criança: letra maior em todo o app
   const escala = objetivo && ehCrianca(objetivo.edital) ? 1.15 : 1
@@ -56,6 +60,13 @@ function Pilha(): React.JSX.Element {
           <Stack.Screen name="apagar-conta" />
           <Stack.Screen name="exercicios/conferir" />
           <Stack.Screen name="exercicios/[lista]" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="turmas/index" />
+          <Stack.Screen name="turmas/nova" />
+          <Stack.Screen name="turmas/entrar" />
+          <Stack.Screen name="turmas/[id]" />
+          <Stack.Screen name="turmas/atividade" />
+          <Stack.Screen name="turmas/fazer" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="turmas/cartoes" />
         </Stack.Protected>
         {/* abrem com ou sem conta */}
         <Stack.Screen name="termos" />
@@ -82,6 +93,43 @@ function Pilha(): React.JSX.Element {
       ) : null}
     </EscalaDoTexto.Provider>
   )
+}
+
+// no site, o endereço lido antes do roteador: sem conta, a tela protegida
+// troca o endereço para /entrar antes de o Linking ler o convite
+// (lido uma vez só: depois de aberto, o convite não volta)
+let enderecoInicial: string | null =
+  Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : null
+
+/** O link do convite de turma: o código fica guardado e, quando a pessoa
+ *  chega ao app (depois do login e do cadastro, se precisar), a tela do
+ *  convite abre sozinha. */
+function useConviteDoLink(pronto: boolean, dentro: boolean): void {
+  const router = useRouter()
+  const url = Linking.useURL()
+  const { convitePendente, guardarConvite } = useTurmas()
+  // guarda sempre: mesmo com conta, enquanto a sessão carrega a tela
+  // protegida manda para o Início e o endereço do convite se perde
+  useEffect(() => {
+    const inicial = enderecoInicial
+    enderecoInicial = null
+    for (const u of [inicial, url]) {
+      if (!u || !u.includes('turmas/entrar')) continue
+      const codigo = codigoDoTexto(u)
+      if (codigo) guardarConvite(codigo)
+    }
+  }, [url, guardarConvite])
+  // espera chegar às abas: logo depois do login a pilha protegida ainda
+  // troca de tela e desfaria a navegação
+  const onde = usePathname()
+  const nasAbas = onde !== '/entrar' && onde !== '/cadastro'
+  useEffect(() => {
+    if (!pronto || !dentro || !nasAbas || !convitePendente) return
+    router.navigate({
+      pathname: '/turmas/entrar',
+      params: { codigo: convitePendente }
+    } as unknown as Href)
+  }, [pronto, dentro, nasAbas, convitePendente, router])
 }
 
 /** a resposta da IA ao treino da lacuna (pelo Colar ou pelo Compartilhar)
@@ -114,15 +162,17 @@ export default function RootLayout(): React.JSX.Element | null {
         <SessaoProvider>
           <FilaProvider>
             <EstudoProvider>
-              <ExerciciosProvider>
-                <GerarProvider>
-                  <CartoesProvider>
-                    <AnotacoesProvider>
-                      <Pilha />
-                    </AnotacoesProvider>
-                  </CartoesProvider>
-                </GerarProvider>
-              </ExerciciosProvider>
+              <TurmasProvider>
+                <ExerciciosProvider>
+                  <GerarProvider>
+                    <CartoesProvider>
+                      <AnotacoesProvider>
+                        <Pilha />
+                      </AnotacoesProvider>
+                    </CartoesProvider>
+                  </GerarProvider>
+                </ExerciciosProvider>
+              </TurmasProvider>
             </EstudoProvider>
           </FilaProvider>
         </SessaoProvider>

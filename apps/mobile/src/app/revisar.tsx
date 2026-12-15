@@ -33,6 +33,7 @@ import { Botao } from '../componentes/Painel'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { LIMITES_DO_TEMPO, useCartoes, type Tempos } from '../dados/Cartoes'
 import { useSessao } from '../dados/Sessao'
+import { prefixoDoGrupo } from '@estudaai/core/turmas'
 import { useLeitor } from '../dados/voz'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
@@ -58,7 +59,12 @@ interface Espera {
 export default function Revisar(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
-  const params = useLocalSearchParams<{ materia?: string; cartao?: string; ouvir?: string }>()
+  const params = useLocalSearchParams<{
+    materia?: string
+    grupo?: string
+    cartao?: string
+    ouvir?: string
+  }>()
   const { objetivo } = useSessao()
   const { cartoes, estados, avaliar, tempos } = useCartoes()
   const leitor = useLeitor()
@@ -85,10 +91,14 @@ export default function Revisar(): React.JSX.Element {
       estados,
       edital,
       new Date(),
-      params.materia ? (c) => c.materia === params.materia : null
+      params.grupo
+        ? (c) => c.id.startsWith(prefixoDoGrupo(params.grupo!))
+        : params.materia
+          ? (c) => c.materia === params.materia
+          : null
     )
     setFila([...f.revisar, ...f.novos])
-  }, [cartoes, estados, fila, objetivo, params.cartao, params.materia])
+  }, [cartoes, estados, fila, objetivo, params.cartao, params.grupo, params.materia])
 
   const c = fila?.[i]
   const fim = !!fila && i >= fila.length
