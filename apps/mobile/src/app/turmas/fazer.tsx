@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
@@ -15,9 +15,10 @@ import {
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
 
-/** Fazer a atividade da turma: uma questão por vez, entrega no fim e a
- *  correção (com o comentário do professor ou da IA dele) logo depois. As
- *  letras marcadas ficam no aparelho até entregar. */
+/** Fazer a atividade da turma: uma questão por vez (tocar a alternativa já
+ *  passa para a próxima), entrega no fim e a correção (com o comentário do
+ *  professor ou da IA dele) logo depois. As letras marcadas ficam no
+ *  aparelho até entregar. */
 export default function Fazer(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
@@ -30,6 +31,14 @@ export default function Fazer(): React.JSX.Element {
   const [entregando, setEntregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [conferir, setConferir] = useState(false)
+  // veio da revisão para trocar uma resposta: marcou, volta para a revisão
+  const [daRevisao, setDaRevisao] = useState(false)
+  const passar = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cancelarPassar = (): void => {
+    if (passar.current) clearTimeout(passar.current)
+    passar.current = null
+  }
+  useEffect(() => cancelarPassar, [])
   const chave = `turmas:marcadas:${id}`
 
   useEffect(() => {
@@ -58,10 +67,27 @@ export default function Fazer(): React.JSX.Element {
     }
   }, [id, chave])
 
+  const irPara = (n: number): void => {
+    cancelarPassar()
+    setI(n)
+  }
+
   const marcar = (letra: string): void => {
-    const novas = letras.map((l, n) => (n === i ? (l === letra ? null : letra) : l))
+    cancelarPassar()
+    const tirou = letras[i] === letra
+    const novas = letras.map((l, n) => (n === i ? (tirou ? null : letra) : l))
     setLetras(novas)
     void AsyncStorage.setItem(chave, JSON.stringify(novas)).catch(() => undefined)
+    if (tirou || !a) return
+    // um toque: mostra a marca por um instante e segue sozinho
+    const ultima = i === a.questoes.length - 1
+    passar.current = setTimeout(() => {
+      passar.current = null
+      if (ultima || daRevisao) {
+        setDaRevisao(false)
+        setConferir(true)
+      } else setI(i + 1)
+    }, 450)
   }
 
   const entregar = async (): Promise<void> => {
@@ -164,7 +190,8 @@ export default function Fazer(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityLabel={`Questão ${n + 1}: ${l ?? 'em branco'}`}
               onPress={() => {
-                setI(n)
+                irPara(n)
+                setDaRevisao(true)
                 setConferir(false)
               }}
               style={[
@@ -250,13 +277,19 @@ export default function Fazer(): React.JSX.Element {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {i > 0 ? (
           <View style={{ flex: 1 }}>
-            <Secundario titulo="Anterior" aoTocar={() => setI(i - 1)} />
+            <Secundario titulo="Anterior" aoTocar={() => irPara(i - 1)} />
           </View>
         ) : null}
         <View style={{ flex: 2 }}>
           <Botao
-            titulo={ultima ? 'Revisar e entregar' : letras[i] ? 'Próxima' : 'Pular'}
-            aoTocar={() => (ultima ? setConferir(true) : setI(i + 1))}
+            titulo={ultima || daRevisao ? 'Revisar e entregar' : letras[i] ? 'Próxima' : 'Pular'}
+            aoTocar={() => {
+              cancelarPassar()
+              if (ultima || daRevisao) {
+                setDaRevisao(false)
+                setConferir(true)
+              } else setI(i + 1)
+            }}
           />
         </View>
       </View>
