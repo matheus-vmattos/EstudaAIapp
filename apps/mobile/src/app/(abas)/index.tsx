@@ -23,10 +23,7 @@ import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
 import { CartaoDasTurmas } from '../../componentes/Turmas'
-<<<<<<< HEAD
 import { CartaoDoObjetivo } from '../../componentes/SemObjetivo'
-=======
->>>>>>> origin/main
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
@@ -102,11 +99,7 @@ export default function Inicio(): React.JSX.Element {
 
       <FaixaDeAtualizacao />
       <CartaoDaFila />
-<<<<<<< HEAD
       {objetivo ? <CartaoDasTurmas onde="topo" /> : <SemObjetivo />}
-=======
-      <CartaoDasTurmas onde="topo" />
->>>>>>> origin/main
 
       {!objetivo ? null : objetivo.tipo === 'escola' ? (
         <InicioDaEscola seguidos={seguidos} />
@@ -310,11 +303,7 @@ export default function Inicio(): React.JSX.Element {
         </>
       ) : null}
 
-<<<<<<< HEAD
       {objetivo ? <CartaoDasTurmas onde="baixo" /> : null}
-=======
-      <CartaoDasTurmas onde="baixo" />
->>>>>>> origin/main
 
       <Perfil aberto={perfil} fechar={() => setPerfil(false)} />
     </Tela>
