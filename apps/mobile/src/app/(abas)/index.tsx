@@ -22,6 +22,7 @@ import { useRouter, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
+import { CartaoDasTurmas } from '../../componentes/Turmas'
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
@@ -96,6 +97,7 @@ export default function Inicio(): React.JSX.Element {
 
       <FaixaDeAtualizacao />
       <CartaoDaFila />
+      <CartaoDasTurmas onde="topo" />
 
       {objetivo?.tipo === 'escola' ? (
         <InicioDaEscola seguidos={seguidos} />
@@ -298,6 +300,8 @@ export default function Inicio(): React.JSX.Element {
           </View>
         </>
       ) : null}
+
+      <CartaoDasTurmas onde="baixo" />
 
       <Perfil aberto={perfil} fechar={() => setPerfil(false)} />
     </Tela>
