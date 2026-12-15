@@ -317,6 +317,13 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     [cartoes, cartoesDaTurma]
   )
 
+  // os cartões que a turma mandou entram junto (a matéria é o nome do grupo)
+  const { cartoesDaTurma } = useTurmas()
+  const todos = useMemo(
+    () => (cartoes && cartoesDaTurma.length ? [...cartoes, ...cartoesDaTurma] : cartoes),
+    [cartoes, cartoesDaTurma]
+  )
+
   const valor: ValorDosCartoes = {
     cartoes: todos,
     erro,
