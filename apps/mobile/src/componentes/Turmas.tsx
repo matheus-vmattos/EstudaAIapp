@@ -1,15 +1,15 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useRouter, type Href } from 'expo-router'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useCartoes } from '../dados/Cartoes'
 import { useSessao } from '../dados/Sessao'
 import { useTurmas } from '../dados/Turmas'
+import { prefixoDoGrupo, type GrupoDeCartoes } from '@estudaai/core/turmas'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 import { Icone, type NomeDoIcone } from './Icone'
 import { Botao } from './Painel'
-import { Numero, Rotulo, Texto } from './Texto'
+import { Texto } from './Texto'
 
 /** topo das telas de turma: voltar e o título */
 export function Topo({
@@ -181,68 +181,45 @@ export function Inicial({ nome }: { nome: string }): React.JSX.Element {
   )
 }
 
-const CHAVE_DOS_VISTOS = (eu: string): string => `turmas:vistos:${eu}`
-
-/** Turmas no Início. No topo só quando há o que fazer (atividade, pedido
- *  para aceitar, cartões que chegaram); no resto do tempo, embaixo. Sem
- *  objetivo, o Início é das turmas: 'sempre' mostra onde estiver. */
-export function CartaoDasTurmas({
-  onde
-}: {
-  onde: 'topo' | 'baixo' | 'sempre'
-}): React.JSX.Element | null {
-  const { t } = useTema()
-  const router = useRouter()
+/** cartões que chegaram de outra pessoa e ainda não foram estudados nem
+ *  deixados para depois; e quanto espera a pessoa nas turmas (o número da aba:
+ *  pedidos para aceitar, atividades para fazer e esses cartões) */
+export function useEsperando(): { chegaram: GrupoDeCartoes[]; total: number } {
   const { sessao } = useSessao()
   const eu = sessao?.user.id ?? ''
-  const { turmas, grupos, autores } = useTurmas()
+  const { turmas, grupos, vistos } = useTurmas()
   const { estados } = useCartoes()
-  const [vistos, setVistos] = useState<Set<string> | null>(null)
-
-  useEffect(() => {
-    if (!eu) return
-    void AsyncStorage.getItem(CHAVE_DOS_VISTOS(eu))
-      .then((v) => setVistos(new Set(v ? (JSON.parse(v) as string[]) : [])))
-      .catch(() => setVistos(new Set()))
-  }, [eu])
-
-  // cartões que chegaram e ainda não foram estudados
-  const chegaram = useMemo(
-    () =>
-      vistos
-        ? grupos.filter(
-            (g) =>
-              g.autor_id !== eu &&
-              !vistos.has(g.id) &&
-              !g.cartoes.some((_, i) => estados.has(`turma-${g.id}#${i}`))
-          )
-        : [],
-    [grupos, eu, vistos, estados]
-  )
-
-  if (!turmas) return null
-  const afazer = turmas.some(
-    (x) =>
-      (x.papel === 'professor' && (x.pedidos ?? 0) > 0) ||
-      (x.papel === 'aluno' && (x.para_fazer ?? 0) > 0)
-  )
-  const temAlgo = afazer || chegaram.length > 0
-  if (onde !== 'sempre' && (onde === 'topo') !== temAlgo) return null
-
-  const depois = (id: string): void => {
-    const novo = new Set(vistos ?? [])
-    novo.add(id)
-    setVistos(novo)
-    void AsyncStorage.setItem(CHAVE_DOS_VISTOS(eu), JSON.stringify([...novo])).catch(
-      () => undefined
+  return useMemo(() => {
+    const chegaram = vistos
+      ? grupos.filter(
+          (g) =>
+            g.autor_id !== eu &&
+            !vistos.has(g.id) &&
+            !g.cartoes.some((_, i) => estados.has(`${prefixoDoGrupo(g.id)}${i}`))
+        )
+      : []
+    const nasTurmas = (turmas ?? []).reduce(
+      (n, x) =>
+        n +
+        (x.papel === 'professor' ? (x.pedidos ?? 0) : 0) +
+        (x.papel === 'aluno' && x.situacao !== 'pedido' ? (x.para_fazer ?? 0) : 0),
+      0
     )
-  }
-  const abrir = (rota: Href | string): void => router.push(rota as Href)
+    return { chegaram, total: nasTurmas + chegaram.length }
+  }, [turmas, grupos, vistos, estados, eu])
+}
 
+/** "Fernanda te mandou 4 cartões": estudar agora ou deixar para depois */
+export function AvisosQueChegaram(): React.JSX.Element | null {
+  const { t } = useTema()
+  const router = useRouter()
+  const { turmas, autores, marcarVisto } = useTurmas()
+  const { chegaram } = useEsperando()
+  if (!chegaram.length) return null
   return (
     <View style={{ gap: 10 }}>
-      {chegaram.slice(0, 2).map((g) => {
-        const turma = turmas.find((x) => x.id === g.turma_id)
+      {chegaram.map((g) => {
+        const turma = turmas?.find((x) => x.id === g.turma_id)
         const quem =
           autores.get(`${g.turma_id}:${g.autor_id}`) ?? turma?.professor ?? 'Alguém da turma'
         return (
@@ -274,69 +251,11 @@ export function CartaoDasTurmas({
                   }
                 />
               </View>
-              <Secundario titulo="Depois" aoTocar={() => depois(g.id)} />
+              <Secundario titulo="Depois" aoTocar={() => marcarVisto(g.id)} />
             </View>
           </View>
         )
       })}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Abrir turmas"
-        onPress={() => abrir('/turmas')}
-        style={({ pressed }) => [
-          estilos.cartao,
-          { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.85 : 1 }
-        ]}
-      >
-        <View style={estilos.linhaDoAviso}>
-          <Icone nome="pessoas" cor={t.destaque} tamanho={20} />
-          <Rotulo tom="texto" style={{ flex: 1, fontSize: 15 }}>
-            Turmas
-          </Rotulo>
-          <Icone nome="seguir" cor={t.fraco} tamanho={16} />
-        </View>
-        {turmas.length ? (
-          turmas.slice(0, 4).map((x) => (
-            <Pressable
-              key={x.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Abrir ${x.nome}`}
-              // a turma abre direto (o resto do cartão abre a lista)
-              onPress={() =>
-                abrir({ pathname: '/turmas/[id]', params: { id: x.id } } as unknown as Href)
-              }
-              style={estilos.linhaDaTurma}
-            >
-              <View style={{ flex: 1 }}>
-                <Texto style={{ fontSize: 15, lineHeight: 20 }} numberOfLines={1}>
-                  {x.nome}
-                </Texto>
-                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
-                  {x.papel === 'professor'
-                    ? `você ensina · ${x.alunos ?? 0} ${x.alunos === 1 ? 'aluno' : 'alunos'}`
-                    : x.situacao === 'pedido'
-                      ? `esperando ${x.professor ?? 'o professor'} aceitar`
-                      : `do ${x.professor ?? 'professor'}`}
-                </Texto>
-              </View>
-              {x.papel === 'professor' && (x.pedidos ?? 0) > 0 ? (
-                <Numero tom="ambar" style={{ fontSize: 13 }}>
-                  {x.pedidos} para aceitar
-                </Numero>
-              ) : x.papel === 'aluno' && (x.para_fazer ?? 0) > 0 ? (
-                <Numero tom="ambar" style={{ fontSize: 13 }}>
-                  {x.para_fazer} para fazer
-                </Numero>
-              ) : null}
-            </Pressable>
-          ))
-        ) : (
-          <Texto tom="medio" style={{ fontSize: 14, lineHeight: 20 }}>
-            Dê aulas ou estude em grupo: crie uma turma ou entre com o convite do professor.
-          </Texto>
-        )}
-      </Pressable>
     </View>
   )
 }
@@ -386,7 +305,5 @@ const estilos = StyleSheet.create({
     justifyContent: 'center'
   },
   aviso: { borderWidth: 1, borderRadius: RAIO.medio, padding: 14, gap: 12 },
-  linhaDoAviso: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cartao: { borderWidth: 1, borderRadius: RAIO.medio, padding: 14, gap: 10 },
-  linhaDaTurma: { flexDirection: 'row', alignItems: 'center', gap: 10 }
+  linhaDoAviso: { flexDirection: 'row', alignItems: 'center', gap: 10 }
 })

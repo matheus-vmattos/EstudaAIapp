@@ -362,11 +362,34 @@ export function paraFala(texto: string): string {
     )
     .replace(/§\s?único/gi, 'parágrafo único')
     .replace(/\binc\.\s?/gi, 'inciso ')
-    // "inciso XXXV", "itens I e II": o romano vira número
+    // números romanos: a voz do aparelho lê "I" e "IV" em inglês ("ai", "I've")
     .replace(
-      /\b(incisos?|itens|item|alíneas?)\s+([IVXLC]+(?:\s*(?:,|e)\s*[IVXLC]+)*)\b/g,
-      (_, palavra: string, lista: string) =>
-        `${palavra} ${lista.replace(/[IVXLC]+/g, (r) => porExtenso(romano(r) ?? 0))}`
+      /(^|\n)[ \t]*([IVX]{1,4})[ \t]*[.)–—-][ \t]+(?![ \t]*[VF](?:[\s,.;–—-]|$))/g,
+      (m, ini: string, r: string) => (romano(r) ? `${ini}Item ${porExtenso(romano(r)!)}. ` : m)
+    )
+    // "inciso XXXV", "itens I e II", "afirmativas I, II e III": o romano vira número
+    .replace(
+      /(?<![\p{L}\d])((?:[Ii]ncisos?|[Ii]tens|[Ii]tem|[Aa]líneas?|[Aa]firmativas?|[Aa]firmaç(?:ão|ões)|[Aa]ssertivas?|[Pp]roposiç(?:ão|ões)|[Ss]entenças?|[Cc]apítulos?|[Tt]ítulos?|[Ss]eç(?:ão|ões)|[Ss]éculos?|[Aa]nexos?)\s+)([IVXLC]+(?:\s*(?:,|e|ou|a)\s*[IVXLC]+)*)(?![\p{L}\d])/gu,
+      (m, palavra: string, lista: string) =>
+        lista.split(/[^IVXLC]+/).every((r) => romano(r))
+          ? `${palavra}${lista.replace(/[IVXLC]+/g, (r) => porExtenso(romano(r)!))}`
+          : m
+    )
+    // "art. 37, II" (já lido como "artigo trinta e sete, II")
+    .replace(
+      /(\bartigos?\s[^,.;\n]{1,40}?,\s*)([IVXLC]+)(?![\p{L}\d])/gu,
+      (m, antes: string, r: string) => (romano(r) ? `${antes}inciso ${porExtenso(romano(r)!)}` : m)
+    )
+    // listas soltas ("I e III, apenas", "II, III e IV"); só V é verdadeiro/falso
+    .replace(/(?<![\p{L}\d])[IVX]+(?:\s*,\s*[IVX]+)*\s+(?:e|ou|a)\s+[IVX]+(?![\p{L}\d])/gu, (m) => {
+      const rs = m.match(/[IVX]+/g)!
+      return rs.every((r) => romano(r)) && !rs.every((r) => r === 'V')
+        ? m.replace(/[IVX]+/g, (r) => porExtenso(romano(r)!))
+        : m
+    })
+    // romano de duas letras ou mais, sozinho (II, IV, XXI)
+    .replace(/(?<![\p{L}\d-])[IVX]{2,}(?![\p{L}\d-])/gu, (r) =>
+      romano(r) ? porExtenso(romano(r)!) : r
     )
     // ordinais soltos: 1º, 2ª
     .replace(/\b(\d{1,2})\s?([º°ª])/g, (_, n: string, s: string) => ordinal(n, s === 'ª'))
@@ -460,7 +483,9 @@ export function falasDaQuestao(q: Questao): string[] {
   })
   if (e.depois) falas.push(paraFala(e.depois))
   // com itens I, II, III, as alternativas ("I e II, apenas") falam os números
-  const comRomanos = e.itens.some((it) => it.marca !== '( )' && it.marca !== '•')
+  const comRomanos =
+    e.itens.some((it) => it.marca !== '( )' && it.marca !== '•') ||
+    /(?:^|\n)\s*II\s*[.)–—-]\s/.test(q.enunciado)
   const alternativa = (t: string): string =>
     comRomanos ? t.replace(/\b[IVX]+\b/g, (r) => (romano(r) ? porExtenso(romano(r)!) : r)) : t
   for (const a of q.alternativas)

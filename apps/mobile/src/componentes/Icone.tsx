@@ -46,6 +46,8 @@ export type NomeDoIcone =
   | 'enviar'
   | 'trofeu'
   | 'alvo'
+  | 'sobe'
+  | 'buraco'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -135,6 +137,10 @@ export function Icone({
           d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"
           {...p}
         />
+      )}
+      {nome === 'sobe' && <Path d="M4 17l6-6 4 4 6-7M15 8h5v5" {...p} />}
+      {nome === 'buraco' && (
+        <Path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v6M12 16.5v.01" {...p} />
       )}
       {nome === 'feito' && <Path d="M5 12l5 5 9-10" {...p} />}
       {nome === 'marca' && (
