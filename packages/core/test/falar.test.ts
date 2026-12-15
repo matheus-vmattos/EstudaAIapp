@@ -7,7 +7,11 @@ import {
   formulaParaFala,
   paraFala,
   porExtenso,
-  romano
+  romano,
+  pausaNaVelocidade,
+  taxaDaVoz,
+  velocidadeGuardada,
+  VELOCIDADES_DA_VOZ
 } from '../src/falar'
 
 describe('porExtenso (conferido com num2words em 3.015 números)', () => {
@@ -218,5 +222,28 @@ describe('sinais e horas cheias', () => {
     expect(paraFala('das 6h às 22h')).toBe('das seis horas às vinte e duas horas')
     expect(paraFala('Variação % = 3')).toBe('Variação por cento igual a três')
     expect(paraFala('pós-fixado e 10-12')).toBe('pós-fixado e dez-doze')
+  })
+})
+
+describe('velocidade da voz', () => {
+  it('1× é a taxa 0,9 e as outras na mesma proporção', () => {
+    expect(VELOCIDADES_DA_VOZ.map(taxaDaVoz)).toEqual([0.675, 0.9, 1.125, 1.35, 1.575])
+  })
+  it('as pausas acompanham a velocidade', () => {
+    expect([
+      pausaNaVelocidade(700, 1),
+      pausaNaVelocidade(700, 1.75),
+      pausaNaVelocidade(600, 0.75)
+    ]).toEqual([700, 400, 800])
+  })
+  it('a velocidade guardada antes vai para a opção mais próxima', () => {
+    expect(['0.9', '1', '1.15', '1.3', '0.75'].map((a) => velocidadeGuardada(null, a))).toEqual([
+      1, 1, 1.25, 1.5, 0.75
+    ])
+    expect([
+      velocidadeGuardada('1.5', '0.9'),
+      velocidadeGuardada(null, null),
+      velocidadeGuardada('7', 'x')
+    ]).toEqual([1.5, 1, 1])
   })
 })

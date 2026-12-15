@@ -499,6 +499,30 @@ export const PAUSAS = {
 
 export const TOM_DA_LETRA = 1.12
 
+/** Velocidades da voz, como aparecem no botão. O 1× é um pouco mais lento
+ *  que a voz do aparelho (texto de concurso a 1 de verdade corre demais);
+ *  as outras seguem a mesma proporção. */
+export const VELOCIDADES_DA_VOZ = [0.75, 1, 1.25, 1.5, 1.75] as const
+export const BASE_DA_VOZ = 0.9
+
+/** a taxa que vai para a voz do aparelho */
+export const taxaDaVoz = (v: number): number => Math.round(v * BASE_DA_VOZ * 1000) / 1000
+
+/** as pausas acompanham a velocidade: em 1,5× ficam 1,5× mais curtas */
+export const pausaNaVelocidade = (ms: number, v: number): number => Math.round(ms / v)
+
+/** A velocidade guardada. A antiga guardava a taxa da voz (0,9 era o padrão):
+ *  vai para a opção nova de taxa mais próxima. */
+export function velocidadeGuardada(nova: string | null, antiga: string | null): number {
+  const n = Number(nova)
+  if (nova && (VELOCIDADES_DA_VOZ as readonly number[]).includes(n)) return n
+  const taxa = Number(antiga)
+  if (!antiga || !(taxa > 0)) return 1
+  return VELOCIDADES_DA_VOZ.reduce((melhor, v) =>
+    Math.abs(taxaDaVoz(v) - taxa) < Math.abs(taxaDaVoz(melhor) - taxa) ? v : melhor
+  )
+}
+
 const ALTERNATIVA = /^Alternativa ([A-E])\.\s+([\s\S]*)$/
 
 /** As falas viram trechos: "Alternativa C. texto" vira "Letra C." (num tom
