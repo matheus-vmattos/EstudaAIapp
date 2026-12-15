@@ -48,11 +48,28 @@ describe('quanto falta para a mínima', () => {
     expect(quantoFalta(edital, 5.9, 6)).toEqual({
       pontos: 0.1,
       acertos: 1,
-      materia: 'Conhecimentos Bancários'
+      materias: [{ nome: 'Conhecimentos Bancários', acertos: 1 }]
     })
   })
   it('0,5 ponto pede 3 acertos de 0,167', () => {
     expect(quantoFalta(edital, 5.5, 6)?.acertos).toBe(3)
+  })
+  it('não pede numa matéria mais acertos do que ela tem para ganhar', () => {
+    // 3,0 → 6,0: Bancários tem 15 questões e, errando 70%, só 10 para ganhar
+    const rs = varias('Conhecimentos Bancários', 3, 7, 1)
+    const f = quantoFalta(edital, 3, 6, rs)!
+    expect(f.materias[0]).toEqual({ nome: 'Conhecimentos Bancários', acertos: 10 })
+    expect(f.materias.length).toBeGreaterThan(1)
+    const valor = valorDaQuestao(edital)
+    const ganho = f.materias.reduce(
+      (a, m) => a + m.acertos * valor[edital.materias.findIndex((x) => x.nome === m.nome)],
+      0
+    )
+    expect(ganho).toBeGreaterThanOrEqual(3 - 1e-9)
+    for (const m of f.materias) {
+      const q = edital.materias.find((x) => x.nome === m.nome)!.questoes
+      expect(m.acertos).toBeLessThanOrEqual(q)
+    }
   })
   it('já passou da mínima: nada falta', () => {
     expect(quantoFalta(edital, 6, 6)).toBeNull()

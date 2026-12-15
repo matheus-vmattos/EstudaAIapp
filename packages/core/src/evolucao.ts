@@ -10,6 +10,7 @@ import {
   MINUTOS_POR_QUESTAO,
   nomeCurto,
   notaEstimada,
+  recentesDaMateria,
   ultimas,
   diaLocal,
   type Passo,
@@ -44,33 +45,48 @@ export const valorDaQuestao = (edital: PacoteDeEdital): number[] =>
     edital.materias[i].questoes ? (f * 10) / edital.materias[i].questoes : 0
   )
 
-/** "Faltam 0,1 ponto: 1 acerto a mais em Conhecimentos Bancários." O acerto
- *  sai da matéria em que uma questão vale mais (empate: a de maior peso). */
+/** respostas para a matéria contar como medida (como na nota estimada) */
+const MIN_PARA_MEDIR = 3
+
+/** "Faltam 0,1 ponto: 1 acerto a mais em Conhecimentos Bancários." Os
+ *  acertos saem primeiro da matéria em que uma questão vale mais (empate: a de
+ *  maior peso), até o que ainda dá para ganhar nela: as questões da prova que
+ *  a pessoa erra hoje, pelo acerto recente (sem medida, pela nota estimada).
+ *  Não cabendo numa, passa para a seguinte. null se nada falta ou não alcança. */
 export function quantoFalta(
   edital: PacoteDeEdital,
   nota: number,
-  minima: number
-): { pontos: number; acertos: number; materia: string } | null {
+  minima: number,
+  respostas: Resposta[] = []
+): { pontos: number; acertos: number; materias: { nome: string; acertos: number }[] } | null {
   const pontos = Math.round((minima - nota) * 100) / 100
   if (pontos <= 0) return null
   const valores = valorDaQuestao(edital)
   const fracoes = fracaoDaNota(edital)
-  let melhor = -1
-  valores.forEach((v, i) => {
-    if (v <= 0) return
-    if (
-      melhor < 0 ||
-      v > valores[melhor] + 1e-9 ||
-      (Math.abs(v - valores[melhor]) < 1e-9 && fracoes[i] > fracoes[melhor])
-    )
-      melhor = i
-  })
-  if (melhor < 0) return null
-  return {
-    pontos,
-    acertos: Math.ceil(pontos / valores[melhor] - 1e-9),
-    materia: edital.materias[melhor].nome
+  const ordem = edital.materias
+    .map((m, i) => {
+      const r = recentesDaMateria(respostas, m.nome)
+      const acerto =
+        r.length >= MIN_PARA_MEDIR ? r.filter((x) => x.certa).length / r.length : nota / 10
+      return {
+        nome: m.nome,
+        valor: valores[i],
+        fracao: fracoes[i],
+        cabem: Math.floor(m.questoes * (1 - acerto) + 1e-9)
+      }
+    })
+    .filter((m) => m.valor > 0 && m.cabem > 0)
+    .sort((a, b) => b.valor - a.valor || b.fracao - a.fracao)
+  let falta = pontos
+  const materias: { nome: string; acertos: number }[] = []
+  for (const m of ordem) {
+    if (falta <= 1e-9) break
+    const n = Math.min(m.cabem, Math.ceil(falta / m.valor - 1e-9))
+    materias.push({ nome: m.nome, acertos: n })
+    falta -= n * m.valor
   }
+  if (falta > 1e-9) return null
+  return { pontos, acertos: materias.reduce((a, m) => a + m.acertos, 0), materias }
 }
 
 /** respostas para uma janela contar como medida */

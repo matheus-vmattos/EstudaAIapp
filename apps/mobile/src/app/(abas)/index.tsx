@@ -82,13 +82,19 @@ export default function Inicio(): React.JSX.Element {
   )
   const falta = useMemo(() => {
     if (!edital || nota === null || minima === null) return null
-    const f = quantoFalta(edital, nota, minima)
-    if (!f) return `Acima do ${umaCasa(minima)}: mantenha o ritmo até a prova.`
-    const pontos = String(Number(f.pontos.toFixed(2))).replace('.', ',')
-    return `Faltam ${pontos} ${f.pontos < 2 ? 'ponto' : 'pontos'}: na prova, ${
-      f.acertos === 1 ? '1 acerto' : `${f.acertos} acertos`
-    } a mais em ${f.materia}.`
-  }, [edital, nota, minima])
+    if (nota >= minima) return `Acima do ${umaCasa(minima)}: mantenha o ritmo até a prova.`
+    const f = quantoFalta(edital, nota, minima, respostas ?? [])
+    const pontos = Number((minima - nota).toFixed(2))
+    const texto = `Faltam ${String(pontos).replace('.', ',')} ${pontos < 2 ? 'ponto' : 'pontos'}`
+    if (!f) return `${texto} para o ${umaCasa(minima)}.`
+    const n = (k: number): string => (k === 1 ? '1 acerto' : `${k} acertos`)
+    const [a, b] = f.materias
+    return f.materias.length === 1
+      ? `${texto}: na prova, ${n(a.acertos)} a mais em ${a.nome}.`
+      : f.materias.length === 2
+        ? `${texto}: na prova, ${n(a.acertos)} a mais em ${a.nome} e ${b.acertos} em ${b.nome}.`
+        : `${texto}: na prova, ${n(f.acertos)} a mais, começando por ${a.nome} (${a.acertos}).`
+  }, [edital, nota, minima, respostas])
   const asLacunas = useMemo(
     () => (!livre && banco && respostas && edital ? lacunas(banco, respostas, edital) : []),
     [livre, banco, respostas, edital]
