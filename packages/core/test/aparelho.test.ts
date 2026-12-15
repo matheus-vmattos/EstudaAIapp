@@ -15,6 +15,8 @@ const GUARDADO = [
   'cartoes:banestes',
   'cartoes:tempos',
   'pedidos:obj1',
+  'revisoes-locais:u1',
+  'revisoes-locais:u2',
   'minhas:obj1',
   'pedidos:obj2',
   'minhas:obj2',
@@ -24,7 +26,7 @@ const GUARDADO = [
 describe('o que sai do aparelho ao sair da conta', () => {
   it('conta apagada: sai também o que só existia no aparelho, só dos objetivos dela', () => {
     // obj2 é de outra conta que usa o mesmo aparelho: os pedidos dela ficam
-    expect(chavesDaConta(GUARDADO, { objetivosApagados: ['obj1'] })).toEqual([
+    expect(chavesDaConta(GUARDADO, { objetivosApagados: ['obj1'], contaApagada: 'u1' })).toEqual([
       'notas:obj1',
       'compartilhado:obj1',
       'objetivo:u1',
@@ -32,6 +34,7 @@ describe('o que sai do aparelho ao sair da conta', () => {
       'revisoes:obj1',
       'fila:u1',
       'pedidos:obj1',
+      'revisoes-locais:u1',
       'minhas:obj1'
     ])
   })

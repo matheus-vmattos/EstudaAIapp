@@ -67,7 +67,10 @@ export default function ApagarConta(): React.JSX.Element {
     // a conta não existe mais: nada dela fica no aparelho
     try {
       await AsyncStorage.multiRemove(
-        chavesDaConta(await AsyncStorage.getAllKeys(), { objetivosApagados })
+        chavesDaConta(await AsyncStorage.getAllKeys(), {
+          objetivosApagados,
+          contaApagada: sessao?.user.id
+        })
       )
     } catch {
       // sem acesso ao armazenamento: nada a apagar

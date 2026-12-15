@@ -96,9 +96,11 @@ const limitar = (n: number): number =>
 export function CartoesProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const { objetivo, sessao } = useSessao()
   const { marcarDia } = useEstudo()
-  // sem objetivo, só os cartões da turma: a revisão fica no aparelho
+  // sem objetivo, só os cartões da turma: a revisão fica no aparelho, na
+  // chave da pessoa (sair da conta não apaga) e sobe quando vier o objetivo
   const uid = sessao?.user.id
-  const chaveSemObjetivo = !objetivo && uid ? `revisoes:sem-objetivo:${uid}` : null
+  const chaveLocal = uid ? `revisoes-locais:${uid}` : null
+  const chaveSemObjetivo = objetivo ? null : chaveLocal
   const fonte = CATALOGO.find((c) => c.id === objetivo?.catalogo_id)?.banco
   const objetivoId = objetivo?.id
   const [cartoes, setCartoes] = useState<CartaoDoBanco[] | null>(null)
@@ -114,6 +116,8 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
   const { enfileirar, pronta: filaPronta } = fila
   const filaAtual = useRef(fila.atual)
   filaAtual.current = fila.atual
+  const enfileirarAgora = useRef(enfileirar)
+  enfileirarAgora.current = enfileirar
 
   // os cartões: primeiro a cópia do aparelho, depois a caixa
   useEffect(() => {
@@ -172,8 +176,18 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
     feitasNaLeitura.current = feitas
     void (async () => {
       const naFila = (): RevisaoNaFila[] => revisoesNaFila(filaAtual.current(), objetivoId)
+      // as revisões feitas antes de ter objetivo (cartões da turma)
+      let locais: Map<string, EstadoDoCartao> | null = null
+      if (chaveLocal) {
+        try {
+          locais = lerRevisoes(await AsyncStorage.getItem(chaveLocal))
+        } catch {
+          // sem revisões de antes
+        }
+      }
       const comFila = (base: Map<string, EstadoDoCartao>, ...fs: RevisaoNaFila[][]) => {
         const m = new Map(base)
+        if (locais) for (const [id, e] of locais) if (!m.has(id)) m.set(id, e)
         for (const f of fs) for (const r of f) m.set(r.cartao_id, doBanco(r))
         for (const [id, e] of feitas) m.set(id, e)
         return m
@@ -204,6 +218,23 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
         const daNuvem = new Map(data.map((l) => [l.cartao_id, doBanco(l)]))
         setEstados(comFila(daNuvem, antes, naFila()))
         setCarregadas(true)
+        if (chaveLocal && locais) {
+          // sobem para o objetivo (a fila guarda se estiver sem internet)
+          const naFilaJa = new Set(naFila().map((r) => r.cartao_id))
+          const agora = new Date().toISOString()
+          for (const [id, e] of locais) {
+            if (daNuvem.has(id) || naFilaJa.has(id) || feitas.has(id)) continue
+            enfileirarAgora.current({
+              tipo: 'revisao',
+              objetivo_id: objetivoId,
+              cartao_id: id,
+              agenda: e.agenda,
+              primeira_revisao: new Date(e.primeiraRevisao ?? Date.now()).toISOString(),
+              atualizado_em: agora
+            })
+          }
+          void AsyncStorage.removeItem(chaveLocal).catch(() => undefined)
+        }
       } else if (!copia) {
         setEstados(comFila(new Map(), antes, naFila()))
       }
@@ -212,7 +243,7 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
       vale = false
       if (feitasNaLeitura.current === feitas) feitasNaLeitura.current = null
     }
-  }, [objetivoId, chaveSemObjetivo, filaPronta, vez])
+  }, [objetivoId, chaveSemObjetivo, chaveLocal, filaPronta, vez])
 
   // a cópia acompanha a tela
   useEffect(() => {
@@ -256,7 +287,12 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
       setEstados((m) => new Map(m).set(c.id, depois))
       feitasNaLeitura.current?.set(c.id, depois)
       if (!objetivoId) {
-        // sem objetivo não há onde guardar na nuvem: fica no aparelho
+        // sem objetivo não há onde guardar na nuvem: fica no aparelho, já
+        // (sem esperar a cópia de 2 s: escolher o objetivo logo depois não perde)
+        if (chaveSemObjetivo) {
+          const todas = new Map(estados).set(c.id, depois)
+          void AsyncStorage.setItem(chaveSemObjetivo, guardarRevisoes(todas)).catch(() => undefined)
+        }
         await marcarDia()
         return
       }
