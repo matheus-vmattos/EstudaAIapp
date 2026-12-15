@@ -23,6 +23,7 @@ import { useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
 import { CartaoDasTurmas } from '../../componentes/Turmas'
+import { CartaoDoObjetivo } from '../../componentes/SemObjetivo'
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
@@ -35,6 +36,7 @@ import { useExercicios } from '../../dados/Exercicios'
 import { useFila } from '../../dados/Fila'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
+import { useTurmas } from '../../dados/Turmas'
 import type { Preferencia } from '../../tema/TemaProvider'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
@@ -97,9 +99,9 @@ export default function Inicio(): React.JSX.Element {
 
       <FaixaDeAtualizacao />
       <CartaoDaFila />
-      <CartaoDasTurmas onde="topo" />
+      {objetivo ? <CartaoDasTurmas onde="topo" /> : <SemObjetivo />}
 
-      {objetivo?.tipo === 'escola' ? (
+      {!objetivo ? null : objetivo.tipo === 'escola' ? (
         <InicioDaEscola seguidos={seguidos} />
       ) : livre ? (
         <>
@@ -301,10 +303,28 @@ export default function Inicio(): React.JSX.Element {
         </>
       ) : null}
 
-      <CartaoDasTurmas onde="baixo" />
+      {objetivo ? <CartaoDasTurmas onde="baixo" /> : null}
 
       <Perfil aberto={perfil} fechar={() => setPerfil(false)} />
     </Tela>
+  )
+}
+
+/** sem objetivo (é opcional): quem já está numa turma vê as turmas primeiro
+ *  e o objetivo num cartão pequeno; quem não está, o convite a escolher */
+function SemObjetivo(): React.JSX.Element {
+  const { turmas } = useTurmas()
+  const emTurma = !!turmas?.length
+  return emTurma ? (
+    <>
+      <CartaoDasTurmas onde="sempre" />
+      <CartaoDoObjetivo grande={false} />
+    </>
+  ) : (
+    <>
+      <CartaoDoObjetivo grande />
+      <CartaoDasTurmas onde="sempre" />
+    </>
   )
 }
 

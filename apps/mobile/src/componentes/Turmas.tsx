@@ -184,8 +184,13 @@ export function Inicial({ nome }: { nome: string }): React.JSX.Element {
 const CHAVE_DOS_VISTOS = (eu: string): string => `turmas:vistos:${eu}`
 
 /** Turmas no Início. No topo só quando há o que fazer (atividade, pedido
- *  para aceitar, cartões que chegaram); no resto do tempo, embaixo. */
-export function CartaoDasTurmas({ onde }: { onde: 'topo' | 'baixo' }): React.JSX.Element | null {
+ *  para aceitar, cartões que chegaram); no resto do tempo, embaixo. Sem
+ *  objetivo, o Início é das turmas: 'sempre' mostra onde estiver. */
+export function CartaoDasTurmas({
+  onde
+}: {
+  onde: 'topo' | 'baixo' | 'sempre'
+}): React.JSX.Element | null {
   const { t } = useTema()
   const router = useRouter()
   const { sessao } = useSessao()
@@ -222,7 +227,7 @@ export function CartaoDasTurmas({ onde }: { onde: 'topo' | 'baixo' }): React.JSX
       (x.papel === 'aluno' && (x.para_fazer ?? 0) > 0)
   )
   const temAlgo = afazer || chegaram.length > 0
-  if ((onde === 'topo') !== temAlgo) return null
+  if (onde !== 'sempre' && (onde === 'topo') !== temAlgo) return null
 
   const depois = (id: string): void => {
     const novo = new Set(vistos ?? [])

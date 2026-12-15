@@ -20,13 +20,23 @@ export const DA_CONTA = [
 /** só existem no aparelho: saem apenas quando a conta é apagada, e só os
  *  dos objetivos dela (outra conta no mesmo aparelho guarda os seus) */
 export const SO_DAQUI = ['pedidos:', 'minhas:'] as const
+/** só existem no aparelho e são da pessoa (não de um objetivo): a revisão
+ *  dos cartões da turma feita antes de ter objetivo. Saem quando a conta é
+ *  apagada; sair da conta não apaga (não há cópia na nuvem para voltar) */
+export const SO_DAQUI_DA_PESSOA = ['revisoes-locais:'] as const
 
 /** `notas:abertos:` é só o que estava aberto na árvore: fica */
 export function chavesDaConta(
   chaves: readonly string[],
-  { objetivosApagados = [] }: { objetivosApagados?: readonly string[] } = {}
+  {
+    objetivosApagados = [],
+    contaApagada
+  }: { objetivosApagados?: readonly string[]; contaApagada?: string } = {}
 ): string[] {
-  const soDaqui = new Set(objetivosApagados.flatMap((o) => SO_DAQUI.map((p) => p + o)))
+  const soDaqui = new Set([
+    ...objetivosApagados.flatMap((o) => SO_DAQUI.map((p) => p + o)),
+    ...(contaApagada ? SO_DAQUI_DA_PESSOA.map((p) => p + contaApagada) : [])
+  ])
   return chaves.filter(
     (c) =>
       soDaqui.has(c) || (DA_CONTA.some((p) => c.startsWith(p)) && !c.startsWith('notas:abertos:'))

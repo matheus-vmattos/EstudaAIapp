@@ -30,6 +30,7 @@ import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
+import { PedirObjetivo } from '../../componentes/SemObjetivo'
 
 const umaCasa = (n: number): string => n.toFixed(1).replace('.', ',')
 const duasCasas = (n: number): string => n.toFixed(2).replace('.', ',')
@@ -38,7 +39,14 @@ const pct = (x: number): string => `${Math.round(x * 100)}%`
 /** Questões. Exercícios do professor (objetivo 'escola') têm a aba deles. */
 export default function Questoes(): React.JSX.Element {
   const { objetivo } = useSessao()
-  return objetivo?.tipo === 'escola' ? <QuestoesDaEscola /> : <QuestoesDoEdital />
+  // sem objetivo (é opcional), pede aqui: é onde ele faz falta
+  if (!objetivo)
+    return (
+      <Tela>
+        <PedirObjetivo para="questoes" />
+      </Tela>
+    )
+  return objetivo.tipo === 'escola' ? <QuestoesDaEscola /> : <QuestoesDoEdital />
 }
 
 /** a nota estimada, o próximo treino (o que mais rende ponto), os simulados,
