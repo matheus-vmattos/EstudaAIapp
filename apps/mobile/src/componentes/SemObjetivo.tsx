@@ -68,6 +68,7 @@ export function CartaoDoObjetivo({ grande }: { grande: boolean }): React.JSX.Ele
           <Pressable
             key={o.nome}
             accessibilityRole="button"
+            accessibilityLabel={o.nome}
             onPress={() => abrir(o.tipo)}
             style={({ pressed }) => [
               estilos.chip,
