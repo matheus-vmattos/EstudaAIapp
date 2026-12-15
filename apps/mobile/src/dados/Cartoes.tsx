@@ -94,8 +94,11 @@ const limitar = (n: number): number =>
   )
 
 export function CartoesProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const { objetivo } = useSessao()
+  const { objetivo, sessao } = useSessao()
   const { marcarDia } = useEstudo()
+  // sem objetivo, só os cartões da turma: a revisão fica no aparelho
+  const uid = sessao?.user.id
+  const chaveSemObjetivo = !objetivo && uid ? `revisoes:sem-objetivo:${uid}` : null
   const fonte = CATALOGO.find((c) => c.id === objetivo?.catalogo_id)?.banco
   const objetivoId = objetivo?.id
   const [cartoes, setCartoes] = useState<CartaoDoBanco[] | null>(null)
@@ -145,6 +148,22 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
   // as revisões: primeiro a cópia do aparelho, depois a nuvem; a da fila
   // (ainda não subiu) é a mais nova e fica por cima
   useEffect(() => {
+    if (!objetivoId && chaveSemObjetivo) {
+      let vale = true
+      setCarregadas(false)
+      void AsyncStorage.getItem(chaveSemObjetivo)
+        .then((c) => {
+          if (!vale) return
+          setEstados(lerRevisoes(c) ?? new Map())
+          setCarregadas(true)
+        })
+        .catch(() => {
+          if (vale) setCarregadas(true)
+        })
+      return () => {
+        vale = false
+      }
+    }
     if (!objetivoId || !filaPronta) return
     let vale = true
     const chave = `revisoes:${objetivoId}`
@@ -193,18 +212,17 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
       vale = false
       if (feitasNaLeitura.current === feitas) feitasNaLeitura.current = null
     }
-  }, [objetivoId, filaPronta, vez])
+  }, [objetivoId, chaveSemObjetivo, filaPronta, vez])
 
   // a cópia acompanha a tela
   useEffect(() => {
-    if (!objetivoId || !carregadas) return
+    const chave = objetivoId ? `revisoes:${objetivoId}` : chaveSemObjetivo
+    if (!chave || !carregadas) return
     const t = setTimeout(() => {
-      void AsyncStorage.setItem(`revisoes:${objetivoId}`, guardarRevisoes(estados)).catch(
-        () => undefined
-      )
+      void AsyncStorage.setItem(chave, guardarRevisoes(estados)).catch(() => undefined)
     }, 2000)
     return () => clearTimeout(t)
-  }, [objetivoId, carregadas, estados])
+  }, [objetivoId, chaveSemObjetivo, carregadas, estados])
 
   useEffect(() => {
     void AsyncStorage.getItem(CHAVE_DOS_TEMPOS)
@@ -228,7 +246,7 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
 
   const avaliar = useCallback(
     async (c: CartaoDoBanco, nota: Nota) => {
-      if (!objetivoId) return
+      if (!objetivoId && !chaveSemObjetivo) return
       const agora = new Date()
       const antes = estados.get(c.id) ?? estadoNovo(agora)
       const depois: EstadoDoCartao = {
@@ -237,6 +255,11 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
       }
       setEstados((m) => new Map(m).set(c.id, depois))
       feitasNaLeitura.current?.set(c.id, depois)
+      if (!objetivoId) {
+        // sem objetivo não há onde guardar na nuvem: fica no aparelho
+        await marcarDia()
+        return
+      }
       // na nuvem, pela fila (sem internet, fica guardada e sobe depois)
       enfileirar({
         tipo: 'revisao',
@@ -248,7 +271,7 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
       })
       await marcarDia()
     },
-    [objetivoId, estados, marcarDia, enfileirar]
+    [objetivoId, chaveSemObjetivo, estados, marcarDia, enfileirar]
   )
 
   // os cartões que a turma mandou entram junto (a matéria é o nome do grupo)

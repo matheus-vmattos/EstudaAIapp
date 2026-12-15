@@ -15,10 +15,24 @@ import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useAnotacoes } from '../../dados/Anotacoes'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES } from '../../tema/tokens'
+import { PedirObjetivo } from '../../componentes/SemObjetivo'
+import { useSessao } from '../../dados/Sessao'
 
 /** Aba Anotações: as matérias na ordem do peso na nota, o que o Claude
  *  mandou de novo e a busca em tudo. */
 export default function Notas(): React.JSX.Element {
+  const { objetivo } = useSessao()
+  // as notas se penduram nas matérias do objetivo (que é opcional)
+  if (!objetivo)
+    return (
+      <Tela>
+        <PedirObjetivo para="notas" />
+      </Tela>
+    )
+  return <NotasDoObjetivo />
+}
+
+function NotasDoObjetivo(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
   const { materias, nos, erro, importando, recarregar } = useAnotacoes()

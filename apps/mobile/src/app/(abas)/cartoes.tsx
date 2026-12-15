@@ -18,6 +18,7 @@ import { useCartoes } from '../../dados/Cartoes'
 import { useSessao } from '../../dados/Sessao'
 import { useTema } from '../../tema/TemaProvider'
 import { RAIO } from '../../tema/tokens'
+import { PedirObjetivo } from '../../componentes/SemObjetivo'
 
 const SEGUNDOS_POR_CARTAO = 45
 const pct = (f: number): string => `${Math.round(f * 100)}%`
@@ -28,6 +29,19 @@ const semMarcas = (texto: string): string =>
 
 /** Cartões: o que estudar hoje (pelo peso na nota), por matéria e a busca */
 export default function Cartoes(): React.JSX.Element {
+  const { objetivo } = useSessao()
+  const { cartoes } = useCartoes()
+  // sem objetivo (é opcional): só os cartões da turma; sem eles, pede aqui
+  if (!objetivo && cartoes && !cartoes.length)
+    return (
+      <Tela>
+        <PedirObjetivo para="cartoes" />
+      </Tela>
+    )
+  return <CartoesDaAba />
+}
+
+function CartoesDaAba(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
   const { objetivo } = useSessao()

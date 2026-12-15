@@ -25,15 +25,17 @@ import { SessaoProvider, useSessao } from '../dados/Sessao'
 import { TurmasProvider, useTurmas } from '../dados/Turmas'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
-/** Quem vê o quê: sem conta → entrar; com conta e sem objetivo → cadastro;
- *  com objetivo → as abas. Ao mudar (entrou, salvou, saiu), o Expo Router
- *  troca de tela sozinho. */
+/** Quem vê o quê: sem conta → entrar; com conta → as abas (com ou sem
+ *  objetivo); o cadastro só existe enquanto não há objetivo. Ao mudar (entrou,
+ *  salvou, saiu), o Expo Router troca de tela sozinho. */
 function Pilha(): React.JSX.Element {
   const { t } = useTema()
   useLacunaQueChegou()
   const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
-  useConviteDoLink(pronto, !!sessao && !!objetivo)
-  const destino = !sessao ? '/entrar' : !objetivo ? '/cadastro' : '/'
+  useConviteDoLink(pronto, !!sessao)
+  // o objetivo é opcional: com conta, já entra nas abas; o cadastro abre do
+  // Início (ou quando uma tela precisa dele) e fecha sozinho ao salvar
+  const destino = !sessao ? '/entrar' : '/'
   // conta de criança: letra maior em todo o app
   const escala = objetivo && ehCrianca(objetivo.edital) ? 1.15 : 1
   // a pilha monta sempre (o Expo Router exige); enquanto carrega ou se deu
@@ -49,7 +51,7 @@ function Pilha(): React.JSX.Element {
         <Stack.Protected guard={!!sessao && !objetivo} redirectTo={destino}>
           <Stack.Screen name="cadastro" />
         </Stack.Protected>
-        <Stack.Protected guard={!!sessao && !!objetivo} redirectTo={destino}>
+        <Stack.Protected guard={!!sessao} redirectTo={destino}>
           <Stack.Screen name="(abas)" />
           <Stack.Screen name="estudar" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="resultado" />
@@ -122,7 +124,7 @@ function useConviteDoLink(pronto: boolean, dentro: boolean): void {
   // espera chegar às abas: logo depois do login a pilha protegida ainda
   // troca de tela e desfaria a navegação
   const onde = usePathname()
-  const nasAbas = onde !== '/entrar' && onde !== '/cadastro'
+  const nasAbas = onde !== '/entrar' && !onde.startsWith('/cadastro')
   useEffect(() => {
     if (!pronto || !dentro || !nasAbas || !convitePendente) return
     router.navigate({

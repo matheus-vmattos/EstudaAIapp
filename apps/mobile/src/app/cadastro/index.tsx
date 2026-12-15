@@ -1,14 +1,14 @@
 import type { TipoDeObjetivo } from '@estudaai/core/catalogo'
 import { CATALOGO } from '@estudaai/core/catalogo'
 import { isoParaDataBr } from '@estudaai/core/plano'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useEffect } from 'react'
 import { View } from 'react-native'
 import { Cabecalho, Etapa, Opcao, Radio, Sigla } from '../../componentes/Formulario'
 import { Botao } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Texto } from '../../componentes/Texto'
 import { RASCUNHO_NOVO, useRascunho } from '../../dados/Rascunho'
-import { useSessao } from '../../dados/Sessao'
 
 const OPCOES: { tipo: TipoDeObjetivo; sigla: string; nome: string; desc: string }[] = [
   { tipo: 'enem', sigla: 'EN', nome: 'ENEM', desc: '4 áreas e a redação' },
@@ -43,7 +43,8 @@ const OPCOES: { tipo: TipoDeObjetivo; sigla: string; nome: string; desc: string 
 /** etapa 1: para o que está estudando */
 export default function Objetivo(): React.JSX.Element {
   const { r, mudar } = useRascunho()
-  const { sair } = useSessao()
+  // o Início manda a escolha já feita (tocou em "Concurso", por exemplo)
+  const { tipo: pedido } = useLocalSearchParams<{ tipo?: string }>()
 
   function escolher(tipo: TipoDeObjetivo): void {
     if (tipo === r.tipo) return
@@ -71,12 +72,23 @@ export default function Objetivo(): React.JSX.Element {
     } else mudar({ ...limpo, tipo })
   }
 
+  useEffect(() => {
+    const o = OPCOES.find((x) => x.tipo === pedido)
+    if (o) escolher(o.tipo)
+    // só na chegada
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedido])
+
   return (
     <Tela abas={false}>
-      <Etapa passo={1} aoVoltar={() => void sair()} />
+      {/* o objetivo é opcional: voltar fecha o cadastro e volta ao app */}
+      <Etapa
+        passo={1}
+        aoVoltar={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      />
       <Cabecalho
         titulo="Para o que você está estudando?"
-        texto="O plano, a contagem e a nota estimada saem daqui. Dá para mudar depois."
+        texto="O plano, a contagem e a nota estimada saem daqui. Se não for agora, volte: o app funciona sem."
       />
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         {OPCOES.map((o) => (
