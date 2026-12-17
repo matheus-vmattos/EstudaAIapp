@@ -28,6 +28,9 @@ describe('entenderComando', () => {
     expect(entenderComando(['próxima'], ctx)).toEqual({ tipo: 'proxima' })
     expect(entenderComando(['pausa'], ctx)).toEqual({ tipo: 'pausar' })
     expect(entenderComando(['continua'], ctx)).toEqual({ tipo: 'continuar' })
+    expect(entenderComando(['terminar'], ctx)).toEqual({ tipo: 'terminar' })
+    expect(entenderComando(['pode encerrar'], ctx)).toEqual({ tipo: 'terminar' })
+    expect(entenderComando(['concluir'], ctx)).toEqual({ tipo: 'terminar' })
   })
 
   it('conversa e frase longa não viram nada', () => {

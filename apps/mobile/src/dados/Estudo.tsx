@@ -33,6 +33,7 @@ import {
 import { novoId } from './Anotacoes'
 import { useFila } from './Fila'
 import { useSessao } from './Sessao'
+import { embaralharSessao, letraOriginal } from '@estudaai/core/embaralhar'
 import { buscarJson } from './conteudo'
 import { supabase } from './supabase'
 
@@ -58,6 +59,10 @@ export interface FimDaSessao {
   segundos: number
   /** simulado: em branco conta como erro */
   brancoConta?: boolean
+  /** acabou com o fone ligado: o Resultado é lido em voz alta */
+  ouvir?: boolean
+  /** acabou porque a pessoa disse "terminar" */
+  porVoz?: boolean
 }
 
 interface ValorDoEstudo {
@@ -350,7 +355,9 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
           questao_id: q.id,
           materia: q.materia,
           topico: q.topico ?? null,
-          marcada,
+          // a letra original: as estatísticas e o padrão de erro não mudam
+          // com a ordem embaralhada da tela
+          marcada: letraOriginal(q, marcada),
           certa,
           segundos: Math.max(0, Math.min(86400, Math.round(segundos))),
           respondida_em: agora.toISOString()
@@ -404,7 +411,12 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
   const abrir = useCallback(
     (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => {
       const porId = new Map((banco ?? []).map((q) => [q.id, q]))
-      const questoes = passo.questoes.flatMap((id) => porId.get(id) ?? [])
+      // cada sessão numa ordem nova (simulado: dentro de cada matéria) e,
+      // quando é seguro, com as alternativas embaralhadas
+      const questoes = embaralharSessao(
+        passo.questoes.flatMap((id) => porId.get(id) ?? []),
+        { emBlocos: !!prova }
+      )
       setSessao({ titulo: passo.titulo, questoes, ouvir, prova })
     },
     [banco]

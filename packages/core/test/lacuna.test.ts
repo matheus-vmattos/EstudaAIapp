@@ -6,6 +6,7 @@ import { HABILIDADES } from '../src/questoes'
 import { conferirChegada, lerChegada, pareceChegada, textoDoPedido } from '../src/gerarComIa'
 import {
   chaveDoEngano,
+  falasDoResultado,
   descricaoDaLacuna,
   enganosDoAssunto,
   fraseDoPadrao,
@@ -388,5 +389,23 @@ describe('conteúdo curado com enganos', () => {
       ]
     })
     expect(semNada.enganos).toBeUndefined()
+  })
+})
+
+describe('Resultado em voz alta', () => {
+  it('lê o placar, cada assunto e termina dizendo o que falar', () => {
+    const falas = falasDoResultado({
+      certas: 7,
+      total: 10,
+      resumo: 'O que puxou para baixo: Unidades de medida.',
+      assuntos: [
+        { nome: 'SFN', certas: 3, total: 3, erros: [] },
+        { nome: 'Pix', certas: 3, total: 4, erros: [] }
+      ],
+      padrao: null
+    } as unknown as Parameters<typeof falasDoResultado>[0])
+    expect(falas[0]).toBe('sete certas de dez.')
+    expect(falas.some((x) => x.startsWith('SFN') && x.includes('três de três'))).toBe(true)
+    expect(falas[falas.length - 1]).toMatch(/repetir.*concluir/)
   })
 })

@@ -13,24 +13,31 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 const CHAVE_RESPONDER = 'voz:responder-falando'
 const CHAVE_CONFERIR = 'voz:conferir-sozinho'
+const CHAVE_ABRIR_LENDO = 'voz:abrir-lendo'
 
 export interface PreferenciasDeVoz {
   /** opcional: desligado até a pessoa ligar */
   responderFalando: boolean
   /** marcou falando: confere sozinho em 2 s (desligado: diga "conferir") */
   conferirSozinho: boolean
+  /** toda sessão começa com o fone ligado (desligar numa desliga só nela) */
+  abrirLendo: boolean
 }
 
-let atual: PreferenciasDeVoz = { responderFalando: false, conferirSozinho: true }
+let atual: PreferenciasDeVoz = {
+  responderFalando: false,
+  conferirSozinho: true,
+  abrirLendo: false
+}
 const ouvintes = new Set<() => void>()
 let lido = false
 
 function carregar(): void {
   if (lido) return
   lido = true
-  void AsyncStorage.multiGet([CHAVE_RESPONDER, CHAVE_CONFERIR])
-    .then(([[, r], [, c]]) => {
-      atual = { responderFalando: r === '1', conferirSozinho: c !== '0' }
+  void AsyncStorage.multiGet([CHAVE_RESPONDER, CHAVE_CONFERIR, CHAVE_ABRIR_LENDO])
+    .then(([[, r], [, c], [, l]]) => {
+      atual = { responderFalando: r === '1', conferirSozinho: c !== '0', abrirLendo: l === '1' }
       ouvintes.forEach((f) => f())
     })
     .catch(() => undefined)
@@ -41,7 +48,8 @@ export function mudarPreferenciaDeVoz(m: Partial<PreferenciasDeVoz>): void {
   ouvintes.forEach((f) => f())
   void AsyncStorage.multiSet([
     [CHAVE_RESPONDER, atual.responderFalando ? '1' : '0'],
-    [CHAVE_CONFERIR, atual.conferirSozinho ? '1' : '0']
+    [CHAVE_CONFERIR, atual.conferirSozinho ? '1' : '0'],
+    [CHAVE_ABRIR_LENDO, atual.abrirLendo ? '1' : '0']
   ]).catch(() => undefined)
 }
 

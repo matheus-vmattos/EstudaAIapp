@@ -2,7 +2,7 @@
  *
  *  Vocabulário fechado e frase curta: "repetir", a letra ("D", "letra D",
  *  "alternativa D"), "desfazer", "conferir", "próxima", "pausar",
- *  "continuar". Qualquer outra coisa (conversa no ônibus, o eco da própria
+ *  "continuar", "terminar" (ou "concluir"). Qualquer outra coisa (conversa no ônibus, o eco da própria
  *  voz do app) não vira nada: o app nunca marca o que a pessoa não disse.
  *
  *  Eco: o microfone fica aberto enquanto a voz lê. O que foi ouvido e está
@@ -19,6 +19,8 @@ export type ComandoDeVoz =
   | { tipo: 'proxima' }
   | { tipo: 'pausar' }
   | { tipo: 'continuar' }
+  /** encerra a sessão (na questão) ou fecha o Resultado */
+  | { tipo: 'terminar' }
 
 export interface ContextoDaVoz {
   /** as letras da questão (A a E, ou menos) */
@@ -48,7 +50,8 @@ const PALAVRAS: [Exclude<ComandoDeVoz['tipo'], 'letra' | 'duvida'>, RegExp][] = 
   ['conferir', /\b(confer\w*|confere|corrig\w*|corrige)\b/],
   ['proxima', /\b(proxim[ao]|seguinte|avanc\w*)\b/],
   ['pausar', /\b(pausa\w*|parar|espera)\b/],
-  ['continuar', /\b(continu\w*|segue|seguir|volta a ler)\b/]
+  ['continuar', /\b(continu\w*|segue|seguir|volta a ler)\b/],
+  ['terminar', /\b(termin\w*|encerr\w*|conclu\w*|finaliz\w*|acabei)\b/]
 ]
 
 // como o reconhecedor escreve cada letra dita sozinha
@@ -123,5 +126,7 @@ export const VOCABULARIO_DA_VOZ = [
   'conferir',
   'próxima',
   'pausar',
-  'continuar'
+  'continuar',
+  'terminar',
+  'concluir'
 ]

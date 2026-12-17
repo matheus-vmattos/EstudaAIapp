@@ -655,6 +655,23 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
               style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
             >
               <View style={{ flex: 1 }}>
+                <Texto style={{ fontSize: 15, lineHeight: 21 }}>Abrir a questão já lendo</Texto>
+                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                  Lembra o fone ligado de uma sessão para a outra. Na questão, o botão do fone
+                  continua lá: desligar numa sessão desliga só naquela.
+                </Texto>
+              </View>
+              <Switch
+                accessibilityLabel="Abrir a questão já lendo"
+                value={voz.abrirLendo}
+                onValueChange={(v) => mudarPreferenciaDeVoz({ abrirLendo: v })}
+                trackColor={{ true: t.destaque, false: t.trilho }}
+              />
+            </View>
+            <View
+              style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
+            >
+              <View style={{ flex: 1 }}>
                 <Texto style={{ fontSize: 15, lineHeight: 21 }}>Responder falando</Texto>
                 <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
                   Com a voz ligada na questão: diga “repetir”, a letra, “conferir”, “próxima” ou

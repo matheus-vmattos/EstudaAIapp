@@ -1,13 +1,15 @@
 import { formatoDaBanca } from '@estudaai/core/bancoCompartilhado'
 import { textoDoPedido, type PedidoParaIa } from '@estudaai/core/gerarComIa'
+import { entenderComando } from '@estudaai/core/comandoDeVoz'
 import {
+  falasDoResultado,
   fraseDoPadrao,
   linhaDoErro,
   novoPedidoDaLacuna,
   resultadoDaSessao
 } from '@estudaai/core/lacuna'
 import { Redirect, useRouter } from 'expo-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Enviado, Folha } from '../componentes/GerarComIa'
 import { Icone } from '../componentes/Icone'
@@ -15,8 +17,10 @@ import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
+import { mudarPreferenciaDeVoz, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
 import { idDoPedido, useGerar } from '../dados/Gerar'
 import { useSessao } from '../dados/Sessao'
+import { useLeitor } from '../dados/voz'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 
@@ -48,12 +52,38 @@ function Placar(): React.JSX.Element {
   }, [pedido, chegou])
   const minutos = Math.max(1, Math.round(fim.segundos / 60))
 
+  // acabou com o fone ligado: lê o Resultado; com "Responder falando",
+  // ouve "repetir" e "concluir"
+  const leitor = useLeitor()
+  const voz = usePreferenciasDeVoz()
+  const falas = useMemo(() => falasDoResultado(r), [r])
+  const [porVoz, setPorVoz] = useState(!!fim.porVoz)
+  const lerAgora = useRef(() => leitor.falar(falas))
+  lerAgora.current = () => leitor.falar(falas)
+  const pararDeLer = useRef(leitor.parar)
+  pararDeLer.current = leitor.parar
+  useEffect(() => {
+    if (fim.ouvir) lerAgora.current()
+    return () => pararDeLer.current()
+  }, [fim])
+  const escuta = useEscuta(!!fim.ouvir && voz.responderFalando && !pedido, (frases) => {
+    const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
+    if (!cmd) return
+    setPorVoz(false)
+    if (cmd.tipo === 'repetir') leitor.falar(falas)
+    else if (cmd.tipo === 'terminar') sair()
+    else if (cmd.tipo === 'pausar') leitor.parar()
+    else if (cmd.tipo === 'continuar') leitor.continuar()
+  })
+
   const sair = (): void => {
+    leitor.parar()
     if (router.canGoBack()) router.back()
     else router.replace('/')
   }
 
   const refazer = (questaoId: string, n: number): void => {
+    leitor.parar()
     estudo.abrir(
       { motivo: 'lacunas', titulo: `Refazer Q${n}`, detalhe: '', questoes: [questaoId] },
       false
@@ -212,6 +242,57 @@ function Placar(): React.JSX.Element {
       ) : null}
 
       <View style={{ flex: 1, minHeight: 12 }} />
+      {fim.ouvir ? (
+        <View style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}>
+          {porVoz ? (
+            <View
+              accessibilityLiveRegion="polite"
+              style={[
+                estilos.avisoDeVoz,
+                { borderBottomColor: t.borda, backgroundColor: t.destaqueFundo }
+              ]}
+            >
+              <Texto style={{ fontSize: 14, lineHeight: 19 }}>
+                Você disse “terminar” · sessão encerrada
+              </Texto>
+            </View>
+          ) : null}
+          <View style={estilos.linhaDoPlayer}>
+            <Icone nome="fone" cor={t.destaque} tamanho={18} />
+            <Texto tom="medio" style={{ flex: 1, fontSize: 14 }}>
+              {leitor.falando ? 'Lendo · resultado' : 'Resultado lido'}
+            </Texto>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={leitor.falando ? 'Pausar a leitura' : 'Ouvir o resultado de novo'}
+              onPress={() => (leitor.falando ? leitor.parar() : leitor.falar(falas))}
+              style={[estilos.tocar, { borderColor: t.borda }]}
+            >
+              <Icone nome={leitor.falando ? 'pausar' : 'tocar'} cor={t.texto} tamanho={18} />
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityState={{ checked: voz.responderFalando }}
+            accessibilityLabel="Responder falando"
+            onPress={() => mudarPreferenciaDeVoz({ responderFalando: !voz.responderFalando })}
+            style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
+          >
+            <Icone nome="microfone" cor={escuta === 'ouvindo' ? t.verde : t.fraco} tamanho={15} />
+            <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
+              {!voz.responderFalando
+                ? 'Responder falando · toque para ligar'
+                : escuta === 'ouvindo'
+                  ? 'Ouvindo · diga “repetir” ou “concluir”'
+                  : escuta === 'sem-permissao'
+                    ? 'Sem o microfone · libere nas configurações do celular'
+                    : escuta === 'indisponivel'
+                      ? 'Este aparelho não reconhece voz'
+                      : 'Ligando o microfone…'}
+            </Texto>
+          </Pressable>
+        </View>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         onPress={sair}
@@ -268,6 +349,31 @@ const estilos = StyleSheet.create({
   erro: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   padrao: { borderRadius: RAIO.medio, borderWidth: 1, padding: 14, gap: 10 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  player: { borderRadius: RAIO.medio, borderWidth: 1, overflow: 'hidden' },
+  avisoDeVoz: { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1 },
+  linhaDoPlayer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    minHeight: 52
+  },
+  tocar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  linhaDoMicrofone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    borderTopWidth: 1
+  },
   concluir: {
     minHeight: 48,
     borderRadius: 16,
