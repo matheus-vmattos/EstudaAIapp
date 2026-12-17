@@ -328,3 +328,87 @@ Dados criados neste teste: 3 respostas em questões, 1 cartão revisado e
    ranking por esforço com privacidade (item 23).
 7. Loading em toda troca de aba, modais sem sobrepor abas, corrigir
    textos e vocabulário por objetivo (itens 27-28).
+
+---
+
+# Proposta — responder por voz com interrupção (barge-in)
+
+Ideia do Matheus (17/12), para o Claude avaliar viabilidade e desenho.
+Combina com o ponto nº 1 do MVP: estudar em qualquer lugar, ouvindo no
+fone e resolvendo questões com poucos cliques — aqui, com zero cliques.
+
+## Fluxo proposto
+
+1. A voz lê o enunciado (microfone fechado ou só para comando de pausa).
+2. Ao começar a leitura das alternativas, o microfone **abre** e fica
+   ouvindo apenas o vocabulário de resposta (letras A-E e números).
+3. Se o aluno falar uma letra com confiança — mesmo com a leitura ainda
+   na alternativa B e a resposta sendo A — a leitura **para na hora**, a
+   resposta é registrada e entra o feedback falado ("Isso aí. Porque..." /
+   "Quase. O certo é C, porque..."). Quem já sabe a resposta não espera
+   ouvir as 5 alternativas: ganha tempo e mantém o ritmo.
+4. Próxima questão automaticamente, com pausa configurável; um toque
+   grande na tela pausa tudo. Toque nas alternativas continua existindo
+   em paralelo — voz é atalho, não obrigação.
+
+## Por que parece viável sem API paga
+
+- Reconhecimento de voz nativo do aparelho (Android SpeechRecognizer,
+  iOS Speech) é gratuito, rápido e entende pt-BR bem para respostas
+  curtas; no Expo há módulo para isso.
+- O app já conhece as alternativas, então não precisa transcrever texto
+  livre: só decidir **qual alternativa** foi falada. Letra e número são
+  fáceis; conteúdo da alternativa entra por comparação aproximada.
+  Vocabulário fechado é muito mais confiável que ditado aberto.
+- Meta de ritmo: resposta reconhecida em menos de 1 segundo após o aluno
+  parar de falar. Se cada questão ganhar segundos de espera, o aluno
+  volta para o toque.
+
+## Problema principal a resolver: eco
+
+O microfone pode ouvir a própria voz do app dizendo "alternativa B" e
+marcar B sozinho. Defesas combinadas:
+
+1. Fone de ouvido resolve quase tudo — e é o caso de uso principal.
+2. Ignorar o que o app está falando: o reconhecedor sabe qual alternativa
+   está sendo lida naquele instante; texto reconhecido igual a essa letra
+   é descartado. Resposta válida difere do que está tocando ou vem após
+   pausa.
+3. Cortar/abaixar a leitura ao detectar voz do usuário, evitando
+   sobreposição que confunde o reconhecimento.
+
+## Cuidados de experiência
+
+- **Nunca registrar resposta não dada.** Conversa ambiente (ônibus, rua)
+  pode disparar letra falsa: vocabulário fechado + limiar de confiança;
+  na dúvida, não marca nada, segue lendo, e o aluno repete ou toca.
+- **Confirmação só quando há dúvida** (ex.: ficou entre B e D, pergunta
+  "B ou D?"). Confirmar toda resposta mata o ritmo.
+- **Sem escuta contínua fora da questão**: microfone abre nas alternativas
+  e fecha no feedback — bateria, privacidade e previsibilidade.
+  Permissão de microfone pedida no contexto ("para responder falando"),
+  não na abertura do app.
+- Resposta de matemática falada por extenso é o caso difícil; incentivar
+  falar a letra resolve a maioria.
+- Depende da leitura normalizada do item 17: alternativa lida de forma
+  incompreensível não adianta poder interromper.
+
+## Escopo de MVP sugerido
+
+Modo "ouvir e responder" nas questões do plano: leitura normalizada,
+microfone aberto durante as alternativas, resposta por letra/número,
+interrupção imediata da leitura, confirmação só em dúvida, feedback
+falado curto, pausa com um toque. Sem API e sem custo por uso.
+
+Evolução futura (com API nativa de IA): aluno explica o raciocínio
+falando e a IA aponta onde errou — tutor oral de verdade.
+
+## Perguntas para o Claude avaliar
+
+- Módulo de reconhecimento no Expo atual cobre Android/iOS com resultado
+  parcial (streaming) rápido o bastante para o barge-in?
+- Dá para restringir o vocabulário ou pós-filtrar com confiança
+  suficiente para nunca marcar resposta falsa?
+- Como detectar voz do usuário vs. eco do TTS sem fone (cancelamento de
+  eco da plataforma ajuda)?
+- Impacto em bateria e em permissão de microfone nas lojas.
