@@ -15,13 +15,14 @@ const plural = (n: number, um: string, varios: string): string => `${n} ${n === 
 export default function AbaTurmas(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
-  const { turmas, erro, recarregar } = useTurmas()
+  const { turmas, erro, atualizarSeVelho } = useTurmas()
 
-  // ao voltar para a aba, os números (pedidos, para fazer) se atualizam
+  // ao voltar para a aba, os números (pedidos, para fazer) se atualizam;
+  // mostra o que já tem e só busca de novo se passou um minuto
   useFocusEffect(
     useCallback(() => {
-      recarregar()
-    }, [recarregar])
+      atualizarSeVelho()
+    }, [atualizarSeVelho])
   )
 
   const ensina = (turmas ?? []).filter((x) => x.papel === 'professor')

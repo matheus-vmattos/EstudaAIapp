@@ -19,10 +19,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode
 } from 'react'
 import { useSessao } from './Sessao'
+import { depoisDaAbertura } from './ocioso'
 import { supabase } from './supabase'
 
 /** Turmas: as que a pessoa ensina e as que ela participa (o cartão do
@@ -56,6 +58,8 @@ interface ValorDasTurmas {
   autores: Map<string, string>
   erro: string | null
   recarregar: () => void
+  /** busca de novo só se a última busca tem mais de `ms` (padrão 1 min) */
+  atualizarSeVelho: (ms?: number) => void
   criar: (o: {
     nome: string
     aprovar: boolean
@@ -97,6 +101,8 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
   const [autores, setAutores] = useState<Map<string, string>>(new Map())
   const [erro, setErro] = useState<string | null>(null)
   const [vez, setVez] = useState(0)
+  /** quando a última busca na nuvem começou (0: nenhuma ou falhou) */
+  const buscadoEm = useRef(0)
   const [convitePendente, setConvite] = useState<string | null>(null)
   const [vistos, setVistos] = useState<Set<string> | null>(null)
 
@@ -162,6 +168,9 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
       } catch {
         // sem cópia
       }
+      await depoisDaAbertura()
+      if (!vale) return
+      buscadoEm.current = Date.now()
       const [t, g, m] = await Promise.all([
         supabase.rpc('minhas_turmas'),
         supabase
@@ -177,6 +186,7 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
       ])
       if (!vale) return
       if (t.error || !Array.isArray(t.data)) {
+        buscadoEm.current = 0
         if (!temCopia) {
           setTurmas([])
           setErro('Não deu para trazer as turmas. Confira a internet.')
@@ -202,6 +212,12 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
   }, [eu, vez])
 
   const recarregar = useCallback(() => setVez((v) => v + 1), [])
+  const atualizarSeVelho = useCallback(
+    (ms = 60_000) => {
+      if (Date.now() - buscadoEm.current >= ms) recarregar()
+    },
+    [recarregar]
+  )
 
   const cartoesDaTurma = useMemo(() => {
     const nomes = new Map((turmas ?? []).map((t) => [t.id, t.nome]))
@@ -339,6 +355,7 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
     autores,
     erro,
     recarregar,
+    atualizarSeVelho,
     criar,
     mudar,
     trocarConvite,

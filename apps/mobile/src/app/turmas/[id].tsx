@@ -138,10 +138,14 @@ function DoProfessor({
   const codigo = turma.codigo ?? ''
   const validade = validadeDoConvite(turma.convite_vence_em)
 
-  const aceitar = async (ids: string[]): Promise<void> => {
-    await Promise.all(ids.map((u) => aceitarAluno(turma.id, u)))
+  // mudou algo aqui: atualiza a tela e o resumo da aba Turmas (contagens)
+  const mudouAqui = (): void => {
     carregar()
     recarregar()
+  }
+  const aceitar = async (ids: string[]): Promise<void> => {
+    await Promise.all(ids.map((u) => aceitarAluno(turma.id, u)))
+    mudouAqui()
   }
 
   return (
@@ -270,7 +274,7 @@ function DoProfessor({
                         aoTocar={() =>
                           confirmar(
                             `recusar:${m.user_id}`,
-                            () => void tirarAluno(turma.id, m.user_id).then(carregar)
+                            () => void tirarAluno(turma.id, m.user_id).then(mudouAqui)
                           )
                         }
                       >
@@ -373,7 +377,7 @@ function DoProfessor({
                       aoTocar={() =>
                         confirmar(
                           `atividade:${a.id}`,
-                          () => void apagarAtividade(a.id).then(carregar)
+                          () => void apagarAtividade(a.id).then(mudouAqui)
                         )
                       }
                     >
@@ -491,7 +495,7 @@ function DoProfessor({
                         <TextoDeAcao
                           tom={armado === `grupo:${g.id}` ? 'vermelho' : 'medio'}
                           aoTocar={() =>
-                            confirmar(`grupo:${g.id}`, () => void apagarGrupo(g.id).then(carregar))
+                            confirmar(`grupo:${g.id}`, () => void apagarGrupo(g.id).then(mudouAqui))
                           }
                         >
                           {armado === `grupo:${g.id}` ? 'Confirmar' : 'Tirar'}
