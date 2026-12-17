@@ -8,7 +8,7 @@ import {
   novoPedidoDaLacuna,
   resultadoDaSessao
 } from '@estudaai/core/lacuna'
-import { Redirect, useFocusEffect, useRouter } from 'expo-router'
+import { Redirect, useFocusEffect, useRouter, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Enviado, Folha } from '../componentes/GerarComIa'
@@ -95,11 +95,24 @@ function Placar(): React.JSX.Element {
 
   const refazer = (questaoId: string, n: number): void => {
     leitor.parar()
+    // Treino da turma: a questão não está no seu banco; abre ela mesma
+    const doTreino = fim.treino ? fim.questoes.find((q) => q.id === questaoId) : null
+    if (doTreino) {
+      estudo.abrirTreino({ chave: questaoId, titulo: `Refazer Q${n}`, questoes: [doTreino] })
+      router.push('/estudar')
+      return
+    }
     estudo.abrir(
       { motivo: 'lacunas', titulo: `Refazer Q${n}`, detalhe: '', questoes: [questaoId] },
       false
     )
     router.push('/estudar')
+  }
+
+  // atividade da turma: a correção, com o comentário de cada letra
+  const verCorrecao = (id: string): void => {
+    leitor.parar()
+    router.push({ pathname: '/turmas/fazer', params: { id } } as unknown as Href)
   }
 
   const treinar = async (): Promise<void> => {
@@ -209,8 +222,10 @@ function Placar(): React.JSX.Element {
                     <Pressable
                       key={e.questaoId}
                       accessibilityRole="button"
-                      accessibilityLabel={`Refazer a questão ${e.n}: ${linhaDoErro(e, 200)}`}
-                      onPress={() => refazer(e.questaoId, e.n)}
+                      accessibilityLabel={`${fim.atividade ? 'Ver a correção da questão' : 'Refazer a questão'} ${e.n}: ${linhaDoErro(e, 200)}`}
+                      onPress={() =>
+                        fim.atividade ? verCorrecao(fim.atividade) : refazer(e.questaoId, e.n)
+                      }
                       style={estilos.erro}
                     >
                       <Numero tom="vermelho" style={{ fontSize: 12 }}>
@@ -240,10 +255,14 @@ function Placar(): React.JSX.Element {
             </Rotulo>
           </View>
           <Texto style={{ fontSize: 16, lineHeight: 24 }}>{fraseDoPadrao(r.padrao)}</Texto>
-          <Botao titulo="Treinar essa lacuna" aoTocar={() => void treinar()} />
-          <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
-            Uma aula de 5 min sobre o seu engano + 6 questões só disso.
-          </Texto>
+          {fim.atividade ? null : (
+            <>
+              <Botao titulo="Treinar essa lacuna" aoTocar={() => void treinar()} />
+              <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+                Uma aula de 5 min sobre o seu engano + 6 questões só disso.
+              </Texto>
+            </>
+          )}
           {erro ? (
             <Texto tom="vermelho" style={{ fontSize: 14 }}>
               {erro}

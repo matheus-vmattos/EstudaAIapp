@@ -27,10 +27,15 @@ export interface TurmaResumo {
   alunos?: number
   pedidos?: number
   atividades?: number
+  /** questões dos alunos esperando a aprovação */
+  questoes_esperando?: number
   // aluno
   apelido?: string
   professor?: string
   para_fazer?: number
+  // os dois: alunos podem criar questões; e se passam pelo professor antes
+  alunos_criam?: boolean
+  aprovar_questoes?: boolean
 }
 
 export interface Membro {
@@ -48,6 +53,21 @@ export interface Atividade {
   prazo: string | null
   criada_em: string
 }
+
+/** questões que um aluno criou para a turma; aprovadas, são o Treino da turma */
+export interface QuestoesDaTurma {
+  id: string
+  turma_id: string
+  autor_id: string
+  nome: string
+  origem: 'ia' | 'escrita'
+  questoes: Questao[]
+  situacao: 'esperando' | 'aprovada'
+  criada_em: string
+}
+
+/** quantas um aluno manda de uma vez */
+export const QUESTOES_DO_ALUNO = 30
 
 export interface RespostaDeAluno {
   atividade_id: string
@@ -368,4 +388,93 @@ export function cartoesDoTexto(texto: string): { cartoes: CartaoSimples[]; fora:
     else fora++
   }
   return { cartoes, fora }
+}
+
+// ---------- rascunho da atividade (fica no aparelho) ----------
+
+export type PrazoDoRascunho = 'sem' | '3' | '7'
+
+/** A atividade que o professor está montando: fica guardada enquanto ele vai
+ *  à IA (sair do app não perde nada) e é para onde o Compartilhar pode
+ *  mandar as questões que chegam. */
+export interface RascunhoDeAtividade {
+  turmaId: string
+  turmaNome: string
+  nome: string
+  prazo: PrazoDoRascunho
+  questoes: Questao[]
+  /** quando mudou (ms) */
+  em: number
+  /** é um aluno criando questões para a turma (não uma atividade) */
+  paraATurma?: boolean
+  /** alguma veio da IA (o professor vê "fez com a IA") */
+  daIa?: boolean
+}
+
+/** depois disso o rascunho parado não pergunta mais "para onde" */
+export const RASCUNHO_VALE_MS = 7 * 86_400_000
+
+/** há uma atividade sendo montada (com nome ou questão), mexida nos últimos 7 dias */
+export function rascunhoAberto(
+  r: RascunhoDeAtividade | null | undefined,
+  agora = Date.now()
+): r is RascunhoDeAtividade {
+  return (
+    !!r &&
+    typeof r.turmaId === 'string' &&
+    Array.isArray(r.questoes) &&
+    (r.questoes.length > 0 || !!r.nome?.trim()) &&
+    agora - r.em < RASCUNHO_VALE_MS
+  )
+}
+
+/** junta as que chegaram às que já estavam, até 60 (ou o limite); volta quantas entraram */
+export function juntarNaAtividade(
+  atual: Questao[],
+  novas: Questao[],
+  limite = 60
+): { questoes: Questao[]; entraram: number; sobraram: number } {
+  const cabem = Math.max(0, limite - atual.length)
+  const entram = novas.slice(0, cabem)
+  return {
+    questoes: [...atual, ...entram],
+    entraram: entram.length,
+    sobraram: novas.length - entram.length
+  }
+}
+
+/** "gabarito B · 5 comentários", "gabarito B · com resolução", "gabarito B" */
+export function resumoDaQuestao(q: Questao): string {
+  const comentarios = Object.values(q.comentarios ?? {}).filter((c) => c?.trim()).length
+  const extra = comentarios
+    ? comentarios === 1
+      ? '1 comentário'
+      : `${comentarios} comentários`
+    : q.resolucao?.trim()
+      ? 'com resolução'
+      : ''
+  return extra ? `gabarito ${q.gabarito} · ${extra}` : `gabarito ${q.gabarito}`
+}
+
+/** "guardada agora", "guardada há 3 min", "guardada há 2 h", "guardada há 4 dias" */
+export function guardadaHa(em: number, agora = Date.now()): string {
+  const min = Math.floor(Math.max(0, agora - em) / 60_000)
+  if (min < 1) return 'guardada agora'
+  if (min < 60) return `guardada há ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `guardada há ${h} h`
+  const d = Math.floor(h / 24)
+  return d === 1 ? 'guardada há 1 dia' : `guardada há ${d} dias`
+}
+
+/** a questão corrigida pelo professor: o que ele escreveu troca o que veio
+ *  (enunciado, alternativas, gabarito, resolução); o resto da IA continua */
+export function questaoCorrigida(original: Questao, nova: Questao): Questao {
+  return {
+    ...original,
+    enunciado: nova.enunciado,
+    alternativas: nova.alternativas,
+    gabarito: nova.gabarito,
+    resolucao: nova.resolucao
+  }
 }

@@ -2,15 +2,22 @@ import { BlurView } from 'expo-blur'
 import { ehCrianca, pareceExercicios } from '@estudaai/core/exercicios'
 import { pareceChegada } from '@estudaai/core/gerarComIa'
 import { linkDoCompartilhado } from '@estudaai/core/links'
+import { juntarNaAtividade, lerAtividadeDaIa, QUESTOES_DO_ALUNO } from '@estudaai/core/turmas'
 import { Tabs, useRouter, type Href } from 'expo-router'
 import { useShareIntentContext } from 'expo-share-intent'
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Platform, StyleSheet } from 'react-native'
+import { FolhaDaChegada, type Chegada, type Destino } from '../../componentes/FolhaDaChegada'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
 import { useEsperando } from '../../componentes/Turmas'
 import { lerEApagar } from '../../dados/arquivoCompartilhado'
 import { useExercicios } from '../../dados/Exercicios'
 import { useGerar } from '../../dados/Gerar'
+import {
+  guardarRascunho,
+  marcarChegada,
+  rascunhoAbertoAgora
+} from '../../dados/rascunhoDaAtividade'
 import { useSessao } from '../../dados/Sessao'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES } from '../../tema/tokens'
@@ -25,15 +32,41 @@ const ABAS: { nome: string; titulo: string; icone: NomeDoIcone }[] = [
 ]
 
 /** chegou algo compartilhado de outro app: a resposta da IA com as questões
- *  vai para Questões (a folha "Chegaram"); um link abre Links já com ele.
+ *  vai para Questões (a folha "Chegaram") ou, se há uma atividade de turma
+ *  sendo montada, a pessoa escolhe para onde; um link abre Links já com ele.
  *  Fica nas abas, então só age depois do login (o compartilhado espera). */
-function useCompartilhado(): void {
+function useCompartilhado(): {
+  chegada: Chegada | null
+  escolher: (d: Destino) => void
+  fechar: () => void
+} {
   const router = useRouter()
   const { receber, avisar } = useGerar()
   const exercicios = useExercicios()
   const { objetivo } = useSessao()
   const crianca = !!objetivo && ehCrianca(objetivo.edital)
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext()
+  const [chegada, setChegada] = useState<Chegada | null>(null)
+  // as questões da IA: com uma atividade aberta, pergunta para onde vão
+  const daIa = useCallback(
+    async (texto: string, arquivoApagado?: boolean): Promise<void> => {
+      const rascunho = await rascunhoAbertoAgora()
+      const lida = rascunho ? lerAtividadeDaIa(texto) : null
+      if (rascunho && lida?.ok) {
+        setChegada({
+          texto,
+          arquivoApagado,
+          quantas: lida.questoes.length,
+          tema: lida.tema,
+          rascunho
+        })
+        return
+      }
+      router.navigate('/questoes')
+      void receber(texto, arquivoApagado ? { arquivoApagado } : undefined)
+    },
+    [router, receber]
+  )
   useEffect(() => {
     if (!hasShareIntent) return
     // o arquivo que a IA criou: lê, apaga a cópia e segue como texto
@@ -56,8 +89,7 @@ function useCompartilhado(): void {
           )
           return
         }
-        router.navigate('/questoes')
-        void receber(lido.texto, { arquivoApagado: lido.apagado })
+        void daIa(lido.texto, lido.apagado)
       })
       return
     }
@@ -80,8 +112,7 @@ function useCompartilhado(): void {
     }
     if (pareceChegada(texto)) {
       resetShareIntent()
-      router.navigate('/questoes')
-      void receber(texto)
+      void daIa(texto)
       return
     }
     const achado = linkDoCompartilhado(
@@ -95,7 +126,40 @@ function useCompartilhado(): void {
         pathname: '/links',
         params: { novo: achado.url, nome: achado.nome }
       } as unknown as Href)
-  }, [hasShareIntent, shareIntent, resetShareIntent, router, receber, avisar, exercicios, crianca])
+  }, [hasShareIntent, shareIntent, resetShareIntent, router, daIa, avisar, exercicios, crianca])
+
+  const escolher = (d: Destino): void => {
+    const c = chegada
+    setChegada(null)
+    if (!c) return
+    if (d === 'minhas') {
+      router.navigate('/questoes')
+      void receber(c.texto, c.arquivoApagado ? { arquivoApagado: true } : undefined)
+      return
+    }
+    const lida = lerAtividadeDaIa(c.texto)
+    if (!lida.ok) return
+    const r = juntarNaAtividade(
+      c.rascunho.questoes,
+      lida.questoes,
+      c.rascunho.paraATurma ? QUESTOES_DO_ALUNO : 60
+    )
+    void (async () => {
+      await guardarRascunho({
+        ...c.rascunho,
+        nome: c.rascunho.nome.trim() ? c.rascunho.nome : lida.tema,
+        questoes: r.questoes,
+        em: Date.now(),
+        daIa: true
+      })
+      await marcarChegada(c.rascunho.turmaId, r.entraram)
+      router.navigate({
+        pathname: '/turmas/atividade',
+        params: { turma: c.rascunho.turmaId }
+      } as unknown as Href)
+    })()
+  }
+  return { chegada, escolher, fechar: () => setChegada(null) }
 }
 
 export default function LayoutDasAbas(): React.JSX.Element {
@@ -103,58 +167,65 @@ export default function LayoutDasAbas(): React.JSX.Element {
   const { objetivo } = useSessao()
   // conta de criança: sem links para fora
   const semLinks = !!objetivo && ehCrianca(objetivo.edital)
-  useCompartilhado()
+  const compartilhado = useCompartilhado()
   // o que espera a pessoa nas turmas: o número na aba
   const { total: esperando } = useEsperando()
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: t.destaque,
-        tabBarInactiveTintColor: t.fraco,
-        // 6 abas: o rótulo cabe inteiro num celular de 360 de largura
-        tabBarLabelStyle: { fontFamily: FONTES.titulo, fontSize: 11, letterSpacing: 0.4 },
-        tabBarBadgeStyle: {
-          backgroundColor: t.ambar,
-          color: t.fundo,
-          fontFamily: FONTES.titulo,
-          fontSize: 11
-        },
-        tabBarStyle: {
-          position: 'absolute',
-          backgroundColor: t.barra,
-          borderTopColor: t.borda,
-          // na web não há área segura embaixo: dá altura para o rótulo não cortar
-          ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6, paddingBottom: 8 } : {})
-        },
-        tabBarBackground: () => (
-          <BlurView
-            intensity={30}
-            tint={t.nome === 'escuro' ? 'dark' : 'light'}
-            style={StyleSheet.absoluteFill}
+    <>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: t.destaque,
+          tabBarInactiveTintColor: t.fraco,
+          // 6 abas: o rótulo cabe inteiro num celular de 360 de largura
+          tabBarLabelStyle: { fontFamily: FONTES.titulo, fontSize: 11, letterSpacing: 0.4 },
+          tabBarBadgeStyle: {
+            backgroundColor: t.ambar,
+            color: t.fundo,
+            fontFamily: FONTES.titulo,
+            fontSize: 11
+          },
+          tabBarStyle: {
+            position: 'absolute',
+            backgroundColor: t.barra,
+            borderTopColor: t.borda,
+            // na web não há área segura embaixo: dá altura para o rótulo não cortar
+            ...(Platform.OS === 'web' ? { height: 64, paddingTop: 6, paddingBottom: 8 } : {})
+          },
+          tabBarBackground: () => (
+            <BlurView
+              intensity={30}
+              tint={t.nome === 'escuro' ? 'dark' : 'light'}
+              style={StyleSheet.absoluteFill}
+            />
+          ),
+          sceneStyle: { backgroundColor: t.fundo }
+        }}
+      >
+        {ABAS.map((a) => (
+          <Tabs.Screen
+            key={a.nome}
+            name={a.nome}
+            options={{
+              ...(a.nome === 'links' && semLinks ? { href: null } : {}),
+              title: a.titulo.toUpperCase(),
+              ...(a.nome === 'turmas' && esperando
+                ? { tabBarBadge: esperando > 9 ? '9+' : esperando }
+                : {}),
+              tabBarAccessibilityLabel:
+                a.nome === 'turmas' && esperando
+                  ? `${a.titulo}, ${esperando} ${esperando === 1 ? 'coisa espera' : 'coisas esperam'} você`
+                  : a.titulo,
+              tabBarIcon: ({ color }) => <Icone nome={a.icone} cor={color} />
+            }}
           />
-        ),
-        sceneStyle: { backgroundColor: t.fundo }
-      }}
-    >
-      {ABAS.map((a) => (
-        <Tabs.Screen
-          key={a.nome}
-          name={a.nome}
-          options={{
-            ...(a.nome === 'links' && semLinks ? { href: null } : {}),
-            title: a.titulo.toUpperCase(),
-            ...(a.nome === 'turmas' && esperando
-              ? { tabBarBadge: esperando > 9 ? '9+' : esperando }
-              : {}),
-            tabBarAccessibilityLabel:
-              a.nome === 'turmas' && esperando
-                ? `${a.titulo}, ${esperando} ${esperando === 1 ? 'coisa espera' : 'coisas esperam'} você`
-                : a.titulo,
-            tabBarIcon: ({ color }) => <Icone nome={a.icone} cor={color} />
-          }}
-        />
-      ))}
-    </Tabs>
+        ))}
+      </Tabs>
+      <FolhaDaChegada
+        chegada={compartilhado.chegada}
+        escolher={compartilhado.escolher}
+        fechar={compartilhado.fechar}
+      />
+    </>
   )
 }

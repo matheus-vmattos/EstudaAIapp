@@ -1,10 +1,11 @@
 import { entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
 import { falasDaQuestao, falasDaResolucao } from '@estudaai/core/falar'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
@@ -15,10 +16,11 @@ import { Botao } from '../componentes/Painel'
 import { Secundario } from '../componentes/Turmas'
 import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
 import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
-import { Numero, Rotulo, Texto } from '../componentes/Texto'
+import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
 import { mudarPreferenciaDeVoz, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
 import { useLeitor } from '../dados/voz'
+import { entregarAtividade, useTurmas } from '../dados/Turmas'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 
@@ -51,11 +53,42 @@ export default function Estudar(): React.JSX.Element {
 
 type Lendo = 'questao' | 'resolucao'
 
+/** "Letra": o tamanho do texto da questão, lembrado no aparelho */
+const TAMANHOS = [1, 1.15, 1.3] as const
+const CHAVE_DA_LETRA = 'estudo:letra'
+
 function Sessao(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
   const { sessao, responder, terminar: terminarSessao } = useEstudo()
-  const questoes = sessao!.questoes
+  // atividade da turma: as questões chegam sem gabarito e voltam corrigidas
+  // na entrega (aí trocam aqui)
+  const atividade = sessao!.atividade
+  // Treino da turma: nada vai para as suas respostas
+  const treino = !!sessao!.treino
+  const { recarregar: recarregarTurmas } = useTurmas()
+  const [questoes, setQuestoes] = useState(sessao!.questoes)
+  const [enviando, setEnviando] = useState(false)
+  const [erroDaEntrega, setErroDaEntrega] = useState<string | null>(null)
+  // tesoura: as alternativas que a pessoa cortou em cada questão
+  const [cortadas, setCortadas] = useState<string[][]>(() => sessao!.questoes.map(() => []))
+  // letra: o tamanho do texto da questão (multiplica a letra maior da conta)
+  const escalaDaConta = useContext(EscalaDoTexto)
+  const [letra, setLetra] = useState<number>(1)
+  useEffect(() => {
+    void AsyncStorage.getItem(CHAVE_DA_LETRA)
+      .then((v) => {
+        const n = Number(v)
+        if ((TAMANHOS as readonly number[]).includes(n)) setLetra(n)
+      })
+      .catch(() => undefined)
+  }, [])
+  const trocarLetra = (): void => {
+    const k = TAMANHOS.indexOf(letra as (typeof TAMANHOS)[number])
+    const nova = TAMANHOS[(k + 1) % TAMANHOS.length]
+    setLetra(nova)
+    void AsyncStorage.setItem(CHAVE_DA_LETRA, String(nova)).catch(() => undefined)
+  }
   const leitor = useLeitor()
   const voz = usePreferenciasDeVoz()
   const [avisoDeVoz, setAvisoDeVoz] = useState<AvisoDeVoz | null>(null)
@@ -69,6 +102,26 @@ function Sessao(): React.JSX.Element {
   const [ativo, setAtivo] = useState(true)
   const [i, setI] = useState(0)
   const [marcadas, setMarcadas] = useState<(string | null)[]>(() => questoes.map(() => null))
+  // na atividade, as letras marcadas ficam no aparelho até entregar
+  const chaveDasMarcadas = atividade ? `turmas:marcadas:${atividade.id}` : null
+  const marcadasLidas = useRef(!chaveDasMarcadas)
+  useEffect(() => {
+    if (!chaveDasMarcadas) return
+    void AsyncStorage.getItem(chaveDasMarcadas)
+      .then((v) => {
+        const g = JSON.parse(v ?? '[]') as unknown
+        if (Array.isArray(g))
+          setMarcadas((m) =>
+            m.map((x, k) =>
+              typeof g[k] === 'string' && /^[A-E]$/.test(g[k] as string) ? (g[k] as string) : x
+            )
+          )
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        marcadasLidas.current = true
+      })
+  }, [chaveDasMarcadas])
   const [conferidas, setConferidas] = useState<boolean[]>(() => questoes.map(() => false))
   // abre lendo se pediu agora (Ouvir no fone) ou se deixou ligado no Perfil
   const [ouvindo, setOuvindo] = useState(sessao!.ouvir || voz.abrirLendo)
@@ -246,7 +299,7 @@ function Sessao(): React.JSX.Element {
   const conferir = (): void => {
     if (!marcada || conferida) return
     setConferidas((c) => c.map((x, k) => (k === i ? true : x)))
-    void responder(q, marcada, (Date.now() - inicioDaQuestao.current) / 1000)
+    if (!treino) void responder(q, marcada, (Date.now() - inicioDaQuestao.current) / 1000)
     if (ouvindo) {
       setLendo('resolucao')
       leitor.falar(falasDaResolucao(q, marcada))
@@ -257,7 +310,20 @@ function Sessao(): React.JSX.Element {
   const conferirAgora = useRef(conferir)
   conferirAgora.current = conferir
 
-  const marcar = (letra: string): void => setMarcadas((m) => m.map((x, j) => (j === i ? letra : x)))
+  const marcar = (letra: string): void => {
+    // marcar uma cortada (pela voz) desfaz o corte dela
+    setCortadas((c) => c.map((x, j) => (j === i ? x.filter((l) => l !== letra) : x)))
+    setMarcadas((m) => m.map((x, j) => (j === i ? letra : x)))
+  }
+  // tesoura: corta (ou desfaz o corte de) uma alternativa que não pode ser;
+  // cortar a marcada tira a marca
+  const cortar = (letra: string): void => {
+    const ja = cortadas[i]?.includes(letra)
+    setCortadas((c) =>
+      c.map((x, j) => (j === i ? (ja ? x.filter((l) => l !== letra) : [...x, letra]) : x))
+    )
+    if (!ja && marcadas[i] === letra) setMarcadas((m) => m.map((x, j) => (j === i ? null : x)))
+  }
 
   function executarComando(cmd: ComandoDeVoz): void {
     switch (cmd.tipo) {
@@ -332,7 +398,12 @@ function Sessao(): React.JSX.Element {
         // simulado: entregar é no mapa, com a conta das em branco à vista
         if (emProva) {
           leitor.parar()
-          setAvisoDeVoz({ texto: 'No simulado, entregue pelo mapa', tipo: 'info' })
+          setAvisoDeVoz({
+            texto: atividade
+              ? 'Na atividade, entregue pelo mapa'
+              : 'No simulado, entregue pelo mapa',
+            tipo: 'info'
+          })
           setMapa(true)
           return
         }
@@ -348,7 +419,45 @@ function Sessao(): React.JSX.Element {
     setAvisoDeVoz(null)
   }
 
+  useEffect(() => {
+    if (!chaveDasMarcadas || !marcadasLidas.current || entregue) return
+    void AsyncStorage.setItem(chaveDasMarcadas, JSON.stringify(marcadas)).catch(() => undefined)
+  }, [marcadas, chaveDasMarcadas, entregue])
+
+  // atividade: quem corrige é o servidor; volta com gabarito e comentários
+  const entregarAtividadeAgora = async (): Promise<void> => {
+    if (!atividade || !emProva || enviando) return
+    setEnviando(true)
+    setErroDaEntrega(null)
+    const r = await entregarAtividade(atividade.id, marcadas)
+    setEnviando(false)
+    if (!r) {
+      setErroDaEntrega(
+        'Não deu para entregar. Suas respostas estão guardadas; confira a internet e tente de novo.'
+      )
+      return
+    }
+    if (chaveDasMarcadas) void AsyncStorage.removeItem(chaveDasMarcadas).catch(() => undefined)
+    setQuestoes((atual) =>
+      atual.map((x, k) => {
+        const c = r.questoes[k]
+        return c ? { ...x, ...c, id: x.id, materia: x.materia, enganos: c.comentarios } : x
+      })
+    )
+    // o que valeu é o que o servidor gravou
+    setMarcadas(questoes.map((_, k) => r.minhas.find((m) => m.n === k)?.letra ?? null))
+    setEntregue(true)
+    pausar()
+    setConferidas(questoes.map(() => true))
+    recarregarTurmas()
+    setMapa(true)
+  }
+
   const entregar = (): void => {
+    if (atividade) {
+      void entregarAtividadeAgora()
+      return
+    }
     if (!emProva) return
     tempos.current[i] += Date.now() - inicioDaQuestao.current
     inicioDaQuestao.current = Date.now()
@@ -358,7 +467,7 @@ function Sessao(): React.JSX.Element {
     // em branco não vai para o banco (não há letra); no placar, conta como erro
     questoes.forEach((x, k) => {
       const m = marcadas[k]
-      if (m) void responder(x, m, tempos.current[k] / 1000)
+      if (m && !treino) void responder(x, m, tempos.current[k] / 1000)
     })
     setMapa(true)
   }
@@ -408,7 +517,9 @@ function Sessao(): React.JSX.Element {
       segundos: Math.round(decorrido / 1000),
       brancoConta: !!prova && entregue,
       ouvir: ouvindo,
-      porVoz
+      porVoz,
+      ...(atividade ? { atividade: atividade.id } : {}),
+      ...(treino ? { treino: true as const } : {})
     })
     router.replace('/resultado' as Href)
   }
@@ -463,6 +574,23 @@ function Sessao(): React.JSX.Element {
               ]}
             >
               <Icone nome="quadro" cor={quadroAberto ? t.destaque : t.texto} tamanho={20} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Tamanho da letra: ${Math.round(letra * 100)}%`}
+              onPress={trocarLetra}
+              style={[
+                estilos.redondo,
+                letra > 1
+                  ? {
+                      borderWidth: 1.5,
+                      borderColor: t.bordaForte,
+                      backgroundColor: t.destaqueFundo
+                    }
+                  : { borderColor: t.borda, backgroundColor: t.painel }
+              ]}
+            >
+              <Icone nome="letra" cor={letra > 1 ? t.destaque : t.texto} tamanho={20} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -527,139 +655,182 @@ function Sessao(): React.JSX.Element {
               visivel.current.altura = e.nativeEvent.layout.height
             }}
           >
-            <View
-              style={[
-                estilos.enunciado,
-                lida >= 0 && lida < primeiraAlternativa
-                  ? { backgroundColor: t.destaqueFundo, borderColor: t.destaque }
-                  : { borderColor: 'transparent' }
-              ]}
-            >
-              <Texto style={{ fontSize: 18, lineHeight: 28 }}>{q.enunciado}</Texto>
-            </View>
+            <EscalaDoTexto.Provider value={escalaDaConta * letra}>
+              <View
+                style={[
+                  estilos.enunciado,
+                  lida >= 0 && lida < primeiraAlternativa
+                    ? { backgroundColor: t.destaqueFundo, borderColor: t.destaque }
+                    : { borderColor: 'transparent' }
+                ]}
+              >
+                <Texto style={{ fontSize: 18, lineHeight: 28 }}>{q.enunciado}</Texto>
+              </View>
 
-            <View
-              accessibilityRole="radiogroup"
-              style={{ gap: 12 }}
-              onLayout={(e) => {
-                visivel.current.grupo = e.nativeEvent.layout.y
-              }}
-            >
-              {q.alternativas.map((a, k) => {
-                const minha = marcada === a.letra
-                const gabarito = conferida && a.letra === q.gabarito
-                const errada = conferida && minha && !gabarito
-                const sendoLida = lida === primeiraAlternativa + k
-                const borda = gabarito
-                  ? t.verde
-                  : errada
-                    ? t.vermelho
-                    : minha
-                      ? t.bordaForte
-                      : sendoLida
-                        ? t.destaque
-                        : t.borda
-                const fundo = gabarito
-                  ? t.verdeFundo
-                  : errada
-                    ? t.vermelhoFundo
-                    : minha || sendoLida
-                      ? t.destaqueFundo
-                      : t.painel
-                return (
-                  <Pressable
-                    key={a.letra}
-                    onLayout={(e) => {
-                      const { y, height } = e.nativeEvent.layout
-                      visivel.current.alts[k] = { y, h: height }
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: minha, disabled: conferida }}
-                    aria-checked={minha}
-                    accessibilityLabel={`Alternativa ${a.letra}: ${a.texto}`}
-                    disabled={conferida}
-                    onPress={() => {
-                      cancelarConferir()
-                      if (avisoDeVoz?.tipo !== 'info') setAvisoDeVoz(null)
-                      marcar(a.letra)
-                    }}
-                    style={[
-                      estilos.alternativa,
-                      {
-                        borderColor: borda,
-                        borderWidth: gabarito || errada || minha || sendoLida ? 1.5 : 1,
-                        backgroundColor: fundo
-                      }
-                    ]}
-                  >
-                    <View
+              <View
+                accessibilityRole="radiogroup"
+                style={{ gap: 12 }}
+                onLayout={(e) => {
+                  visivel.current.grupo = e.nativeEvent.layout.y
+                }}
+              >
+                {q.alternativas.map((a, k) => {
+                  const cortada = !conferida && !!cortadas[i]?.includes(a.letra)
+                  const minha = marcada === a.letra
+                  const gabarito = conferida && a.letra === q.gabarito
+                  const errada = conferida && minha && !gabarito
+                  const sendoLida = lida === primeiraAlternativa + k
+                  const borda = gabarito
+                    ? t.verde
+                    : errada
+                      ? t.vermelho
+                      : minha
+                        ? t.bordaForte
+                        : sendoLida
+                          ? t.destaque
+                          : t.borda
+                  const fundo = gabarito
+                    ? t.verdeFundo
+                    : errada
+                      ? t.vermelhoFundo
+                      : minha || sendoLida
+                        ? t.destaqueFundo
+                        : t.painel
+                  return (
+                    <Pressable
+                      key={a.letra}
+                      onLayout={(e) => {
+                        const { y, height } = e.nativeEvent.layout
+                        visivel.current.alts[k] = { y, h: height }
+                      }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: minha, disabled: conferida }}
+                      aria-checked={minha}
+                      accessibilityLabel={`Alternativa ${a.letra}${cortada ? ', cortada' : ''}: ${a.texto}`}
+                      disabled={conferida}
+                      onPress={() => {
+                        // cortada não marca: desfaz o corte no "desfazer"
+                        if (cortada) return
+                        cancelarConferir()
+                        if (avisoDeVoz?.tipo !== 'info') setAvisoDeVoz(null)
+                        marcar(a.letra)
+                      }}
                       style={[
-                        estilos.letra,
+                        estilos.alternativa,
                         {
-                          backgroundColor: gabarito
-                            ? t.verde
-                            : errada
-                              ? t.vermelho
-                              : minha
-                                ? t.destaque
-                                : t.trilho
+                          borderColor: borda,
+                          borderWidth: gabarito || errada || minha || sendoLida ? 1.5 : 1,
+                          backgroundColor: fundo
+                        },
+                        cortada && {
+                          borderStyle: 'dashed',
+                          backgroundColor: 'transparent',
+                          opacity: 0.55
                         }
                       ]}
                     >
-                      <Numero
-                        style={{
-                          fontSize: 14,
-                          color: gabarito || errada ? '#FFFFFF' : minha ? t.acaoTexto : t.medio
-                        }}
+                      <View
+                        style={[
+                          estilos.letra,
+                          {
+                            backgroundColor: gabarito
+                              ? t.verde
+                              : errada
+                                ? t.vermelho
+                                : minha
+                                  ? t.destaque
+                                  : t.trilho
+                          }
+                        ]}
                       >
-                        {a.letra}
-                      </Numero>
-                    </View>
-                    <Texto style={{ flex: 1, fontSize: 17, lineHeight: 24 }}>{a.texto}</Texto>
-                  </Pressable>
-                )
-              })}
-            </View>
-
-            {conferida ? (
-              <View
-                style={[
-                  estilos.retorno,
-                  {
-                    backgroundColor: certa ? t.verdeFundo : t.vermelhoFundo,
-                    borderColor: certa ? t.verde : t.vermelho
-                  }
-                ]}
-              >
-                <Texto style={{ fontSize: 15, lineHeight: 22 }}>
-                  <Text
-                    style={{
-                      fontFamily: FONTES.titulo,
-                      letterSpacing: 1.5,
-                      color: certa ? t.verde : t.vermelho
-                    }}
-                  >
-                    {certa ? 'CERTO. ' : `RESPOSTA: ${q.gabarito}. `}
-                  </Text>
-                  {q.resolucao}
-                </Texto>
-                {engano ? (
-                  <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
-                    Você marcou {marcada}: {engano}
-                  </Texto>
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={ouvirResolucao}
-                  style={estilos.ouvirResolucao}
-                >
-                  <Icone nome="tocar" cor={t.destaque} tamanho={16} />
-                  <Texto tom="destaque" style={{ fontSize: 14 }}>
-                    Ouvir a resolução
-                  </Texto>
-                </Pressable>
+                        <Numero
+                          style={{
+                            fontSize: 14,
+                            color: gabarito || errada ? '#FFFFFF' : minha ? t.acaoTexto : t.medio
+                          }}
+                        >
+                          {a.letra}
+                        </Numero>
+                      </View>
+                      <Texto
+                        tom={cortada ? 'fraco' : 'texto'}
+                        style={[
+                          { flex: 1, fontSize: 17, lineHeight: 24 },
+                          cortada && { textDecorationLine: 'line-through' }
+                        ]}
+                      >
+                        {a.texto}
+                      </Texto>
+                      {!conferida ? (
+                        cortada ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Desfazer o corte da ${a.letra}`}
+                            onPress={() => cortar(a.letra)}
+                            style={estilos.desfazerToque}
+                          >
+                            <View style={[estilos.desfazerCorte, { borderColor: t.borda }]}>
+                              <Texto tom="medio" style={{ fontSize: 12, lineHeight: 16 }}>
+                                desfazer
+                              </Texto>
+                            </View>
+                          </Pressable>
+                        ) : (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Cortar a ${a.letra}`}
+                            onPress={() => cortar(a.letra)}
+                            style={estilos.tesoura}
+                          >
+                            <Icone nome="tesoura" cor={t.fraco} tamanho={17} />
+                          </Pressable>
+                        )
+                      ) : null}
+                    </Pressable>
+                  )
+                })}
               </View>
-            ) : null}
+
+              {conferida ? (
+                <View
+                  style={[
+                    estilos.retorno,
+                    {
+                      backgroundColor: certa ? t.verdeFundo : t.vermelhoFundo,
+                      borderColor: certa ? t.verde : t.vermelho
+                    }
+                  ]}
+                >
+                  <Texto style={{ fontSize: 15, lineHeight: 22 }}>
+                    <Text
+                      style={{
+                        fontFamily: FONTES.titulo,
+                        letterSpacing: 1.5,
+                        color: certa ? t.verde : t.vermelho
+                      }}
+                    >
+                      {certa ? 'CERTO. ' : `RESPOSTA: ${q.gabarito}. `}
+                    </Text>
+                    {q.resolucao}
+                  </Texto>
+                  {engano ? (
+                    <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+                      Você marcou {marcada}: {engano}
+                    </Texto>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={ouvirResolucao}
+                    style={estilos.ouvirResolucao}
+                  >
+                    <Icone nome="tocar" cor={t.destaque} tamanho={16} />
+                    <Texto tom="destaque" style={{ fontSize: 14 }}>
+                      Ouvir a resolução
+                    </Texto>
+                  </Pressable>
+                </View>
+              ) : null}
+            </EscalaDoTexto.Provider>
           </ScrollView>
 
           {ouvindo ? (
@@ -813,7 +984,10 @@ function Sessao(): React.JSX.Element {
               <Icone nome="voltar" cor={t.texto} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              {conferida || emProva ? (
+              {atividade && emProva && marcada ? (
+                // atividade: marca e responde; a correção vem na entrega
+                <Botao titulo="Responder" aoTocar={travado(() => ir(i + 1))} />
+              ) : conferida || emProva ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={travado(() => setMapa(true))}
@@ -840,6 +1014,11 @@ function Sessao(): React.JSX.Element {
               </View>
             </Pressable>
           </View>
+          {atividade && emProva ? (
+            <Texto tom="fraco" style={estilos.notaDaAtividade}>
+              A correção vem quando você entregar a atividade.
+            </Texto>
+          ) : null}
         </View>
         {teclado.cobre ? <View style={{ height: teclado.cobre }} /> : null}
       </SafeAreaView>
@@ -914,8 +1093,20 @@ function Sessao(): React.JSX.Element {
                   {questoes.length - respondidas
                     ? `${questoes.length - respondidas} em branco: contam como erro.`
                     : 'Todas marcadas. Depois de entregar, você vê o gabarito e a resolução.'}
+                  {atividade ? ' Depois de entregar não dá para mudar.' : ''}
                 </Texto>
-                <Botao titulo="Entregar simulado" aoTocar={travado(entregar)} />
+                {erroDaEntrega ? <Texto tom="vermelho">{erroDaEntrega}</Texto> : null}
+                <Botao
+                  titulo={
+                    atividade
+                      ? enviando
+                        ? 'Entregando…'
+                        : 'Entregar atividade'
+                      : 'Entregar simulado'
+                  }
+                  desligado={enviando}
+                  aoTocar={travado(entregar)}
+                />
               </>
             ) : emBranco >= 0 && !(prova && entregue) ? (
               // falta alguma: o principal é continuar; terminar fica ao lado
@@ -1014,6 +1205,17 @@ const estilos = StyleSheet.create({
   topo: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, marginTop: 12 },
   toque: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   titulo: { flex: 1, fontFamily: FONTES.titulo, fontSize: 15, letterSpacing: 1 },
+  tesoura: {
+    width: 44,
+    height: 44,
+    marginVertical: -8,
+    marginRight: -8,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  desfazerToque: { minHeight: 44, marginVertical: -8, justifyContent: 'center' },
+  desfazerCorte: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
+  notaDaAtividade: { fontSize: 12, lineHeight: 16, textAlign: 'center', paddingTop: 6 },
   redondo: {
     width: 44,
     height: 44,
