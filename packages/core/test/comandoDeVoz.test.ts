@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { entenderComando, normalizarFala } from '../src/comandoDeVoz'
+
+const LETRAS = ['A', 'B', 'C', 'D', 'E']
+const ctx = { letras: LETRAS }
+
+describe('entenderComando', () => {
+  it('repetir em várias formas', () => {
+    for (const f of ['repetir', 'Repete', 'repita por favor', 'de novo', 'outra vez'])
+      expect(entenderComando([f], ctx)).toEqual({ tipo: 'repetir' })
+  })
+
+  it('a letra: sozinha, "letra X" e "alternativa X"', () => {
+    expect(entenderComando(['D'], ctx)).toEqual({ tipo: 'letra', letra: 'D' })
+    expect(entenderComando(['dê'], ctx)).toEqual({ tipo: 'letra', letra: 'D' })
+    expect(entenderComando(['letra c'], ctx)).toEqual({ tipo: 'letra', letra: 'C' })
+    expect(entenderComando(['Alternativa B.'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
+    expect(entenderComando(['é'], ctx)).toEqual({ tipo: 'letra', letra: 'E' })
+  })
+
+  it('letra que a questão não tem não vale', () => {
+    expect(entenderComando(['letra e'], { letras: ['A', 'B', 'C', 'D'] })).toBeNull()
+  })
+
+  it('os outros comandos', () => {
+    expect(entenderComando(['desfazer'], ctx)).toEqual({ tipo: 'desfazer' })
+    expect(entenderComando(['conferir'], ctx)).toEqual({ tipo: 'conferir' })
+    expect(entenderComando(['próxima'], ctx)).toEqual({ tipo: 'proxima' })
+    expect(entenderComando(['pausa'], ctx)).toEqual({ tipo: 'pausar' })
+    expect(entenderComando(['continua'], ctx)).toEqual({ tipo: 'continuar' })
+  })
+
+  it('conversa e frase longa não viram nada', () => {
+    expect(entenderComando(['vou descer no próximo ponto ali'], ctx)).toBeNull()
+    expect(entenderComando(['oi tudo bem'], ctx)).toBeNull()
+    expect(entenderComando([''], ctx)).toBeNull()
+    expect(entenderComando([], ctx)).toBeNull()
+  })
+
+  it('eco: o que a voz do app está lendo é ignorado', () => {
+    const lendo = 'O texto a seguir repete a ideia. Alternativa B. 150 mil'
+    expect(entenderComando(['repete a ideia'], { ...ctx, lendoAgora: lendo })).toBeNull()
+    expect(
+      entenderComando(['alternativa b'], { ...ctx, lendoAgora: lendo, letrasLidas: ['B'] })
+    ).toBeNull()
+    // a letra lida há pouco, dita sozinha, é a voz do app
+    expect(entenderComando(['b'], { ...ctx, letrasLidas: ['B'] })).toBeNull()
+    // a voz está na B e a pessoa diz D: vale
+    expect(entenderComando(['d'], { ...ctx, letrasLidas: ['B'], lendoAgora: lendo })).toEqual({
+      tipo: 'letra',
+      letra: 'D'
+    })
+    // "letra B" a voz diz ("Letra B."): logo depois de anunciar a B, é eco
+    expect(
+      entenderComando(['letra b'], { ...ctx, letrasLidas: ['B'], lendoAgora: lendo })
+    ).toBeNull()
+    expect(entenderComando(['letra b'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
+    // "opção B" a voz não diz: vale mesmo com a B sendo lida
+    expect(entenderComando(['opção b'], { ...ctx, letrasLidas: ['B'], lendoAgora: lendo })).toEqual(
+      { tipo: 'letra', letra: 'B' }
+    )
+  })
+
+  it('na dúvida entre duas letras, pergunta', () => {
+    expect(entenderComando(['bê', 'dê'], ctx)).toEqual({
+      tipo: 'duvida',
+      letras: ['B', 'D'],
+      ouvido: 'be'
+    })
+    // explícita não tem dúvida
+    expect(entenderComando(['opção b', 'opção d'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
+  })
+})
+
+describe('normalizarFala', () => {
+  it('sem acento, pontuação e caixa', () => {
+    expect(normalizarFala('  Próxima, por favor! ')).toBe('proxima por favor')
+  })
+})
