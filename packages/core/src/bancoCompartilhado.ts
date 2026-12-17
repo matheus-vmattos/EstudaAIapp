@@ -132,19 +132,14 @@ export function paraGuardar(
     resolucao: q.resolucao.trim(),
     comentarios: porLetra(q.comentarios, validas),
     // engano só faz sentido nas letras erradas
-    enganos: porLetra(
-      q.enganos,
-      validas.filter((l) => l !== q.gabarito)
-    ),
+    enganos: porLetra(q.enganos, validas.filter((l) => l !== q.gabarito)),
     conceito: q.conceito?.trim() || null,
     habilidade: q.habilidade?.trim() || null
   }
 }
 
 /** O resultado de guardar_questoes: o id de cada uma, ou por que ficou de fora */
-export type ResultadoDoEnvio =
-  | { i: number; id: string }
-  | { i: number; erro: 'invalida' | 'retirada' }
+export type ResultadoDoEnvio = { i: number; id: string } | { i: number; erro: 'invalida' | 'retirada' }
 
 /** As colunas que o app lê (autor_id nunca sai na API) */
 export const COLUNAS_DO_BANCO =

@@ -4,139 +4,29 @@
  *  desconhecido perde só a barra. */
 
 const SOBRESCRITO: Record<string, string> = {
-  '0': '⁰',
-  '1': '¹',
-  '2': '²',
-  '3': '³',
-  '4': '⁴',
-  '5': '⁵',
-  '6': '⁶',
-  '7': '⁷',
-  '8': '⁸',
-  '9': '⁹',
-  '+': '⁺',
-  '-': '⁻',
-  '−': '⁻',
-  '(': '⁽',
-  ')': '⁾',
-  n: 'ⁿ',
-  i: 'ⁱ',
-  t: 'ᵗ',
-  k: 'ᵏ',
-  x: 'ˣ'
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+  '+': '⁺', '-': '⁻', '−': '⁻', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', t: 'ᵗ', k: 'ᵏ', x: 'ˣ'
 }
 const SUBSCRITO: Record<string, string> = {
-  '0': '₀',
-  '1': '₁',
-  '2': '₂',
-  '3': '₃',
-  '4': '₄',
-  '5': '₅',
-  '6': '₆',
-  '7': '₇',
-  '8': '₈',
-  '9': '₉',
-  '+': '₊',
-  '-': '₋',
-  '(': '₍',
-  ')': '₎',
-  n: 'ₙ',
-  i: 'ᵢ',
-  t: 'ₜ',
-  k: 'ₖ',
-  x: 'ₓ',
-  a: 'ₐ',
-  e: 'ₑ',
-  o: 'ₒ'
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+  '+': '₊', '-': '₋', '(': '₍', ')': '₎', n: 'ₙ', i: 'ᵢ', t: 'ₜ', k: 'ₖ', x: 'ₓ', a: 'ₐ', e: 'ₑ', o: 'ₒ'
 }
 
 const COMANDOS: Record<string, string> = {
-  cdot: '·',
-  times: '×',
-  div: '÷',
-  approx: '≈',
-  cong: '≅',
-  equiv: '≡',
-  neq: '≠',
-  ne: '≠',
-  le: '≤',
-  leq: '≤',
-  ge: '≥',
-  geq: '≥',
-  pm: '±',
-  infty: '∞',
-  neg: '~',
-  wedge: '∧',
-  vee: '∨',
-  to: '→',
-  rightarrow: '→',
-  Rightarrow: '⇒',
-  leftrightarrow: '↔',
-  Leftrightarrow: '⇔',
-  iff: '⇔',
-  cap: '∩',
-  cup: '∪',
-  in: '∈',
-  notin: '∉',
-  subset: '⊂',
-  emptyset: '∅',
-  sum: 'Σ',
-  prod: 'Π',
-  sigma: 'σ',
-  Sigma: 'Σ',
-  mu: 'μ',
-  lambda: 'λ',
-  Delta: 'Δ',
-  delta: 'δ',
-  alpha: 'α',
-  beta: 'β',
-  pi: 'π',
-  theta: 'θ',
-  rho: 'ρ',
-  ln: 'ln',
-  log: 'log',
-  cdots: '⋯',
-  ldots: '…',
-  dots: '…',
-  '%': '%',
-  ',': ' ',
-  ';': ' ',
-  '!': '',
-  quad: '\u2003',
-  qquad: '\u2003\u2003',
-  left: '',
-  right: '',
-  displaystyle: ''
+  cdot: '·', times: '×', div: '÷', approx: '≈', cong: '≅', equiv: '≡', neq: '≠', ne: '≠',
+  le: '≤', leq: '≤', ge: '≥', geq: '≥', pm: '±', infty: '∞', neg: '~', wedge: '∧', vee: '∨',
+  to: '→', rightarrow: '→', Rightarrow: '⇒', leftrightarrow: '↔', Leftrightarrow: '⇔', iff: '⇔',
+  cap: '∩', cup: '∪', in: '∈', notin: '∉', subset: '⊂', emptyset: '∅', sum: 'Σ', prod: 'Π',
+  sigma: 'σ', Sigma: 'Σ', mu: 'μ', lambda: 'λ', Delta: 'Δ', delta: 'δ', alpha: 'α', beta: 'β',
+  pi: 'π', theta: 'θ', rho: 'ρ', ln: 'ln', log: 'log', cdots: '⋯', ldots: '…', dots: '…',
+  '%': '%', ',': ' ', ';': ' ', '!': '', quad: '\u2003', qquad: '\u2003\u2003', left: '', right: '', displaystyle: ''
 }
 
 /** operadores entre dois termos: ganham espaço dos dois lados */
 const BINARIOS = new Set([
-  'cdot',
-  'times',
-  'div',
-  'approx',
-  'cong',
-  'equiv',
-  'neq',
-  'ne',
-  'le',
-  'leq',
-  'ge',
-  'geq',
-  'pm',
-  'wedge',
-  'vee',
-  'to',
-  'rightarrow',
-  'Rightarrow',
-  'leftrightarrow',
-  'Leftrightarrow',
-  'iff',
-  'cap',
-  'cup',
-  'in',
-  'notin',
-  'subset'
+  'cdot', 'times', 'div', 'approx', 'cong', 'equiv', 'neq', 'ne', 'le', 'leq', 'ge', 'geq', 'pm',
+  'wedge', 'vee', 'to', 'rightarrow', 'Rightarrow', 'leftrightarrow', 'Leftrightarrow', 'iff',
+  'cap', 'cup', 'in', 'notin', 'subset'
 ])
 
 function grupo(s: string, i: number): { dentro: string; fim: number } {
@@ -159,8 +49,7 @@ function argumento(s: string, i: number): { dentro: string; fim: number } {
 }
 
 /** só um termo (sem operador solto): não precisa de parênteses na fração */
-const simples = (t: string): boolean =>
-  /^[\p{L}\p{N},.¹²³⁰⁴-⁹ⁿ₀-₉]+$/u.test(t) || /^\(.*\)$/.test(t)
+const simples = (t: string): boolean => /^[\p{L}\p{N},.¹²³⁰⁴-⁹ⁿ₀-₉]+$/u.test(t) || /^\(.*\)$/.test(t)
 const envolver = (t: string): string => (simples(t) ? t : `(${t})`)
 
 function indice(t: string, mapa: Record<string, string>, marca: string): string {
