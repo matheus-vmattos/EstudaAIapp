@@ -318,6 +318,7 @@ export function TurmasProvider({ children }: { children: ReactNode }): React.JSX
         .select('id, turma_id, autor_id, para_id, nome, cartoes, criado_em')
         .single()
       if (error || !data) return false
+      turmasMudadas.add(turmaId)
       setGrupos((gs) => [...gs, data as GrupoDeCartoes])
       return true
     },
@@ -467,6 +468,14 @@ export async function tirarAluno(turmaId: string, userId: string): Promise<boole
   return !error
 }
 
+/** turmas que mudaram por uma ação daqui (publicou, entregou, mandou
+ *  cartões): ao voltar, a tela da turma mostra "carregando" em vez da lista
+ *  velha, que parecia dizer que não tinha salvo */
+const turmasMudadas = new Set<string>()
+export function turmaMudou(id: string): boolean {
+  return turmasMudadas.delete(id)
+}
+
 export async function criarAtividade(o: {
   turmaId: string
   nome: string
@@ -476,6 +485,7 @@ export async function criarAtividade(o: {
   const { error } = await supabase
     .from('atividades_da_turma')
     .insert({ turma_id: o.turmaId, nome: o.nome.trim(), questoes: o.questoes, prazo: o.prazo })
+  if (!error) turmasMudadas.add(o.turmaId)
   return !error
 }
 
@@ -507,5 +517,7 @@ export async function entregarAtividade(
 ): Promise<AtividadeAberta | null> {
   const { data, error } = await supabase.rpc('entregar_atividade', { p_id: id, p_letras: letras })
   if (error || !data) return null
-  return data as AtividadeAberta
+  const a = data as AtividadeAberta
+  turmasMudadas.add(a.turma_id)
+  return a
 }

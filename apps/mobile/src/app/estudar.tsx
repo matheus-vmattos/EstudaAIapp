@@ -96,6 +96,19 @@ function Sessao(): React.JSX.Element {
   const primeiraAlternativa = falasQ.length - q.alternativas.length
   const lida = ouvindo && leitor.falando && lendo === 'questao' ? leitor.atual : -1
 
+  // a alternativa que a voz lê fica à vista: com o player aberto, D e E
+  // ficavam escondidas embaixo dele
+  const visivel = useRef({ topo: 0, altura: 0, grupo: 0, alts: [] as { y: number; h: number }[] })
+  useEffect(() => {
+    const k = lida - primeiraAlternativa
+    const v = visivel.current
+    const a = v.alts[k]
+    if (k < 0 || !a || !v.altura) return
+    const y = v.grupo + a.y
+    if (y >= v.topo && y + a.h <= v.topo + v.altura) return
+    rolagem.current?.scrollTo({ y: Math.max(0, y + a.h - v.altura + 16), animated: true })
+  }, [lida, primeiraAlternativa])
+
   useEffect(() => {
     if (parado) return
     const id = setInterval(() => setAgora(Date.now()), 1000)
@@ -313,6 +326,13 @@ function Sessao(): React.JSX.Element {
             ref={rolagem}
             style={{ flex: 1 }}
             contentContainerStyle={[estilos.coluna, estilos.corpo]}
+            scrollEventThrottle={100}
+            onScroll={(e) => {
+              visivel.current.topo = e.nativeEvent.contentOffset.y
+            }}
+            onLayout={(e) => {
+              visivel.current.altura = e.nativeEvent.layout.height
+            }}
           >
             <View
               style={[
@@ -325,7 +345,13 @@ function Sessao(): React.JSX.Element {
               <Texto style={{ fontSize: 18, lineHeight: 28 }}>{q.enunciado}</Texto>
             </View>
 
-            <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
+            <View
+              accessibilityRole="radiogroup"
+              style={{ gap: 12 }}
+              onLayout={(e) => {
+                visivel.current.grupo = e.nativeEvent.layout.y
+              }}
+            >
               {q.alternativas.map((a, k) => {
                 const minha = marcada === a.letra
                 const gabarito = conferida && a.letra === q.gabarito
@@ -350,6 +376,10 @@ function Sessao(): React.JSX.Element {
                 return (
                   <Pressable
                     key={a.letra}
+                    onLayout={(e) => {
+                      const { y, height } = e.nativeEvent.layout
+                      visivel.current.alts[k] = { y, h: height }
+                    }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: minha, disabled: conferida }}
                     aria-checked={minha}

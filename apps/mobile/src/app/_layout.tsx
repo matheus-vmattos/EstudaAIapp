@@ -9,12 +9,14 @@ import * as Linking from 'expo-linking'
 import { useFonts } from 'expo-font'
 import { Stack, usePathname, useRouter, type Href } from 'expo-router'
 import { ShareIntentProvider } from 'expo-share-intent'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native'
+import { Campo } from '../componentes/Formulario'
 import { Botao } from '../componentes/Painel'
 import { ErroGeral } from '../componentes/ErroGeral'
 import { Tela } from '../componentes/Tela'
-import { EscalaDoTexto, Texto } from '../componentes/Texto'
+import { EscalaDoTexto, Texto, Titulo } from '../componentes/Texto'
+import { trocarSenha } from '../dados/auth'
 import { AnotacoesProvider } from '../dados/Anotacoes'
 import { CartoesProvider } from '../dados/Cartoes'
 import { EstudoProvider } from '../dados/Estudo'
@@ -31,7 +33,7 @@ import { TemaProvider, useTema } from '../tema/TemaProvider'
 function Pilha(): React.JSX.Element {
   const { t } = useTema()
   useLacunaQueChegou()
-  const { pronto, sessao, objetivo, erro, recarregar, sair } = useSessao()
+  const { pronto, sessao, objetivo, erro, recarregar, sair, novaSenha } = useSessao()
   useConviteDoLink(pronto, !!sessao)
   // o objetivo é opcional: com conta, já entra nas abas; o cadastro abre do
   // Início (ou quando uma tela precisa dele) e fecha sozinho ao salvar
@@ -92,8 +94,57 @@ function Pilha(): React.JSX.Element {
             </View>
           </Tela>
         </View>
+      ) : sessao && novaSenha ? (
+        <View style={StyleSheet.absoluteFill}>
+          <NovaSenha />
+        </View>
       ) : null}
     </EscalaDoTexto.Provider>
+  )
+}
+
+/** voltou pelo link de "Esqueci minha senha": já está dentro da conta, falta
+ *  escolher a senha nova */
+function NovaSenha(): React.JSX.Element {
+  const { t } = useTema()
+  const { fecharNovaSenha } = useSessao()
+  const [senha, setSenha] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const ok = senha.length >= 8
+  async function salvar(): Promise<void> {
+    setOcupado(true)
+    const e = await trocarSenha(senha)
+    setOcupado(false)
+    if (e) setErro(e)
+    else fecharNovaSenha()
+  }
+  return (
+    <Tela abas={false}>
+      <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
+        <Titulo>Escolha a senha nova</Titulo>
+        <Texto tom="medio">Você entrou pelo link do e-mail. A senha antiga deixa de valer.</Texto>
+        <Campo
+          rotulo="Senha nova"
+          placeholder="mínimo 8 caracteres"
+          value={senha}
+          onChangeText={setSenha}
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+          onSubmitEditing={() => ok && void salvar()}
+        />
+        {erro ? <Texto tom="vermelho">{erro}</Texto> : null}
+        {ocupado ? (
+          <ActivityIndicator color={t.destaque} style={{ height: 52 }} />
+        ) : (
+          <Botao titulo="Salvar senha" aoTocar={() => void salvar()} desligado={!ok} />
+        )}
+        <Texto tom="fraco" style={{ textAlign: 'center' }} onPress={fecharNovaSenha}>
+          Agora não
+        </Texto>
+      </View>
+    </Tela>
   )
 }
 
@@ -116,7 +167,9 @@ function useConviteDoLink(pronto: boolean, dentro: boolean): void {
     const inicial = enderecoInicial
     enderecoInicial = null
     for (const u of [inicial, url]) {
-      if (!u || !u.includes('turmas/entrar')) continue
+      // o link do convite (/turmas/entrar?codigo=) ou a volta do login e da
+      // confirmação do e-mail com o convite junto (/entrar?codigo=)
+      if (!u || !/[?&]codigo=/.test(u)) continue
       const codigo = codigoDoTexto(u)
       if (codigo) guardarConvite(codigo)
     }
@@ -156,6 +209,10 @@ export default function RootLayout(): React.JSX.Element | null {
     BarlowCondensed_600SemiBold,
     JetBrainsMono_400Regular
   })
+  // no site, o ícone com o anel do index.html sai quando o app desenha
+  useEffect(() => {
+    if (prontas && Platform.OS === 'web') document.getElementById('carregando')?.remove()
+  }, [prontas])
   if (!prontas) return null
   return (
     // link compartilhado de outro app (YouTube, navegador): vira um link guardado

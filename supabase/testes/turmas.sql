@@ -131,8 +131,9 @@ update public.turmas set ranking = 'cinco';
 select pg_temp.ser(3);
 select pg_temp.confere(
   (select r -> 0 ->> 'apelido' = 'Fernanda S.' and (r -> 0 ->> 'pct')::int = 100
+     and (r -> 0 ->> 'questoes')::int = 2
      and (r -> 1 ->> 'eu')::boolean and (r -> 1 ->> 'pct')::int = 0
-     and r -> 2 ->> 'posicao' is null
+     and r -> 2 ->> 'posicao' is null and (r -> 2 ->> 'questoes')::int = 0
    from (select public.ranking_da_turma(id) r from t) x),
   'ranking errado (ordem, nota, quem não fez)');
 

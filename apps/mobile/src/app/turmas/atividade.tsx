@@ -209,7 +209,7 @@ function GerarComIa({
     setColado('')
     setAviso({
       tom: 'verde',
-      texto: `Entraram ${r.questoes.length} questões. Confira a lista acima e publique.`
+      texto: `${r.questoes.length === 1 ? 'Entrou 1 questão' : `Entraram ${r.questoes.length} questões`}. Confira a lista acima e publique.`
     })
   }
 
