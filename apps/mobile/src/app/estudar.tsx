@@ -12,6 +12,7 @@ import { Fundo } from '../componentes/Fundo'
 import { PilulaDaFila } from '../componentes/AvisoDaFila'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
+import { Secundario } from '../componentes/Turmas'
 import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
 import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
@@ -69,7 +70,8 @@ function Sessao(): React.JSX.Element {
   const [i, setI] = useState(0)
   const [marcadas, setMarcadas] = useState<(string | null)[]>(() => questoes.map(() => null))
   const [conferidas, setConferidas] = useState<boolean[]>(() => questoes.map(() => false))
-  const [ouvindo, setOuvindo] = useState(sessao!.ouvir)
+  // abre lendo se pediu agora (Ouvir no fone) ou se deixou ligado no Perfil
+  const [ouvindo, setOuvindo] = useState(sessao!.ouvir || voz.abrirLendo)
   const [lendo, setLendo] = useState<Lendo>('questao')
   const [mapa, setMapa] = useState(false)
   const [denunciando, setDenunciando] = useState(false)
@@ -324,6 +326,17 @@ function Sessao(): React.JSX.Element {
       case 'continuar':
         leitor.continuar()
         setAvisoDeVoz(null)
+        return
+      case 'terminar':
+        cancelarConferir()
+        // simulado: entregar é no mapa, com a conta das em branco à vista
+        if (emProva) {
+          leitor.parar()
+          setAvisoDeVoz({ texto: 'No simulado, entregue pelo mapa', tipo: 'info' })
+          setMapa(true)
+          return
+        }
+        terminar(true)
     }
   }
 
@@ -384,7 +397,7 @@ function Sessao(): React.JSX.Element {
   }
 
   // terminou com alguma respondida: vai para o Resultado (no lugar desta tela)
-  const terminar = (): void => {
+  const terminar = (porVoz = false): void => {
     const valeram = marcadas.map((m, k) => (conferidas[k] ? m : null))
     if (!valeram.some(Boolean) && !(prova && entregue)) return sair()
     leitor.parar()
@@ -393,13 +406,23 @@ function Sessao(): React.JSX.Element {
       questoes,
       marcadas: valeram,
       segundos: Math.round(decorrido / 1000),
-      brancoConta: !!prova && entregue
+      brancoConta: !!prova && entregue,
+      ouvir: ouvindo,
+      porVoz
     })
     router.replace('/resultado' as Href)
   }
 
   // no simulado conta o que foi marcado; no treino, o que foi conferido
   const respondidas = prova ? marcadas.filter(Boolean).length : conferidas.filter(Boolean).length
+  // a próxima em branco a partir da atual (dá a volta); -1: nenhuma
+  const emBranco = (() => {
+    for (let d = 0; d < questoes.length; d++) {
+      const k = (i + d) % questoes.length
+      if (!conferidas[k]) return k
+    }
+    return -1
+  })()
   const certas = questoes.filter((x, k) => marcadas[k] === x.gabarito).length
   const certa = marcada === q.gabarito
   const engano =
@@ -894,6 +917,26 @@ function Sessao(): React.JSX.Element {
                 </Texto>
                 <Botao titulo="Entregar simulado" aoTocar={travado(entregar)} />
               </>
+            ) : emBranco >= 0 && !(prova && entregue) ? (
+              // falta alguma: o principal é continuar; terminar fica ao lado
+              <>
+                <Botao
+                  titulo={`Continuar · questão ${emBranco + 1}`}
+                  aoTocar={travado(() => ir(emBranco))}
+                />
+                <Secundario
+                  titulo="Terminar agora"
+                  aoTocar={travado(() => {
+                    setMapa(false)
+                    terminar()
+                  })}
+                />
+                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
+                  {questoes.length - respondidas === 1
+                    ? 'A que está em branco fica de fora do placar; dá para fazer depois.'
+                    : `As ${questoes.length - respondidas} em branco ficam de fora do placar; dá para fazer depois.`}
+                </Texto>
+              </>
             ) : (
               <Botao
                 titulo="Terminar sessão"
@@ -933,7 +976,7 @@ function textoDoMicrofone(
   if (escuta === 'indisponivel') return 'Este aparelho não reconhece voz · responda tocando'
   if (escuta !== 'ouvindo') return 'Ligando o microfone…'
   if (confirmando) return 'Ouvindo · diga “desfazer” ou “conferir”'
-  if (conferida) return 'Ouvindo · “repetir” ou “próxima”'
+  if (conferida) return 'Ouvindo · “repetir”, “próxima” ou “terminar”'
   return 'Ouvindo · diga “repetir”, a letra ou “pausar”'
 }
 

@@ -141,8 +141,6 @@ export default function Links(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityState={{ selected: ligado }}
               aria-pressed={ligado}
-              // 36 de altura + 4 em cima e embaixo = 44, o mínimo para o dedo
-              hitSlop={{ top: 4, bottom: 4 }}
               onPress={() => setFiltro(f.tipo)}
               style={[
                 estilos.filtro,
@@ -469,8 +467,6 @@ function FolhaDoLink({
                       accessibilityRole="button"
                       accessibilityState={{ selected: ligada }}
                       aria-pressed={ligada}
-                      // 36 de altura + 4 em cima e embaixo = 44, o mínimo para o dedo
-                      hitSlop={{ top: 4, bottom: 4 }}
                       onPress={() => setMateriaId(m.id)}
                       style={[
                         estilos.chip,
@@ -646,10 +642,11 @@ const estilos = StyleSheet.create({
   entrada: { flex: 1, minWidth: 0, fontSize: 16, height: 46 },
   limpar: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   filtros: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  // 44 de altura: o mínimo para o dedo
   filtro: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 18,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'
@@ -713,9 +710,9 @@ const estilos = StyleSheet.create({
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: 18,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center'

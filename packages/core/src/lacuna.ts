@@ -9,6 +9,7 @@
 import { comoEntregar } from './entrega'
 import type { QuestaoDoBanco } from './banco'
 import type { PedidoParaIa } from './gerarComIa'
+import { paraFala } from './falar'
 import { consertarJsonCopiado } from './questoes'
 import { semAcento } from './texto'
 
@@ -479,4 +480,16 @@ export function lerLacunaGuardada(t: string | null): LacunaGuardada | null {
   } catch {
     return null
   }
+}
+
+/** o Resultado em voz alta: o placar, o resumo, cada assunto e o padrão */
+export function falasDoResultado(r: ResultadoDaSessao): string[] {
+  const falas = [
+    `${r.certas} ${r.certas === 1 ? 'certa' : 'certas'} de ${r.total}.`,
+    r.resumo,
+    ...r.assuntos.map((a) => `${a.nome}: ${a.certas} de ${a.total}.`),
+    ...(r.padrao ? [fraseDoPadrao(r.padrao)] : []),
+    'Diga "repetir" para ouvir de novo, ou "concluir".'
+  ]
+  return falas.filter(Boolean).map(paraFala)
 }
