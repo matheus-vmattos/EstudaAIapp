@@ -111,6 +111,62 @@ exigente em duas personalidades: **aluno** e **professor**.
 6. Home alimentada pelo progresso real, sem gráfico decorativo.
 7. Spinner/logo no carregamento, "esqueci minha senha" e formulário de
    e-mail abrindo em "Entrar".
+8. Criação de questão no celular: rolar até o campo focado com o teclado
+   aberto e salvar visível acima do teclado (item 15).
+9. Alternativas de 2 a 5 e modelo pronto para tipo Certo/Errado
+   (item 16).
+10. Áudio: normalização para fala com testes e texto falado nas
+    resoluções de conta (item 17).
+
+## Adendo do Matheus (uso real no celular, 17/12)
+
+Pontos levantados pelo Matheus usando o app, além do teste acima:
+
+### Alta
+
+15. **Teclado cobre o campo ao criar questão da turma (app nativo).** Ao
+    digitar enunciado/alternativas na parte de baixo da tela, o teclado
+    virtual fica por cima do que está sendo digitado — digita-se às cegas.
+    No teste web isso não aparece (não há teclado virtual); é comportamento
+    do app no celular. Correção: a tela precisa rolar para acompanhar o
+    campo focado (dimensões/altura útil com o teclado aberto) e manter o
+    botão de salvar visível acima do teclado. Atinge justamente o professor
+    montando atividade no celular, uso principal do fluxo.
+
+### Média
+
+16. **Questões com menos de 5 alternativas e tipo Certo/Errado.** A criação
+    manual exige as 5 alternativas preenchidas (confirmado no teste).
+    Bancas como a CEBRASPE cobram item de **Certo/Errado** (2 opções), e
+    prova de escola/interna costuma ter 4. Exigir 5 obriga o professor a
+    inventar alternativa lixo para publicar. Correção: permitir de 2 a 5
+    alternativas (adicionar/remover) e desenhar o modelo já pensando em
+    Certo/Errado como tipo próprio — enunciado é afirmação para julgar e,
+    no formato CEBRASPE clássico, um erro anula um acerto, então a
+    pontuação de simulado precisa conhecer o tipo. A penalidade pode vir
+    depois; o campo, não, para não migrar dado depois.
+17. **Áudio de matemática incompreensível.** No modo de áudio, a voz lendo
+    conteúdo matemático (fórmula, taxa, valor) não dá para entender — e
+    Matemática Financeira/Raciocínio Lógico são matérias de peso, com o
+    fone sendo o ponto nº 1 do MVP. É resolvível sem trocar o motor de
+    voz; o problema é o texto que a voz recebe:
+    - **Normalização para fala** antes do TTS: "×" → "vezes", "÷" →
+      "dividido por", "% a.m." → "por cento ao mês", valor em reais por
+      extenso, expoente como "ao quadrado", "art. 3º" e "Lei nº" lidos
+      corretamente. Regra determinística, com casos de teste junto aos
+      testes de conteúdo. Cuidado para não normalizar demais: sigla que
+      deve ser soletrada (BCB, CMN, CVM) não pode virar palavra inventada.
+    - **Texto falado separado do texto de tela** nas resoluções de conta:
+      narrar o raciocínio ("o juro é o capital vezes a taxa vezes o tempo")
+      em vez de soletrar a fórmula. Pode ser campo gerado junto com a
+      questão, só nas matérias de conta; fórmula muito complexa continua
+      visual, o áudio narra o caminho.
+    - **Efeito nas questões "normais": nenhum na tela** (enunciado,
+      alternativas, gabarito e explicação escrita não mudam; a conversão é
+      só na camada de áudio). Questão de texto corrido já lê bem; a
+      normalização só dispara em símbolo/número/abreviação e melhora também
+      esses trechos (valor, percentual, artigo de lei). Demonstração de
+      áudio antes/depois aprovada pelo Matheus em 17/12.
 
 ## Não testado
 
