@@ -8,8 +8,8 @@ import {
   novoPedidoDaLacuna,
   resultadoDaSessao
 } from '@estudaai/core/lacuna'
-import { Redirect, useRouter } from 'expo-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Redirect, useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Enviado, Folha } from '../componentes/GerarComIa'
 import { Icone } from '../componentes/Icone'
@@ -66,7 +66,18 @@ function Placar(): React.JSX.Element {
     if (fim.ouvir) lerAgora.current()
     return () => pararDeLer.current()
   }, [fim])
-  const escuta = useEscuta(!!fim.ouvir && voz.responderFalando && !pedido, (frases) => {
+  // outra tela por cima (refazer uma questão): para de ler e de ouvir
+  const [focada, setFocada] = useState(true)
+  useFocusEffect(
+    useCallback(() => {
+      setFocada(true)
+      return () => {
+        setFocada(false)
+        pararDeLer.current()
+      }
+    }, [])
+  )
+  const escuta = useEscuta(!!fim.ouvir && voz.responderFalando && !pedido && focada, (frases) => {
     const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
     if (!cmd) return
     setPorVoz(false)
