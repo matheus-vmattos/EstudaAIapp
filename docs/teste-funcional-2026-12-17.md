@@ -604,3 +604,29 @@ dia e nota estimada desde o primeiro dia.
   conteúdo de fundamentos precisa nascer separado (nível e linguagem)?
 - Posicionamento adaptativo: regra simples (sobe/desce) basta no MVP?
 - Onde o mapa mora na navegação sem virar a sétima aba?
+
+### Adendo — régua de domínio do posicionamento (crítica do Matheus ao protótipo)
+
+Um protótipo jogável do teste de posicionamento foi montado para o
+Matheus sentir a ideia (Matemática 9 degraus, Português 8, uma pergunta
+por degrau, botão "Não sei", mapa final sem nota). Resultado dele em
+Matemática: 8/9 degraus "dominados", potenciação em "revisar", ponto de
+partida em potenciação. A crítica dele, que muda a régua:
+
+> "Mas acertar uma questão simples não quer dizer dominar. Mais justo é
+> 1 questão simples teórica quase 'quanto é 2+2', 2 questões aplicadas
+> 'João tem 2 maçãs e Pedro também, quantas maçãs têm ambos', 2 questões
+> nível só quem conhece mesmo."
+
+Régua por degrau, então: **1 teórica + 2 aplicadas + 2 especialista**.
+Ela separa diagnósticos diferentes: acertou a teórica e errou as
+aplicadas = sabe o conceito, falta prática (remédio: treino, não aula);
+acertou aplicadas e errou especialista = pode avançar, mas o degrau não
+fecha como dominado. Para o teste não virar 45 perguntas, parada
+adaptativa dentro do degrau: errou a teórica, lacuna confirmada e desce
+sem gastar as outras; acertou teórica e aplicadas, vai às de
+especialista. Quem tem mais lacuna responde menos. Complementos
+discutidos: tempo de resposta e chute declarado contam (acerto lento ou
+chutado não fecha degrau); posicionamento é hipótese e a trilha valida —
+nó "dominado" que falha na prática reabre; domínio ao longo do tempo é
+medido pela revisão espaçada (FSRS), não pelo teste de entrada.
