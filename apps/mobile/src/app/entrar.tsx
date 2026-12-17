@@ -1,3 +1,4 @@
+import { codigoNaTela } from '@estudaai/core/turmas'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import {
@@ -15,7 +16,16 @@ import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Rotulo, Texto } from '../componentes/Texto'
-import { criarConta, entrarCom, entrarComEmail, PROVEDORES, type Provedor } from '../dados/auth'
+import {
+  criarConta,
+  entrarCom,
+  entrarComEmail,
+  jaEntrouNesteAparelho,
+  pedirNovaSenha,
+  PROVEDORES,
+  type Provedor
+} from '../dados/auth'
+import { useTurmas } from '../dados/Turmas'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 
@@ -33,6 +43,14 @@ export default function Entrar(): React.JSX.Element {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  // o convite de turma que trouxe a pessoa até aqui: vai junto no login e no
+  // link de confirmação (que pode abrir em outro navegador)
+  const { convitePendente } = useTurmas()
+  // quem já entrou por este aparelho cai em "Entrar", não em "Criar conta"
+  const [jaEntrou, setJaEntrou] = useState(false)
+  useEffect(() => {
+    void jaEntrouNesteAparelho().then(setJaEntrou)
+  }, [])
 
   // do e-mail volta para a escolha (Google ou e-mail): pelo botão do topo e
   // pelo voltar do Android, que antes fechava o app
@@ -57,7 +75,7 @@ export default function Entrar(): React.JSX.Element {
   async function social(p: Provedor): Promise<void> {
     setErro(null)
     setOcupado(true)
-    setErro(await entrarCom(p))
+    setErro(await entrarCom(p, convitePendente))
     setOcupado(false)
   }
 
@@ -66,16 +84,29 @@ export default function Entrar(): React.JSX.Element {
     setAviso(null)
     setOcupado(true)
     if (modo === 'criar') {
-      const r = await criarConta(email, senha)
+      const r = await criarConta(email, senha, convitePendente)
       setErro(r.erro)
       if (!r.erro && r.confirmarEmail)
         setAviso(
-          `Enviamos um link para ${email.trim()}. Abra o e-mail neste aparelho para continuar.`
+          `Enviamos um link para ${email.trim()}. Toque nele para confirmar a conta${convitePendente ? ' e entrar na turma' : ''}.`
         )
     } else {
       setErro(await entrarComEmail(email, senha))
     }
     setOcupado(false)
+  }
+
+  async function esqueci(): Promise<void> {
+    setErro(null)
+    setAviso(null)
+    setOcupado(true)
+    const e = await pedirNovaSenha(email)
+    setOcupado(false)
+    if (e) setErro(e)
+    else
+      setAviso(
+        `Enviamos um link para ${email.trim()}. Abra-o neste aparelho para escolher a senha nova.`
+      )
   }
 
   return (
@@ -106,6 +137,20 @@ export default function Entrar(): React.JSX.Element {
 
       <View style={{ flex: 1, minHeight: 24 }} />
 
+      {convitePendente ? (
+        <View
+          style={[
+            estilos.aviso,
+            { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo, marginBottom: 14 }
+          ]}
+        >
+          <Texto>
+            Convite para uma turma ({codigoNaTela(convitePendente)}). Entre ou crie a conta: a turma
+            abre logo depois.
+          </Texto>
+        </View>
+      ) : null}
+
       {modo === 'inicio' ? (
         <View style={{ gap: 10 }}>
           {PROVEDORES.apple ? (
@@ -116,7 +161,7 @@ export default function Entrar(): React.JSX.Element {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => setModo('criar')}
+            onPress={() => setModo(jaEntrou ? 'entrar' : 'criar')}
             style={[estilos.social, { borderColor: t.borda, backgroundColor: t.painel }]}
           >
             <Text style={[estilos.socialTexto, { color: t.texto }]}>Usar e-mail</Text>
@@ -188,6 +233,16 @@ export default function Entrar(): React.JSX.Element {
             {modo === 'criar' ? 'Já tenho conta · ' : 'Ainda não tenho conta · '}
             <Texto tom="destaque">{modo === 'criar' ? 'Entrar' : 'Criar conta'}</Texto>
           </Link>
+          {modo === 'entrar' ? (
+            <Link
+              tom="fraco"
+              aoTocar={() =>
+                emailOk ? void esqueci() : setErro('Escreva o e-mail da conta acima.')
+              }
+            >
+              Esqueci minha senha
+            </Link>
+          ) : null}
           <Link tom="fraco" aoTocar={voltar}>
             Outras formas de entrar
           </Link>

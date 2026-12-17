@@ -117,7 +117,10 @@ const inicioDoDia = (agora: Date): number => {
 }
 
 /** quantos novos já foram estudados hoje (o limite do dia conta todos) */
-export function novosEstudadosHoje(estados: Map<string, EstadoDoCartao>, agora = new Date()): number {
+export function novosEstudadosHoje(
+  estados: Map<string, EstadoDoCartao>,
+  agora = new Date()
+): number {
   const hoje = inicioDoDia(agora)
   let n = 0
   for (const e of estados.values()) if (e.primeiraRevisao && e.primeiraRevisao >= hoje) n++
@@ -225,7 +228,9 @@ export function buscarCartoes(cartoes: CartaoDoBanco[], consulta: string): Resul
   const totais = new Map<string, number>()
   for (const c of cartoes) totais.set(c.materia, (totais.get(c.materia) ?? 0) + 1)
   return {
-    materias: [...totais.entries()].filter(([m]) => casa(m)).map(([nome, total]) => ({ nome, total })),
+    materias: [...totais.entries()]
+      .filter(([m]) => casa(m))
+      .map(([nome, total]) => ({ nome, total })),
     cartoes: cartoes.filter((c) => casa([c.materia, ...c.lugar, c.frente, c.verso].join(' ')))
   }
 }
@@ -252,7 +257,9 @@ export interface Trecho {
 /** pedaços para a tela: **negrito**, ==marcado== e fórmulas já em texto */
 export function trechosParaTela(texto: string): Trecho[] {
   const plano = separarFormulas(texto)
-    .map((p) => (typeof p === 'string' ? p : p.bloco ? `\n${latexParaTexto(p.tex)}\n` : latexParaTexto(p.tex)))
+    .map((p) =>
+      typeof p === 'string' ? p : p.bloco ? `\n${latexParaTexto(p.tex)}\n` : latexParaTexto(p.tex)
+    )
     .join('')
     .replace(/[ \t]*\n[ \t]*/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -277,8 +284,9 @@ export function trechosParaTela(texto: string): Trecho[] {
 
 /** "à" sozinho a voz lê "a": a resposta da crase precisa ser dita */
 const comCrase = (s: string): string =>
-  s.replace(/(^|[^\p{L}])(às|à)(?=$|[^\p{L}])/giu, (_, antes: string, a: string) =>
-    `${antes}${a.toLowerCase() === 'às' ? 'as' : 'a'}, com crase,`
+  s.replace(
+    /(^|[^\p{L}])(às|à)(?=$|[^\p{L}])/giu,
+    (_, antes: string, a: string) => `${antes}${a.toLowerCase() === 'às' ? 'as' : 'a'}, com crase,`
   )
 
 /** o texto que a voz lê de um lado */

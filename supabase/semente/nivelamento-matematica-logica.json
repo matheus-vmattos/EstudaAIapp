@@ -10,9 +10,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Operações com frações",
       "nivel": "facil",
       "enunciado": "O resultado de 2/3 + 1/4 é",
@@ -40,18 +38,14 @@
       },
       "conceito": "Só se somam numeradores quando os denominadores são iguais. Com denominadores diferentes, troque cada fração por uma equivalente com o mesmo denominador (o mmc).",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-02",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Operações com frações",
       "nivel": "facil",
       "enunciado": "Um tanque está com 3/5 da sua capacidade ocupados. Foi usado 1/3 da água que havia no tanque. A fração da capacidade total que continua ocupada é",
@@ -79,18 +73,14 @@
       },
       "conceito": "\"Fração de uma fração\" é multiplicação: 2/3 de 3/5 é 2/3 × 3/5. Leia com atenção se a fração é do total ou do que havia.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-03",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Números decimais",
       "nivel": "facil",
       "enunciado": "O resultado de 0,3 × 0,2 é",
@@ -118,18 +108,14 @@
       },
       "conceito": "Na multiplicação de decimais, o número de casas decimais do resultado é a soma das casas decimais dos fatores.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-04",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Números decimais",
       "nivel": "facil",
       "enunciado": "O resultado de 2,5 ÷ 0,5 é",
@@ -157,18 +143,14 @@
       },
       "conceito": "Dividir por um número menor que 1 dá um resultado MAIOR que o dividendo. Para dividir decimais, multiplique dividendo e divisor pelo mesmo número até o divisor ficar inteiro.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-05",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Números decimais",
       "nivel": "facil",
       "enunciado": "Entre os números 0,5; 0,45; 0,405; 0,54 e 0,504, o MAIOR é",
@@ -196,18 +178,14 @@
       },
       "conceito": "Para comparar decimais, iguale o número de casas com zeros à direita. Ter mais algarismos depois da vírgula não faz o número ser maior.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-06",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Porcentagem",
       "nivel": "facil",
       "enunciado": "Um produto custava R$ 80,00 e teve um aumento de 15%. O novo preço é",
@@ -235,18 +213,14 @@
       },
       "conceito": "Aumentar p% é multiplicar por (1 + p/100); descontar p% é multiplicar por (1 − p/100).",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-07",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Porcentagem",
       "nivel": "facil",
       "enunciado": "O preço de um produto subiu 10% e, depois, o novo preço baixou 10%. Em relação ao preço inicial, o preço final ficou",
@@ -272,18 +246,14 @@
       },
       "conceito": "Porcentagens seguidas se multiplicam, não se somam. O desconto de 10% incide sobre um valor já aumentado, por isso não desfaz o aumento.",
       "habilidade": "identificar exceção ou pegadinha",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-08",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Razão e proporção",
       "nivel": "facil",
       "enunciado": "Em uma turma há 12 meninas e 18 meninos. A razão entre o número de meninas e o número total de alunos é",
@@ -311,18 +281,14 @@
       },
       "conceito": "Razão \"entre A e B\" é A/B, na ordem em que aparece. Confira se a comparação é com o total ou com a outra parte.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-09",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Razão e proporção",
       "nivel": "facil",
       "enunciado": "R$ 600,00 serão divididos entre Ana e Bruno na razão de 1 para 2, nessa ordem. Bruno receberá",
@@ -348,18 +314,14 @@
       },
       "conceito": "Dividir em partes proporcionais: some as partes da razão, ache quanto vale uma parte e multiplique pelas partes de cada um.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-10",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Regra de três simples",
       "nivel": "facil",
       "enunciado": "Se 3 kg de um produto custam R$ 12,60, então 5 kg do mesmo produto custam",
@@ -386,18 +348,14 @@
       },
       "conceito": "Grandezas diretamente proporcionais: se uma aumenta, a outra aumenta na mesma razão. Ache o valor de 1 unidade e multiplique.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-11",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Regra de três simples",
       "nivel": "facil",
       "enunciado": "4 máquinas iguais fazem um serviço em 15 horas. Trabalhando no mesmo ritmo, 6 dessas máquinas fariam o mesmo serviço em",
@@ -424,18 +382,14 @@
       },
       "conceito": "Em grandezas inversamente proporcionais, o produto fica constante. Antes de montar a regra de três, pergunte: se uma aumenta, a outra aumenta ou diminui?",
       "habilidade": "identificar exceção ou pegadinha",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-12",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Potenciação e radiciação",
       "nivel": "facil",
       "enunciado": "O valor de 2³ × 2² é",
@@ -463,18 +417,14 @@
       },
       "conceito": "aᵐ × aⁿ = aᵐ⁺ⁿ. Os expoentes se somam na multiplicação e se multiplicam na potência de potência: (aᵐ)ⁿ = aᵐ·ⁿ.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-13",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Potenciação e radiciação",
       "nivel": "facil",
       "enunciado": "O valor de √(16 + 9) é",
@@ -502,18 +452,14 @@
       },
       "conceito": "A raiz de uma soma NÃO é a soma das raízes: √(a + b) ≠ √a + √b. Resolva primeiro o que está dentro do radical.",
       "habilidade": "identificar exceção ou pegadinha",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-14",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Equação do 1º grau",
       "nivel": "facil",
       "enunciado": "O valor de x que satisfaz a equação 2x − 7 = 11 é",
@@ -541,18 +487,14 @@
       },
       "conceito": "Para isolar x, faça a operação inversa dos dois lados: o que subtrai passa somando, o que multiplica passa dividindo. Sempre confira substituindo.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-15",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Equação do 1º grau",
       "nivel": "facil",
       "enunciado": "A soma de um número com o seu dobro é 45. Esse número é",
@@ -580,18 +522,14 @@
       },
       "conceito": "Transforme o texto em equação antes de calcular: \"o dobro\" é 2x, \"a metade\" é x/2, \"o triplo\" é 3x.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-16",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "MMC e MDC",
       "nivel": "facil",
       "enunciado": "Dois ônibus partem juntos de um terminal às 8h. Um deles volta a partir a cada 12 minutos e o outro, a cada 18 minutos. Eles voltarão a partir juntos, pela primeira vez, às",
@@ -619,18 +557,14 @@
       },
       "conceito": "Quando a pergunta é \"quando voltam a coincidir\", use o MMC. Quando é \"dividir no maior pedaço igual possível\", use o MDC.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-17",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "MMC e MDC",
       "nivel": "facil",
       "enunciado": "Duas fitas, de 24 cm e de 36 cm, serão cortadas em pedaços todos do mesmo tamanho, o maior possível, sem sobrar nada. Cada pedaço terá",
@@ -658,18 +592,14 @@
       },
       "conceito": "MDC (maior divisor comum) resolve problemas de dividir em partes iguais do maior tamanho possível, sem sobra.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-18",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Médias",
       "nivel": "facil",
       "enunciado": "Um aluno tirou as notas 5, 6, 8 e 9. A média aritmética dessas notas é",
@@ -696,18 +626,14 @@
       },
       "conceito": "Média aritmética = soma dos valores ÷ quantidade de valores. Ela fica sempre entre o menor e o maior valor.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-19",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Médias",
       "nivel": "facil",
       "enunciado": "Em um curso, a prova 1 tem peso 1 e a prova 2 tem peso 2. Um aluno tirou 9 na prova 1 e 6 na prova 2. A média ponderada dele é",
@@ -735,18 +661,14 @@
       },
       "conceito": "Na média ponderada, cada valor pesa conforme o seu peso: soma de (valor × peso) ÷ soma dos pesos. A nota de maior peso puxa a média para perto dela.",
       "habilidade": "aplicar regra",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-20",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Unidades de medida",
       "nivel": "facil",
       "enunciado": "Uma distância de 1,5 km corresponde a",
@@ -774,18 +696,14 @@
       },
       "conceito": "Para passar de km para m, multiplique por 1.000 (desloque a vírgula 3 casas para a direita). De m para km, divida por 1.000.",
       "habilidade": "lembrar conceito",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-21",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Unidades de medida",
       "nivel": "facil",
       "enunciado": "Uma viagem durou 2,25 horas. Em minutos, essa duração é",
@@ -813,18 +731,14 @@
       },
       "conceito": "O tempo é contado de 60 em 60: 0,25 h é um quarto de hora (15 min), e não 25 min; 0,5 h é meia hora (30 min).",
       "habilidade": "identificar exceção ou pegadinha",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-22",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Expressões numéricas",
       "nivel": "facil",
       "enunciado": "O valor da expressão 10 − 2 × 3 + 4 é",
@@ -852,18 +766,14 @@
       },
       "conceito": "Ordem das operações: parênteses; potências e raízes; multiplicação e divisão; por último, soma e subtração, sempre da esquerda para a direita.",
       "habilidade": "identificar exceção ou pegadinha",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-23",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Sistema de equações do 1º grau",
       "nivel": "facil",
       "enunciado": "Em um estacionamento há 20 veículos, entre carros e motos, e um total de 70 rodas. O número de motos é",
@@ -891,18 +801,14 @@
       },
       "conceito": "Problemas com duas quantidades e dois totais viram um sistema: c + m = 20 e 4c + 2m = 70. Confira a resposta nos dois totais.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-mat-24",
       "tipo": null,
       "formato": "multipla",
       "materia": "Matemática",
-      "areas": [
-        "matematica"
-      ],
+      "areas": ["matematica"],
       "assunto": "Sistema de equações do 1º grau",
       "nivel": "facil",
       "enunciado": "Duas camisetas e uma calça custam juntas R$ 150,00. Uma camiseta e uma calça custam juntas R$ 110,00. O preço de uma camiseta é",
@@ -929,18 +835,14 @@
       },
       "conceito": "Compare as duas situações: o que muda de uma para a outra explica a diferença de preço. Subtrair uma equação da outra elimina uma incógnita.",
       "habilidade": "interpretar texto",
-      "fontes": [
-        "Contas conferidas em Python (supabase/semente/nivelamento.py)"
-      ]
+      "fontes": ["Contas conferidas em Python (supabase/semente/nivelamento.py)"]
     },
     {
       "chave": "nivelamento-log-01",
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Conectivos e valor lógico",
       "nivel": "facil",
       "enunciado": "Assinale a única proposição VERDADEIRA.",
@@ -977,9 +879,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Conectivos e valor lógico",
       "nivel": "facil",
       "enunciado": "Sabe-se que a proposição P é falsa e a proposição Q é verdadeira. Entre as proposições abaixo, a única FALSA é",
@@ -1016,9 +916,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Negação de proposições compostas",
       "nivel": "facil",
       "enunciado": "A negação da proposição \"Ana estuda e Bruno trabalha\" é",
@@ -1055,9 +953,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Negação de proposições compostas",
       "nivel": "facil",
       "enunciado": "A negação da proposição \"Chove ou faz frio\" é",
@@ -1094,9 +990,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Negação de quantificadores",
       "nivel": "facil",
       "enunciado": "A negação da afirmação \"Todos os alunos passaram na prova\" é",
@@ -1133,9 +1027,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Negação de quantificadores",
       "nivel": "facil",
       "enunciado": "A negação da afirmação \"Algum cliente reclamou do atendimento\" é",
@@ -1172,9 +1064,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Condicional (se... então)",
       "nivel": "facil",
       "enunciado": "Considere a afirmação: \"Se chover, então a rua fica molhada\". Ela é FALSA na situação em que",
@@ -1210,9 +1100,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Condicional (se... então)",
       "nivel": "facil",
       "enunciado": "Uma proposição logicamente equivalente a \"Se estudo, então passo\" é",
@@ -1249,9 +1137,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Sequências numéricas",
       "nivel": "facil",
       "enunciado": "Na sequência 2, 5, 11, 23, 47, ..., o próximo termo é",
@@ -1288,9 +1174,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Sequências numéricas",
       "nivel": "facil",
       "enunciado": "Na sequência 1, 1, 2, 3, 5, 8, ..., o próximo termo é",
@@ -1326,9 +1210,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Sequências de letras",
       "nivel": "facil",
       "enunciado": "Na sequência de letras A, C, F, J, O, ..., considerando o alfabeto de 26 letras, a próxima letra é",
@@ -1363,9 +1245,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Calendário e restos",
       "nivel": "facil",
       "enunciado": "Hoje é terça-feira. Daqui a 100 dias será",
@@ -1402,9 +1282,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Princípio da contagem",
       "nivel": "facil",
       "enunciado": "Uma pessoa tem 3 camisas e 4 calças, todas diferentes. O número de trajes diferentes (uma camisa e uma calça) que ela pode montar é",
@@ -1440,9 +1318,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Princípio da contagem",
       "nivel": "facil",
       "enunciado": "Quantas senhas de 3 algarismos DISTINTOS podem ser formadas usando apenas os algarismos 1, 2, 3, 4 e 5?",
@@ -1478,9 +1354,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Conjuntos",
       "nivel": "facil",
       "enunciado": "Em uma turma de 40 alunos, 25 gostam de futebol e 20 gostam de vôlei. Todos gostam de pelo menos um dos dois esportes. O número de alunos que gostam dos dois é",
@@ -1516,9 +1390,7 @@
       "tipo": null,
       "formato": "multipla",
       "materia": "Raciocínio Lógico",
-      "areas": [
-        "logica"
-      ],
+      "areas": ["logica"],
       "assunto": "Ordenação",
       "nivel": "facil",
       "enunciado": "Pedro é mais alto que João. João é mais alto que Luís. Marcos é mais baixo que Luís. O segundo mais baixo dos quatro é",

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { AuthError } from '@supabase/supabase-js'
 import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
@@ -14,15 +15,27 @@ export type Provedor = keyof typeof PROVEDORES
 // na web, fecha a janela do login quando ela volta para o app
 WebBrowser.maybeCompleteAuthSession()
 
-/** para onde o Supabase manda de volta (precisa estar na lista de URLs do projeto) */
-export function enderecoDeVolta(): string {
+/** para onde o Supabase manda de volta (precisa estar na lista de URLs do
+ *  projeto). Com um convite de turma esperando, o código vai junto: o link de
+ *  confirmação pode abrir em outro navegador, sem o convite guardado. */
+export function enderecoDeVolta(convite?: string | null, recuperar = false): string {
+  const p = [
+    ...(convite ? [`codigo=${encodeURIComponent(convite)}`] : []),
+    ...(recuperar ? ['recuperar=1'] : [])
+  ]
+  const resto = p.length ? `?${p.join('&')}` : ''
   // na web, o site pode morar numa subpasta (github.io/EstudaAIapp)
   if (Platform.OS === 'web') {
     const base = Constants.expoConfig?.experiments?.baseUrl ?? ''
-    return `${window.location.origin}${base}/entrar`
+    return `${window.location.origin}${base}/entrar${resto}`
   }
-  return Linking.createURL('/entrar')
+  return Linking.createURL('/entrar') + resto
 }
+
+/** voltou pelo link de "Esqueci minha senha"? (o aviso do supabase-js pode
+ *  sair antes de o app escutar; a marca no endereço não se perde) */
+export const ehLinkDeNovaSenha = (url: string | null | undefined): boolean =>
+  !!url && /[?&]recuperar=1\b/.test(url)
 
 const MENSAGENS: Record<string, string> = {
   invalid_credentials: 'E-mail ou senha errados.',
@@ -62,8 +75,11 @@ export async function tratarLinkDeVolta(url: string): Promise<string | null> {
 /** Login social. Na web, a página vai e volta; no celular, abre a tela do
  *  provedor e volta pelo esquema estudaai://. Quando a Apple for ligada, no iOS
  *  o ideal é o login nativo (expo-apple-authentication + signInWithIdToken). */
-export async function entrarCom(provedor: Provedor): Promise<string | null> {
-  const redirectTo = enderecoDeVolta()
+export async function entrarCom(
+  provedor: Provedor,
+  convite?: string | null
+): Promise<string | null> {
+  const redirectTo = enderecoDeVolta(convite)
   if (Platform.OS === 'web') {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: provedor,
@@ -82,12 +98,13 @@ export async function entrarCom(provedor: Provedor): Promise<string | null> {
 
 export async function criarConta(
   email: string,
-  senha: string
+  senha: string,
+  convite?: string | null
 ): Promise<{ erro: string | null; confirmarEmail: boolean }> {
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password: senha,
-    options: { emailRedirectTo: enderecoDeVolta() }
+    options: { emailRedirectTo: enderecoDeVolta(convite) }
   })
   if (error) return { erro: mensagemDeErro(error), confirmarEmail: false }
   return { erro: null, confirmarEmail: !data.session }
@@ -96,4 +113,33 @@ export async function criarConta(
 export async function entrarComEmail(email: string, senha: string): Promise<string | null> {
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha })
   return error ? mensagemDeErro(error) : null
+}
+
+/** "Esqueci minha senha": manda o link; ao voltar por ele, o app pede a nova */
+export async function pedirNovaSenha(email: string): Promise<string | null> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: enderecoDeVolta(null, true)
+  })
+  return error ? mensagemDeErro(error) : null
+}
+
+export async function trocarSenha(senha: string): Promise<string | null> {
+  const { error } = await supabase.auth.updateUser({ password: senha })
+  return error ? mensagemDeErro(error) : null
+}
+
+const CHAVE_JA_ENTROU = 'ja-entrou-neste-aparelho'
+
+/** marca que alguém já entrou por este aparelho: o e-mail abre em "Entrar",
+ *  não em "Criar conta" */
+export function marcarQueEntrou(): void {
+  void AsyncStorage.setItem(CHAVE_JA_ENTROU, '1').catch(() => undefined)
+}
+
+export async function jaEntrouNesteAparelho(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(CHAVE_JA_ENTROU)) === '1'
+  } catch {
+    return false
+  }
 }

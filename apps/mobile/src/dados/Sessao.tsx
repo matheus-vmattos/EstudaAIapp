@@ -6,7 +6,7 @@ import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import * as Linking from 'expo-linking'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Platform } from 'react-native'
-import { tratarLinkDeVolta } from './auth'
+import { ehLinkDeNovaSenha, marcarQueEntrou, tratarLinkDeVolta } from './auth'
 import { marcarComConta, supabase } from './supabase'
 
 /** linha de public.objetivos */
@@ -33,6 +33,9 @@ interface ValorDaSessao {
   erro: string | null
   recarregar: () => Promise<void>
   sair: () => Promise<void>
+  /** voltou pelo link de "Esqueci minha senha": falta escolher a nova */
+  novaSenha: boolean
+  fecharNovaSenha: () => void
 }
 
 const Contexto = createContext<ValorDaSessao | null>(null)
@@ -62,15 +65,22 @@ async function sessaoGuardada(): Promise<Session | null> {
   }
 }
 
+// na web, o endereço da abertura, lido antes de o roteador ou o supabase-js
+// mexerem nele
+const ABRIU_PARA_NOVA_SENHA =
+  Platform.OS === 'web' && typeof window !== 'undefined' && ehLinkDeNovaSenha(window.location.href)
+
 export function SessaoProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [sessao, guardarSessao] = useState<Session | null | undefined>(undefined)
   // o aviso ao cliente vem antes do estado: nenhum pedido sai entre os dois
   const setSessao = useCallback((s: Session | null) => {
     marcarComConta(!!s)
+    if (s) marcarQueEntrou()
     guardarSessao(s)
   }, [])
   const [objetivo, setObjetivo] = useState<Objetivo | null | undefined>(undefined)
   const [erro, setErro] = useState<string | null>(null)
+  const [novaSenha, setNovaSenha] = useState(ABRIU_PARA_NOVA_SENHA)
   const url = Linking.useLinkingURL()
   const usuario = sessao?.user.id
 
@@ -88,6 +98,8 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
     const { data } = supabase.auth.onAuthStateChange((evento, s) => {
       // a primeira já veio do getSession acima (e, sem internet, viria vazia)
       if (evento !== 'INITIAL_SESSION') setSessao(s)
+      if (evento === 'PASSWORD_RECOVERY') setNovaSenha(true)
+      if (evento === 'SIGNED_OUT') setNovaSenha(false)
     })
     return () => data.subscription.unsubscribe()
   }, [setSessao])
@@ -95,7 +107,10 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
   // no celular, o link de confirmação do e-mail abre o app com ?code=
   // (na web o supabase-js já faz isso sozinho)
   useEffect(() => {
-    if (Platform.OS !== 'web' && url?.includes('code=')) void tratarLinkDeVolta(url)
+    if (Platform.OS !== 'web' && url?.includes('code=')) {
+      if (ehLinkDeNovaSenha(url)) setNovaSenha(true)
+      void tratarLinkDeVolta(url)
+    }
   }, [url])
 
   const recarregar = useCallback(async () => {
@@ -162,7 +177,9 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
     objetivo: objetivo ?? null,
     erro,
     recarregar,
-    sair
+    sair,
+    novaSenha,
+    fecharNovaSenha: () => setNovaSenha(false)
   }
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
 }

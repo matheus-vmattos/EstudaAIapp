@@ -1,6 +1,14 @@
 import { StatusBar } from 'expo-status-bar'
-import type { ReactNode } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, type ReactNode } from 'react'
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTema } from '../tema/TemaProvider'
 import { Fundo } from './Fundo'
@@ -18,6 +26,25 @@ export function Tela({
   abas?: boolean
 }): React.JSX.Element {
   const { t } = useTema()
+  const rolagem = useRef<React.ComponentRef<typeof ScrollView>>(null)
+  const topo = useRef(0)
+  // no Android (de borda a borda) a tela não encolhe com o teclado: o campo
+  // de baixo ficava atrás dele e se digitava às cegas. O espaço do teclado
+  // sai da rolagem (KeyboardAvoidingView) e ela sobe até o campo em foco.
+  // No iPhone, a própria rolagem cuida (automaticallyAdjustKeyboardInsets).
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !rolar) return
+    const s = Keyboard.addListener('keyboardDidShow', (e) => {
+      const campo = TextInput.State.currentlyFocusedInput()
+      if (!campo) return
+      campo.measureInWindow((_x, y, _l, altura) => {
+        const limite = e.endCoordinates.screenY - 24
+        if (y + altura > limite)
+          rolagem.current?.scrollTo({ y: topo.current + (y + altura - limite), animated: true })
+      })
+    })
+    return () => s.remove()
+  }, [rolar])
   const corpo = <View style={[estilos.coluna, !abas && estilos.semAbas]}>{children}</View>
   return (
     <View style={[estilos.raiz, { backgroundColor: t.fundo }]}>
@@ -25,9 +52,23 @@ export function Tela({
       <Fundo />
       <SafeAreaView style={estilos.raiz} edges={abas ? ['top', 'left', 'right'] : undefined}>
         {rolar ? (
-          <ScrollView contentContainerStyle={estilos.rolagem} keyboardShouldPersistTaps="handled">
-            {corpo}
-          </ScrollView>
+          <KeyboardAvoidingView
+            style={estilos.raiz}
+            behavior={Platform.OS === 'android' ? 'padding' : undefined}
+          >
+            <ScrollView
+              ref={rolagem}
+              contentContainerStyle={estilos.rolagem}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              scrollEventThrottle={100}
+              onScroll={(e) => {
+                topo.current = e.nativeEvent.contentOffset.y
+              }}
+            >
+              {corpo}
+            </ScrollView>
+          </KeyboardAvoidingView>
         ) : (
           corpo
         )}

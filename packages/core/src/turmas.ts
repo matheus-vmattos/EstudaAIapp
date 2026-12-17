@@ -76,6 +76,8 @@ export interface LinhaDoRanking {
   posicao: number | null
   apelido: string
   pct: number | null
+  /** quantas questões a % cobre (todas as atividades entregues) */
+  questoes?: number
   eu: boolean
 }
 
@@ -92,6 +94,17 @@ export function codigoDoTexto(texto: string): string | null {
   const doLink = /[?&]codigo=([A-Za-z0-9-]+)/.exec(t)
   const bruto = (doLink ? doLink[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, '')
   return LETRAS_DO_CODIGO.test(bruto) ? bruto : null
+}
+
+/** "1 cartão", "3 cartões" */
+export const quantosCartoes = (n: number): string => (n === 1 ? '1 cartão' : `${n} cartões`)
+export const quantasQuestoes = (n: number): string => (n === 1 ? '1 questão' : `${n} questões`)
+
+/** "do professor" quando o banco não tem o nome (ele manda "o professor");
+ *  "de Ana" com nome: "do Ana"/"do o professor" saíam errados */
+export function doProfessor(nome?: string | null): string {
+  const n = nome?.trim()
+  return !n || /^o professor$/i.test(n) ? 'do professor' : `de ${n}`
 }
 
 export const SITE = 'https://matheus-vmattos.github.io/EstudaAIapp'

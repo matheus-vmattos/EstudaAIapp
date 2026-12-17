@@ -46,11 +46,50 @@
         height: 100%;
         flex: 1;
       }
+      /* enquanto o app baixa: o ícone e um anel girando, para não parecer
+         travado em rede lenta (o app tira quando as fontes chegam) */
+      #carregando {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        pointer-events: none;
+      }
+      #carregando img {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+      }
+      #carregando i {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 3px solid rgba(127, 127, 127, 0.25);
+        border-top-color: #77540f;
+        animation: girar 0.9s linear infinite;
+      }
+      @media (prefers-color-scheme: dark) {
+        #carregando i {
+          border-top-color: #3fe0f5;
+        }
+      }
+      @keyframes girar {
+        to {
+          transform: rotate(360deg);
+        }
+      }
     </style>
   </head>
 
   <body>
     <noscript>O EstudaAI precisa de JavaScript ligado.</noscript>
     <div id="root"></div>
+    <div id="carregando" role="progressbar" aria-label="Carregando o EstudaAI">
+      <img src="%BASE_URL%/icone-192.png" alt="" />
+      <i></i>
+    </div>
   </body>
 </html>

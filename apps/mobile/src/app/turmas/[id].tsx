@@ -1,8 +1,11 @@
 import {
   codigoNaTela,
   desempenhoDosAlunos,
+  doProfessor,
   linkDoConvite,
   mensagemDoConvite,
+  quantasQuestoes,
+  quantosCartoes,
   resumoDaAtividade,
   situacaoDoAluno,
   textoDaMaisErrada,
@@ -27,6 +30,7 @@ import {
   apagarAtividade,
   lerTurmaDoAluno,
   lerTurmaDoProfessor,
+  turmaMudou,
   tirarAluno,
   useTurmas,
   type TurmaDoAluno,
@@ -109,6 +113,7 @@ function DoProfessor({
   const [armado, confirmar] = useConfirmar()
 
   const carregar = useCallback(() => {
+    if (turmaMudou(turma.id)) setDados(null)
     void lerTurmaDoProfessor(turma.id).then((d) => {
       setFalhou(!d)
       if (d) setDados(d)
@@ -322,7 +327,7 @@ function DoProfessor({
                     <View>
                       <Texto style={{ fontSize: 16 }}>{a.nome}</Texto>
                       <Texto tom="fraco" style={{ fontSize: 13 }}>
-                        {a.questoes.length} questões
+                        {quantasQuestoes(a.questoes.length)}
                         {a.prazo
                           ? ` · até ${new Date(`${a.prazo}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}`
                           : ''}
@@ -479,7 +484,7 @@ function DoProfessor({
                     <Linha
                       key={g.id}
                       titulo={g.nome}
-                      sub={`${g.cartoes.length} cartões · de ${nomeDe(g.autor_id)} · ${
+                      sub={`${quantosCartoes(g.cartoes.length)} · de ${nomeDe(g.autor_id)} · ${
                         g.para_id ? `só para ${nomeDe(g.para_id)}` : 'para a turma'
                       }`}
                       direita={
@@ -545,6 +550,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
 
   const carregar = useCallback(() => {
     recarregar()
+    if (turmaMudou(turma.id)) setDados(null)
     void lerTurmaDoAluno(turma.id).then((d) => {
       setFalhou(!d)
       if (d) setDados(d)
@@ -571,7 +577,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
     <Tela abas={false}>
       <Topo titulo={turma.nome} />
       <Texto tom="fraco" style={{ fontSize: 13, marginTop: -8 }}>
-        do {turma.professor ?? 'professor'} · você aparece como {turma.apelido}
+        {doProfessor(turma.professor)} · você aparece como {turma.apelido}
       </Texto>
       {!dados ? (
         falhou ? (
@@ -593,7 +599,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
                 <View>
                   <Texto style={{ fontSize: 16 }}>{a.nome}</Texto>
                   <Texto tom="fraco" style={{ fontSize: 13 }}>
-                    {a.total} questões
+                    {quantasQuestoes(a.total)}
                     {a.prazo
                       ? ` · até ${new Date(`${a.prazo}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}`
                       : ''}
@@ -636,7 +642,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
           {dados.ranking.length ? (
             <>
               <Rotulo tom="fraco" style={{ fontSize: 12 }}>
-                Ranking · {turma.professor ?? 'o professor'} liberou
+                Ranking · todas as atividades
               </Rotulo>
               <Painel style={{ gap: 4, padding: 8 }}>
                 {dados.ranking.map((r) => (
@@ -655,10 +661,17 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
                       {r.posicao ?? '–'}
                     </Numero>
                     <Inicial nome={r.apelido} />
-                    <Texto style={{ flex: 1, fontSize: 15 }}>
-                      {r.apelido}
-                      {r.eu ? ' (você)' : ''}
-                    </Texto>
+                    <View style={{ flex: 1 }}>
+                      <Texto style={{ fontSize: 15 }}>
+                        {r.apelido}
+                        {r.eu ? ' (você)' : ''}
+                      </Texto>
+                      {r.pct !== null && r.questoes ? (
+                        <Texto tom="fraco" style={{ fontSize: 12 }}>
+                          em {quantasQuestoes(r.questoes)}
+                        </Texto>
+                      ) : null}
+                    </View>
                     <Numero
                       tom={
                         r.pct === null
@@ -688,7 +701,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
                 <Linha
                   key={g.id}
                   titulo={g.nome}
-                  sub={`${g.cartoes.length} cartões · ${
+                  sub={`${quantosCartoes(g.cartoes.length)} · ${
                     g.autor_id === sessao?.user.id
                       ? 'seus'
                       : `de ${autores.get(`${turma.id}:${g.autor_id}`) ?? turma.professor ?? 'alguém'}`

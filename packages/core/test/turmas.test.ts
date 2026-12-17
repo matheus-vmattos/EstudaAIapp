@@ -8,6 +8,9 @@ import {
   codigoDoTexto,
   codigoNaTela,
   desempenhoDosAlunos,
+  doProfessor,
+  quantasQuestoes,
+  quantosCartoes,
   lerAtividadeDaIa,
   linkDoConvite,
   pedidoDeAtividade,
@@ -250,5 +253,20 @@ describe('cartões da turma', () => {
       ],
       fora: 1
     })
+  })
+})
+
+describe('textos da turma', () => {
+  it('nome do professor sem "do o professor"', () => {
+    expect(doProfessor('o professor')).toBe('do professor')
+    expect(doProfessor(null)).toBe('do professor')
+    expect(doProfessor('  ')).toBe('do professor')
+    expect(doProfessor('Ana Lima')).toBe('de Ana Lima')
+  })
+  it('singular e plural', () => {
+    expect(quantosCartoes(1)).toBe('1 cartão')
+    expect(quantosCartoes(3)).toBe('3 cartões')
+    expect(quantasQuestoes(1)).toBe('1 questão')
+    expect(quantasQuestoes(0)).toBe('0 questões')
   })
 })
