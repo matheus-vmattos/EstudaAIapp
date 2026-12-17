@@ -41,8 +41,16 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "O EstudaAI usa o microfone só quando você toca em Gravar, para guardar a sua explicação na anotação.",
+          "microphonePermission": "O EstudaAI usa o microfone quando você toca em Gravar (anotações) ou liga Responder falando (questões). Nada é gravado sem você pedir.",
           "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "O EstudaAI usa o microfone quando você toca em Gravar (anotações) ou liga Responder falando (questões). Nada é gravado sem você pedir.",
+          "speechRecognitionPermission": "Com Responder falando ligado, o reconhecimento de voz do aparelho entende “repetir”, a letra e os outros comandos.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.as"]
         }
       ]
     ],

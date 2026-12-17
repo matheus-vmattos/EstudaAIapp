@@ -1,0 +1,127 @@
+/** Responder falando: o que a pessoa disse vira um comando, ou nada.
+ *
+ *  Vocabulário fechado e frase curta: "repetir", a letra ("D", "letra D",
+ *  "alternativa D"), "desfazer", "conferir", "próxima", "pausar",
+ *  "continuar". Qualquer outra coisa (conversa no ônibus, o eco da própria
+ *  voz do app) não vira nada: o app nunca marca o que a pessoa não disse.
+ *
+ *  Eco: o microfone fica aberto enquanto a voz lê. O que foi ouvido e está
+ *  dentro do trecho que a voz lê agora é descartado, e a letra que a voz está
+ *  lendo naquele instante também ("Alternativa B…" não marca a B). */
+
+export type ComandoDeVoz =
+  | { tipo: 'repetir' }
+  | { tipo: 'letra'; letra: string }
+  /** dois candidatos (ex.: "bê" e "dê"): pergunta antes de marcar */
+  | { tipo: 'duvida'; letras: [string, string]; ouvido: string }
+  | { tipo: 'desfazer' }
+  | { tipo: 'conferir' }
+  | { tipo: 'proxima' }
+  | { tipo: 'pausar' }
+  | { tipo: 'continuar' }
+
+export interface ContextoDaVoz {
+  /** as letras da questão (A a E, ou menos) */
+  letras: readonly string[]
+  /** o que a voz do app leu nos últimos segundos e lê agora: o reconhecedor
+   *  entrega o texto com atraso, quando a voz já pode estar no trecho seguinte */
+  lendoAgora?: string
+  /** as letras das alternativas lidas nesses segundos */
+  letrasLidas?: readonly string[]
+}
+
+/** frase longa é conversa ou eco, não comando */
+const MAX_PALAVRAS = 4
+
+export const normalizarFala = (s: string): string =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const PALAVRAS: [Exclude<ComandoDeVoz['tipo'], 'letra' | 'duvida'>, RegExp][] = [
+  ['repetir', /\b(repet\w*|repita|de novo|outra vez|le de novo)\b/],
+  ['desfazer', /\b(desfaz\w*|cancel\w*|apaga)\b/],
+  ['conferir', /\b(confer\w*|confere|corrig\w*|corrige)\b/],
+  ['proxima', /\b(proxim[ao]|seguinte|avanc\w*)\b/],
+  ['pausar', /\b(pausa\w*|parar|espera)\b/],
+  ['continuar', /\b(continu\w*|segue|seguir|volta a ler)\b/]
+]
+
+// como o reconhecedor escreve cada letra dita sozinha
+const NOME_DA_LETRA: Record<string, string> = {
+  a: 'A',
+  ah: 'A',
+  b: 'B',
+  be: 'B',
+  c: 'C',
+  ce: 'C',
+  se: 'C',
+  d: 'D',
+  de: 'D',
+  e: 'E',
+  eh: 'E'
+}
+
+/** a letra de uma frase: "opção d", "resposta d" (explícita: a voz do app
+ *  não diz isso), "letra d" e "alternativa d" (a voz diz "Letra D.": contam
+ *  como a letra sozinha) ou a letra sozinha ("d", "dê") */
+function letraDe(frase: string): { letra: string; explicita: boolean } | null {
+  const ex = /\b(letra|alternativa|opcao|resposta)\s+([a-z]{1,2})\b/.exec(frase)
+  if (ex) {
+    const l = NOME_DA_LETRA[ex[2]]
+    return l ? { letra: l, explicita: ex[1] === 'opcao' || ex[1] === 'resposta' } : null
+  }
+  const so = NOME_DA_LETRA[frase]
+  return so ? { letra: so, explicita: false } : null
+}
+
+/** De uma ou mais transcrições (a melhor primeiro), o comando, ou null. */
+export function entenderComando(
+  transcricoes: readonly string[],
+  ctx: ContextoDaVoz
+): ComandoDeVoz | null {
+  const frases = transcricoes.map(normalizarFala).filter(Boolean)
+  const primeira = frases[0]
+  if (!primeira || primeira.split(' ').length > MAX_PALAVRAS) return null
+  // eco: o que a voz do app está dizendo agora
+  const lendo = ctx.lendoAgora ? ` ${normalizarFala(ctx.lendoAgora)} ` : ''
+  if (lendo && lendo.includes(` ${primeira} `)) return null
+
+  const letra = letraDe(primeira)
+  if (letra) {
+    if (!ctx.letras.includes(letra.letra)) return null
+    // a letra que a voz acabou de anunciar ("Letra D.") é a própria voz;
+    // "opção D" a voz não diz, então vale
+    if (!letra.explicita && ctx.letrasLidas?.includes(letra.letra)) return null
+    if (!letra.explicita) {
+      // as outras transcrições apontam outra letra: pergunta
+      const outra = frases
+        .slice(1)
+        .map((f) => letraDe(f)?.letra)
+        .find((l) => l && l !== letra.letra && ctx.letras.includes(l))
+      if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: primeira }
+    }
+    return { tipo: 'letra', letra: letra.letra }
+  }
+  for (const [tipo, re] of PALAVRAS) if (re.test(primeira)) return { tipo }
+  return null
+}
+
+/** palavras que ajudam o reconhecedor (iOS e Android usam como dica) */
+export const VOCABULARIO_DA_VOZ = [
+  'repetir',
+  'letra A',
+  'letra B',
+  'letra C',
+  'letra D',
+  'letra E',
+  'desfazer',
+  'conferir',
+  'próxima',
+  'pausar',
+  'continuar'
+]

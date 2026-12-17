@@ -1,3 +1,4 @@
+import { entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
 import { falasDaQuestao, falasDaResolucao } from '@estudaai/core/falar'
 import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -14,6 +15,7 @@ import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
 import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
+import { mudarPreferenciaDeVoz, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
 import { useLeitor } from '../dados/voz'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
@@ -30,7 +32,15 @@ const velocidadeEscrita = (v: number): string => `${String(v).replace('.', ',')}
 
 /** Questão, uma por tela, com o fone: a voz lê o enunciado e cada
  *  alternativa, destacando o que está lendo; depois de conferir, lê a
- *  resolução. Responde tocando, como sempre. */
+ *  resolução. Responde tocando ou, com "Responder falando" ligado
+ *  (opcional), falando: "repetir" a qualquer hora, a letra no meio da
+ *  leitura, "conferir", "próxima", "pausar". */
+
+type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: [string, string] }
+
+/** quanto tempo o que a voz leu ainda conta como eco: o reconhecedor
+ *  entrega o texto com atraso */
+const ECO_MS = 4000
 export default function Estudar(): React.JSX.Element {
   const { sessao } = useEstudo()
   if (!sessao?.questoes.length) return <Redirect href="/" />
@@ -45,6 +55,10 @@ function Sessao(): React.JSX.Element {
   const { sessao, responder, terminar: terminarSessao } = useEstudo()
   const questoes = sessao!.questoes
   const leitor = useLeitor()
+  const voz = usePreferenciasDeVoz()
+  const [avisoDeVoz, setAvisoDeVoz] = useState<AvisoDeVoz | null>(null)
+  const conferirEm = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [ativo, setAtivo] = useState(true)
   const [i, setI] = useState(0)
   const [marcadas, setMarcadas] = useState<(string | null)[]>(() => questoes.map(() => null))
   const [conferidas, setConferidas] = useState<boolean[]>(() => questoes.map(() => false))
@@ -109,6 +123,66 @@ function Sessao(): React.JSX.Element {
     rolagem.current?.scrollTo({ y: Math.max(0, y + a.h - v.altura + 16), animated: true })
   }, [lida, primeiraAlternativa])
 
+  // o que a voz leu nos últimos segundos (para não ouvir a si mesma). A
+  // letra é anunciada no começo da alternativa ("Letra B."): o eco dela vale
+  // a partir de quando começou, não até o fim do texto da alternativa.
+  const recentes = useRef<{ texto: string; letra: string | null; ate: number; letraAte: number }[]>(
+    []
+  )
+  useEffect(() => {
+    const agora = Date.now()
+    for (const r of recentes.current) if (r.ate === Infinity) r.ate = agora
+    if (leitor.falando) {
+      const k = leitor.atual - primeiraAlternativa
+      recentes.current.push({
+        texto: falas[leitor.atual] ?? '',
+        letra: lendo === 'questao' && k >= 0 ? (q.alternativas[k]?.letra ?? null) : null,
+        ate: Infinity,
+        letraAte: agora + ECO_MS
+      })
+    }
+    recentes.current = recentes.current.filter((r) => r.ate > agora - ECO_MS)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leitor.falando, leitor.atual, lendo, i])
+
+  // a escuta: só com o fone ligado, na questão, com o app aberto
+  useEffect(() => {
+    const s = AppState.addEventListener('change', (e) => setAtivo(e === 'active'))
+    return () => s.remove()
+  }, [])
+  const escuta = useEscuta(
+    ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
+    (frases) => {
+      const agora = Date.now()
+      const rec = recentes.current.filter((r) => r.ate > agora - ECO_MS)
+      const cmd = entenderComando(frases, {
+        letras: q.alternativas.map((a) => a.letra),
+        lendoAgora: rec.map((r) => r.texto).join(' '),
+        letrasLidas: rec
+          .filter((r) => r.letraAte > agora)
+          .map((r) => r.letra)
+          .filter((l): l is string => !!l)
+      })
+      if (cmd) executarComando(cmd)
+    }
+  )
+  const cancelarConferir = (): void => {
+    if (conferirEm.current) clearTimeout(conferirEm.current)
+    conferirEm.current = null
+  }
+  // o aviso de "repetir" e "pausado" some sozinho
+  useEffect(() => {
+    if (avisoDeVoz?.tipo !== 'info') return
+    const id = setTimeout(() => setAvisoDeVoz(null), 2500)
+    return () => clearTimeout(id)
+  }, [avisoDeVoz])
+  // nova questão: nada pendente da anterior
+  useEffect(() => {
+    cancelarConferir()
+    setAvisoDeVoz(null)
+  }, [i])
+  useEffect(() => cancelarConferir, [])
+
   useEffect(() => {
     if (parado) return
     const id = setInterval(() => setAgora(Date.now()), 1000)
@@ -168,6 +242,86 @@ function Sessao(): React.JSX.Element {
       setLendo('resolucao')
       leitor.falar(falasDaResolucao(q, marcada))
     }
+  }
+
+  // o conferir de daqui a 2 s usa a letra marcada até lá
+  const conferirAgora = useRef(conferir)
+  conferirAgora.current = conferir
+
+  const marcar = (letra: string): void => setMarcadas((m) => m.map((x, j) => (j === i ? letra : x)))
+
+  function executarComando(cmd: ComandoDeVoz): void {
+    switch (cmd.tipo) {
+      case 'repetir':
+        cancelarConferir()
+        if (conferida && lendo === 'resolucao') leitor.falar(falasDaResolucao(q, marcada))
+        else {
+          setLendo('questao')
+          leitor.falar(falasQ)
+        }
+        setAvisoDeVoz({ texto: 'Você disse “repetir” · lendo do começo', tipo: 'info' })
+        return
+      case 'letra':
+        if (conferida) {
+          setAvisoDeVoz({ texto: 'Esta já foi conferida · diga “próxima”', tipo: 'info' })
+          return
+        }
+        cancelarConferir()
+        leitor.parar()
+        marcar(cmd.letra)
+        if (emProva) {
+          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · marcada`, tipo: 'info' })
+        } else if (voz.conferirSozinho) {
+          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · confere em 2 s`, tipo: 'marcou' })
+          conferirEm.current = setTimeout(() => {
+            conferirEm.current = null
+            setAvisoDeVoz(null)
+            conferirAgora.current()
+          }, 2000)
+        } else {
+          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · diga “conferir”`, tipo: 'marcou' })
+        }
+        return
+      case 'duvida':
+        if (conferida) return
+        setAvisoDeVoz({
+          texto: `Ouvi “${cmd.ouvido}”. Foi ${cmd.letras[0]} ou ${cmd.letras[1]}?`,
+          tipo: 'duvida',
+          letras: cmd.letras
+        })
+        return
+      case 'desfazer':
+        if (conferida) return
+        cancelarConferir()
+        setMarcadas((m) => m.map((x, j) => (j === i ? null : x)))
+        setAvisoDeVoz({ texto: 'Desfeito', tipo: 'info' })
+        leitor.continuar()
+        return
+      case 'conferir':
+        cancelarConferir()
+        setAvisoDeVoz(null)
+        if (!emProva) conferir()
+        return
+      case 'proxima':
+        cancelarConferir()
+        ir(i + 1)
+        return
+      case 'pausar':
+        leitor.parar()
+        setAvisoDeVoz({ texto: 'Pausado · diga “continuar”', tipo: 'info' })
+        return
+      case 'continuar':
+        leitor.continuar()
+        setAvisoDeVoz(null)
+    }
+  }
+
+  // escolheu tocando (no aviso de dúvida ou no de confirmar)
+  const escolherNoAviso = (letra: string): void => {
+    cancelarConferir()
+    leitor.parar()
+    marcar(letra)
+    setAvisoDeVoz(null)
   }
 
   const entregar = (): void => {
@@ -385,7 +539,11 @@ function Sessao(): React.JSX.Element {
                     aria-checked={minha}
                     accessibilityLabel={`Alternativa ${a.letra}: ${a.texto}`}
                     disabled={conferida}
-                    onPress={() => setMarcadas((m) => m.map((x, j) => (j === i ? a.letra : x)))}
+                    onPress={() => {
+                      cancelarConferir()
+                      if (avisoDeVoz?.tipo !== 'info') setAvisoDeVoz(null)
+                      marcar(a.letra)
+                    }}
                     style={[
                       estilos.alternativa,
                       {
@@ -468,55 +626,130 @@ function Sessao(): React.JSX.Element {
           {ouvindo ? (
             <View style={[estilos.coluna, { paddingBottom: 10 }]}>
               <View
-                style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}
+                style={[
+                  estilos.cartaoDoPlayer,
+                  { borderColor: t.bordaForte, backgroundColor: t.folha }
+                ]}
               >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={leitor.falando ? 'Pausar a leitura' : 'Continuar a leitura'}
-                  onPress={alternarPausa}
-                  style={estilos.play}
-                >
-                  <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
-                  <View style={estilos.sobre}>
-                    <Icone
-                      nome={leitor.falando ? 'pausar' : 'tocar'}
-                      cor={t.acaoTexto}
-                      tamanho={20}
-                    />
+                {avisoDeVoz ? (
+                  <View
+                    accessibilityLiveRegion="polite"
+                    style={[
+                      estilos.avisoDeVoz,
+                      {
+                        borderBottomColor: t.borda,
+                        backgroundColor:
+                          avisoDeVoz.tipo === 'duvida' ? t.ambarFundo : t.destaqueFundo
+                      }
+                    ]}
+                  >
+                    <Texto style={{ fontSize: 14, lineHeight: 19 }}>{avisoDeVoz.texto}</Texto>
+                    {avisoDeVoz.tipo === 'marcou' && conferirEm.current ? (
+                      <View style={estilos.botoesDoAviso}>
+                        <BotaoDoAviso
+                          titulo="Desfazer"
+                          aoTocar={() => executarComando({ tipo: 'desfazer' })}
+                        />
+                        <BotaoDoAviso
+                          titulo="Conferir já"
+                          forte
+                          aoTocar={() => executarComando({ tipo: 'conferir' })}
+                        />
+                      </View>
+                    ) : null}
+                    {avisoDeVoz.tipo === 'duvida' && avisoDeVoz.letras ? (
+                      <View style={estilos.botoesDoAviso}>
+                        {avisoDeVoz.letras.map((l, k) => (
+                          <BotaoDoAviso
+                            key={l}
+                            titulo={l}
+                            forte={k === 1}
+                            aoTocar={() => escolherNoAviso(l)}
+                          />
+                        ))}
+                      </View>
+                    ) : null}
                   </View>
-                </Pressable>
-                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-                  <Texto numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
-                    {leitor.falando ? 'Lendo · ' : 'Pausado · '}
-                    {rotuloDaFala(lendo, leitor.atual, primeiraAlternativa, q.alternativas)}
-                  </Texto>
-                  <View style={estilos.pontos}>
-                    {falas.map((_, k) => (
-                      <View
-                        key={k}
-                        style={[
-                          estilos.ponto,
-                          { backgroundColor: k <= leitor.atual ? t.destaque : t.trilho }
-                        ]}
+                ) : null}
+                <View style={estilos.player}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={leitor.falando ? 'Pausar a leitura' : 'Continuar a leitura'}
+                    onPress={alternarPausa}
+                    style={estilos.play}
+                  >
+                    <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
+                    <View style={estilos.sobre}>
+                      <Icone
+                        nome={leitor.falando ? 'pausar' : 'tocar'}
+                        cor={t.acaoTexto}
+                        tamanho={20}
                       />
-                    ))}
+                    </View>
+                  </Pressable>
+                  <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                    <Texto numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
+                      {leitor.falando ? 'Lendo · ' : 'Pausado · '}
+                      {rotuloDaFala(lendo, leitor.atual, primeiraAlternativa, q.alternativas)}
+                    </Texto>
+                    <View style={estilos.pontos}>
+                      {falas.map((_, k) => (
+                        <View
+                          key={k}
+                          style={[
+                            estilos.ponto,
+                            { backgroundColor: k <= leitor.atual ? t.destaque : t.trilho }
+                          ]}
+                        />
+                      ))}
+                    </View>
                   </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Pular para a próxima parte"
+                    onPress={leitor.pular}
+                    style={estilos.pular}
+                  >
+                    <Icone nome="pular" cor={t.texto} tamanho={20} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Velocidade da voz: ${velocidadeEscrita(leitor.velocidade)}`}
+                    onPress={leitor.trocarVelocidade}
+                    style={[estilos.velocidade, { borderColor: t.borda }]}
+                  >
+                    <Numero tom="medio">{velocidadeEscrita(leitor.velocidade)}</Numero>
+                  </Pressable>
                 </View>
                 <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Pular para a próxima parte"
-                  onPress={leitor.pular}
-                  style={estilos.pular}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: voz.responderFalando }}
+                  accessibilityLabel="Responder falando"
+                  onPress={() => mudarPreferenciaDeVoz({ responderFalando: !voz.responderFalando })}
+                  style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                 >
-                  <Icone nome="pular" cor={t.texto} tamanho={20} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Velocidade da voz: ${velocidadeEscrita(leitor.velocidade)}`}
-                  onPress={leitor.trocarVelocidade}
-                  style={[estilos.velocidade, { borderColor: t.borda }]}
-                >
-                  <Numero tom="medio">{velocidadeEscrita(leitor.velocidade)}</Numero>
+                  <View
+                    style={[
+                      estilos.microfone,
+                      escuta === 'ouvindo'
+                        ? { borderColor: t.verde, backgroundColor: t.verdeFundo }
+                        : { borderColor: t.borda }
+                    ]}
+                  >
+                    <Icone
+                      nome="microfone"
+                      cor={escuta === 'ouvindo' ? t.verde : t.fraco}
+                      tamanho={15}
+                    />
+                  </View>
+                  <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
+                    {textoDoMicrofone(
+                      escuta,
+                      voz.responderFalando,
+                      !!conferirEm.current,
+                      conferida
+                    )}
+                  </Texto>
                 </Pressable>
               </View>
             </View>
@@ -673,6 +906,49 @@ function rotuloDaFala(
   return 'Enunciado'
 }
 
+function textoDoMicrofone(
+  escuta: ReturnType<typeof useEscuta>,
+  ligado: boolean,
+  confirmando: boolean,
+  conferida: boolean
+): string {
+  if (!ligado) return 'Responder falando · toque para ligar'
+  if (escuta === 'sem-permissao') return 'Sem o microfone · libere nas configurações do celular'
+  if (escuta === 'indisponivel') return 'Este aparelho não reconhece voz · responda tocando'
+  if (escuta !== 'ouvindo') return 'Ligando o microfone…'
+  if (confirmando) return 'Ouvindo · diga “desfazer” ou “conferir”'
+  if (conferida) return 'Ouvindo · “repetir” ou “próxima”'
+  return 'Ouvindo · diga “repetir”, a letra ou “pausar”'
+}
+
+function BotaoDoAviso({
+  titulo,
+  aoTocar,
+  forte = false
+}: {
+  titulo: string
+  aoTocar: () => void
+  forte?: boolean
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={aoTocar}
+      style={[
+        estilos.botaoDoAviso,
+        forte
+          ? { borderColor: t.destaque, backgroundColor: t.destaqueFundo }
+          : { borderColor: t.borda }
+      ]}
+    >
+      <Texto tom={forte ? 'destaque' : 'texto'} style={{ fontSize: 14 }}>
+        {titulo}
+      </Texto>
+    </Pressable>
+  )
+}
+
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   coluna: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 18 },
@@ -716,14 +992,40 @@ const estilos = StyleSheet.create({
   },
   retorno: { borderRadius: 14, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, gap: 6 },
   ouvirResolucao: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  cartaoDoPlayer: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   player: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 18,
-    borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12
+  },
+  avisoDeVoz: { paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, gap: 8 },
+  botoesDoAviso: { flexDirection: 'row', gap: 8 },
+  botaoDoAviso: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  linhaDoMicrofone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderTopWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    minHeight: 44
+  },
+  microfone: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   play: {
     width: 44,

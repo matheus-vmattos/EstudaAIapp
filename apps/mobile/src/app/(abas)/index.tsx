@@ -33,6 +33,7 @@ import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { useAtualizacao } from '../../dados/atualizacao'
 import { useEstudo } from '../../dados/Estudo'
+import { mudarPreferenciaDeVoz, usePreferenciasDeVoz } from '../../dados/escuta'
 import { useExercicios } from '../../dados/Exercicios'
 import { useFila } from '../../dados/Fila'
 import { useGerar } from '../../dados/Gerar'
@@ -600,6 +601,7 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
   const { t, preferencia, mudarPreferencia } = useTema()
   const { sessao, sair, objetivo } = useSessao()
   const { compartilha, mudarCompartilha } = useGerar()
+  const voz = usePreferenciasDeVoz()
   // exercícios do professor nunca são compartilhados: a escolha não se aplica
   const escola = objetivo?.tipo === 'escola'
   const { contagem, tentar } = useFila()
@@ -648,6 +650,42 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
                 <Radio marcada={preferencia === x.valor} />
               </Opcao>
             ))}
+            <Rotulo style={{ marginTop: 6 }}>Voz</Rotulo>
+            <View
+              style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Texto style={{ fontSize: 15, lineHeight: 21 }}>Responder falando</Texto>
+                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                  Com a voz ligada na questão: diga “repetir”, a letra, “conferir”, “próxima” ou
+                  “pausar”. Usa o reconhecimento de voz do celular; nada é gravado.
+                </Texto>
+              </View>
+              <Switch
+                accessibilityLabel="Responder falando"
+                value={voz.responderFalando}
+                onValueChange={(v) => mudarPreferenciaDeVoz({ responderFalando: v })}
+                trackColor={{ true: t.destaque, false: t.trilho }}
+              />
+            </View>
+            {voz.responderFalando ? (
+              <View
+                style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Texto style={{ fontSize: 15, lineHeight: 21 }}>Conferir sozinho em 2 s</Texto>
+                  <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                    Desligado: diga “conferir” ou toque
+                  </Texto>
+                </View>
+                <Switch
+                  accessibilityLabel="Conferir sozinho em 2 segundos depois de responder falando"
+                  value={voz.conferirSozinho}
+                  onValueChange={(v) => mudarPreferenciaDeVoz({ conferirSozinho: v })}
+                  trackColor={{ true: t.destaque, false: t.trilho }}
+                />
+              </View>
+            ) : null}
             {escola ? null : <Rotulo style={{ marginTop: 6 }}>Questões da sua IA</Rotulo>}
             {escola ? null : (
               <View
