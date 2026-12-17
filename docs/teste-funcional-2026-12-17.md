@@ -493,3 +493,114 @@ Persistem branco sem indicador entre abas e textos antigos pontuais.
 Prioridade sugerida: deep link da turma, refazer/pré-visualizar
 atividade (destrava validar listas e avanço por alternativa) e gabarito
 com explicação nas certas da turma.
+
+---
+
+# Proposta — trilha guiada de fundamentos (Matemática e Português) com teste de posicionamento
+
+Ideia do Matheus (17/12), para o Claude avaliar viabilidade, desenho e
+ordem de construção. Conversa de origem: trilha estilo Duolingo, mas
+para matérias de base de concurso/escola, dentro do EstudaAI — não outro
+app.
+
+## O problema
+
+O edital pressupõe uma escada que muita gente nunca subiu inteira. Na
+questão de juros compostos, quem não converte 2,5% em 0,025 sem pensar
+trava na primeira linha, conclui que "não nasceu para matemática
+financeira" e abandona a matéria. O erro de concurso, na maioria das
+vezes, é lacuna de base antiga — não falta de estudo do edital. Isso é
+o ponto nº 2 do MVP (direcionamento à causa raiz) em forma de produto.
+
+## A ideia
+
+Trilha guiada por matéria de base — **Matemática e Português**, as duas
+que aparecem em praticamente todo concurso, ENEM e escola — com nós em
+ordem de pré-requisito, critério claro de "passei" por nó e progresso
+visível no mapa.
+
+Escada de matemática (exemplo):
+números e operações → frações → decimais → porcentagem (o que é,
+converter, aumentar/descontar) → razão e proporção → equação do 1º grau
+→ potenciação → juros simples → juros compostos → desconto/amortização.
+
+Português não é escada pura: a gramática tem ordem (classes de palavras
+→ termos da oração → concordância → regência → crase → pontuação), mas
+interpretação de texto — metade da prova — é prática contínua. Desenho
+sugerido: nós de gramática em sequência + texto curto diário
+atravessando a trilha, em dificuldade crescente.
+
+Dado que reforça: no teste de hoje, o banco tinha 655 questões de
+Matemática e só 38 de Português — justamente a matéria de 10 questões e
+primeiro desempate no Banestes. A trilha de português força a produção
+desse conteúdo, que serve aos dois lados (fundamentos e concurso).
+
+## Por que dentro do EstudaAI, e não outro app
+
+Quase tudo que a trilha precisa já existe: questões com explicação,
+cartões FSRS, áudio normalizado, responder falando, turmas, conta e
+progresso. O que a trilha adiciona é uma camada — o grafo de
+pré-requisitos e a tela do mapa —, não um produto novo. App separado
+duplicaria motor, lojas e cadastro, e quebraria o funil: a trilha de
+fundamentos é a porta de entrada gratuita (escola, adulto querendo
+base) e parte desse público vira concurseiro dentro do mesmo app, com
+histórico preservado. Separar a vitrine só faria sentido com sucesso
+escolar grande (marca, tom, LGPD de menor) — problema para depois.
+
+## Três portas de entrada
+
+1. **Reforço dentro do objetivo atual** (começar por aqui): aluno de
+   concurso erra juros repetidamente pelo mesmo motivo, o app desvia
+   para o nó de porcentagem ("5 questões, 4 minutos") e volta. A trilha
+   aparece quando o diagnóstico chama, sem aba própria.
+2. **Objetivo "Fundamentos"**: quem quer base do zero (ou aluno de
+   ensino médio) escolhe no cadastro, como ENEM/concurso, e a home dele
+   é o mapa. Mesmo app, home por objetivo.
+3. **Tarefa do professor**: turma recebe "trilha de frações até sexta"
+   como mais um tipo de atividade.
+
+## Teste de posicionamento (aptidão) — peça central
+
+Sem ele, ou a pessoa começa do "o que são números" e abandona por
+tédio, ou entra no meio no chute e trava na primeira lacuna. Desenho
+sugerido:
+
+- **Curto e adaptativo**: 15–25 questões, ~5 minutos. Não testar tudo,
+  achar a fronteira: acertou porcentagem, sobe para juros; errou fração,
+  desce para operações. Busca binária na escada.
+- **Resultado por nó, não nota única**: o mapa nasce com o que a pessoa
+  sabe aceso e o próximo passo indicado. Nota desanima e não orienta.
+- **Errar é bem-vindo**, dito na tela: é assim que se acha o ponto de
+  partida. Se parecer prova, adulto com trauma de matemática fecha.
+- **Chute se corrige sozinho**: avançou demais, as primeiras questões da
+  trilha denunciam e o desvio de reforço desce um degrau, sem drama.
+- **Reavaliação silenciosa** pelo desempenho real; nunca refazer teste.
+
+Bônus: o mesmo posicionamento serve ao objetivo concurso, que hoje
+mostra "0 de 9 matérias medidas" e nota "—" por não saber onde o aluno
+está. Posicionamento rápido por matéria no cadastro entrega plano do
+dia e nota estimada desde o primeiro dia.
+
+## Cuidados
+
+- **Concurso não é linear**: com prova e data, a trilha é por matéria e
+  o plano do dia mistura próximos passos conforme peso e fraqueza — não
+  fila única que atrasa a matéria que vale 25% da nota.
+- **Conteúdo é o gargalo, não a interface**: nós, pré-requisitos e
+  questões por nó precisam de mapeamento pedagógico. Trilha sem conteúdo
+  mapeado é enfeite vazio.
+- **Tom por objetivo**: ofensiva/XP/coração funcionam para adolescente;
+  para concurseiro adulto, sequência e mapa bastam. Não infantilizar.
+- **Escopo**: várias matérias de uma vez vira segundo produto e trava o
+  MVP. Ordem sugerida: posicionamento → escada de matemática como
+  reforço (porta 1) → objetivo Fundamentos (porta 2) → português com
+  produção de conteúdo → tarefa do professor (porta 3).
+
+## Perguntas para o Claude avaliar
+
+- O modelo de dados atual (questões por matéria/tópico) comporta nó +
+  pré-requisito, ou precisa de tabela nova de trilha?
+- Dá para reaproveitar o banco atual etiquetando questões por nó, ou o
+  conteúdo de fundamentos precisa nascer separado (nível e linguagem)?
+- Posicionamento adaptativo: regra simples (sobe/desce) basta no MVP?
+- Onde o mapa mora na navegação sem virar a sétima aba?
