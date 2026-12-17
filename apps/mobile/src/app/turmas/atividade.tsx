@@ -1,14 +1,20 @@
 import {
+  guardadaHa,
+  juntarNaAtividade,
   lerAtividadeDaIa,
   pedidoDeAtividade,
+  quantasQuestoes,
+  questaoCorrigida,
   questaoEscrita,
-  QUANTAS_NA_ATIVIDADE
+  resumoDaQuestao,
+  QUANTAS_NA_ATIVIDADE,
+  type PrazoDoRascunho
 } from '@estudaai/core/turmas'
 import type { Questao } from '@estudaai/core/tipos'
 import * as Clipboard from 'expo-clipboard'
 import * as Linking from 'expo-linking'
-import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router'
-import { useState } from 'react'
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { Campo } from '../../componentes/Formulario'
 import { IAS } from '../../componentes/GerarComIa'
@@ -17,12 +23,20 @@ import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { Abas, Secundario, Topo } from '../../componentes/Turmas'
+import {
+  apagarRascunho,
+  guardarRascunho,
+  lerRascunho,
+  tirarChegada
+} from '../../dados/rascunhoDaAtividade'
 import { criarAtividade, useTurmas } from '../../dados/Turmas'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
 
 type Modo = 'ia' | 'escrever'
-type Prazo = 'sem' | '3' | '7'
+type Prazo = PrazoDoRascunho
+/** na lista de conferir, antes de "Ver as outras" */
+const VISIVEIS = 4
 const LETRAS = ['A', 'B', 'C', 'D', 'E']
 
 const prazoEm = (p: Prazo): string | null => {
@@ -31,8 +45,10 @@ const prazoEm = (p: Prazo): string | null => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** Nova atividade (tela 3 do professor): gerar com a IA dele ou escrever as
- *  questões; ver o que entrou e publicar para a turma. */
+/** Nova atividade (canvas "Turmas · reforma", tela 1): fica guardada no
+ *  aparelho enquanto o professor vai à IA. O que chega (colado ou pelo
+ *  Compartilhar) entra numa lista para conferir, corrigir ou tirar cada
+ *  questão antes de publicar. */
 export default function NovaAtividade(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
@@ -43,8 +59,62 @@ export default function NovaAtividade(): React.JSX.Element {
   const [prazo, setPrazo] = useState<Prazo>('7')
   const [questoes, setQuestoes] = useState<Questao[]>([])
   const [modo, setModo] = useState<Modo>('ia')
+  // com questões, "Pedir mais" e "Escrever uma" abrem o painel embaixo
+  const [aberto, setAberto] = useState<Modo | null>(null)
+  const [corrigindo, setCorrigindo] = useState<number | null>(null)
+  const [todas, setTodas] = useState(false)
+  const [chegaram, setChegaram] = useState<{ n: number; de: 'compartilhar' | 'colar' } | null>(null)
+  const [guardadaEm, setGuardadaEm] = useState<number | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [indo, setIndo] = useState(false)
+  // o rascunho só é gravado depois de lido (senão o vazio apagaria o guardado)
+  const lido = useRef(false)
+  const gravadoEm = useRef(0)
+
+  // abre (e, ao voltar para a tela, relê) o que está guardado: o
+  // Compartilhar pode ter posto questões nele enquanto estava fora
+  useFocusEffect(
+    useCallback(() => {
+      let vale = true
+      void (async () => {
+        const r = await lerRascunho(turmaId)
+        const n = await tirarChegada(turmaId)
+        if (!vale) return
+        if (r && r.em > gravadoEm.current) {
+          gravadoEm.current = r.em
+          setNome(r.nome)
+          setPrazo(r.prazo)
+          setQuestoes(r.questoes)
+          setGuardadaEm(r.em)
+        }
+        if (n) {
+          setChegaram({ n, de: 'compartilhar' })
+          setAberto(null)
+        }
+        lido.current = true
+      })()
+      return () => {
+        vale = false
+      }
+    }, [turmaId])
+  )
+
+  useEffect(() => {
+    if (!lido.current || !turma) return
+    const vazio = !nome.trim() && !questoes.length
+    const id = setTimeout(() => {
+      if (vazio) {
+        void apagarRascunho(turma.id)
+        setGuardadaEm(null)
+        return
+      }
+      const em = Date.now()
+      gravadoEm.current = em
+      setGuardadaEm(em)
+      void guardarRascunho({ turmaId: turma.id, turmaNome: turma.nome, nome, prazo, questoes, em })
+    }, 400)
+    return () => clearTimeout(id)
+  }, [nome, prazo, questoes, turma])
 
   if (turmas && !turma) return <Redirect href={'/turmas' as Href} />
 
@@ -58,18 +128,52 @@ export default function NovaAtividade(): React.JSX.Element {
     const ok = await criarAtividade({ turmaId: turma.id, nome, questoes, prazo: prazoEm(prazo) })
     setIndo(false)
     if (!ok) {
-      setErro('Não deu para publicar. Confira a internet e tente de novo.')
+      setErro(
+        'Não deu para publicar. Confira a internet e tente de novo. A atividade continua guardada.'
+      )
       return
     }
+    lido.current = false
+    await apagarRascunho(turma.id)
     recarregar()
     router.back()
   }
 
+  const chegou = (qs: Questao[], tema: string): void => {
+    const r = juntarNaAtividade(questoes, qs)
+    setQuestoes(r.questoes)
+    if (!nome.trim() && tema) setNome(tema)
+    setChegaram({ n: r.entraram, de: 'colar' })
+    setAberto(null)
+    if (r.sobraram) setErro(`${quantasQuestoes(r.sobraram)} ficaram de fora: o limite é 60.`)
+  }
+  const tirar = (i: number): void => {
+    setCorrigindo(null)
+    setQuestoes((qs) => qs.filter((_, j) => j !== i))
+  }
+  const visiveis = todas || questoes.length <= VISIVEIS + 1 ? questoes : questoes.slice(0, VISIVEIS)
+
   return (
     <Tela abas={false}>
-      <Topo titulo="Nova atividade" />
+      <Topo
+        titulo="Nova atividade"
+        direita={
+          guardadaEm ? (
+            <View
+              accessibilityLabel={`Atividade ${guardadaHa(guardadaEm)}`}
+              style={estilos.guardada}
+            >
+              <Icone nome="guardado" cor={t.verde} tamanho={15} />
+              <Texto tom="verde" style={{ fontSize: 12 }}>
+                Guardada
+              </Texto>
+            </View>
+          ) : null
+        }
+      />
       <Texto tom="fraco" style={{ fontSize: 13, marginTop: -8 }}>
         para {turma?.nome ?? '…'}
+        {questoes.length ? ` · ${quantasQuestoes(questoes.length)}` : ''}
       </Texto>
       <Campo
         rotulo="Nome da atividade"
@@ -97,60 +201,161 @@ export default function NovaAtividade(): React.JSX.Element {
         />
       </View>
 
-      {questoes.length ? (
-        <Painel style={{ gap: 6 }}>
-          <Rotulo tom="fraco" style={{ fontSize: 12 }}>
-            {questoes.length === 1 ? '1 questão' : `${questoes.length} questões`}
-          </Rotulo>
-          {questoes.map((q, i) => (
-            <View key={i} style={[estilos.questao, { borderBottomColor: t.borda }]}>
-              <Numero tom="fraco" style={{ width: 22, fontSize: 13 }}>
-                {i + 1}.
-              </Numero>
-              <View style={{ flex: 1 }}>
-                <Texto style={{ fontSize: 14, lineHeight: 20 }} numberOfLines={2}>
-                  {q.enunciado}
-                </Texto>
-                <Texto tom="verde" style={{ fontSize: 12 }}>
-                  certa: {q.gabarito}) {q.alternativas.find((a) => a.letra === q.gabarito)?.texto}
-                </Texto>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Tirar a questão ${i + 1}`}
-                hitSlop={6}
-                onPress={() => setQuestoes((qs) => qs.filter((_, j) => j !== i))}
-                style={estilos.tirar}
-              >
-                <Icone nome="fechar" cor={t.fraco} tamanho={18} />
-              </Pressable>
-            </View>
-          ))}
-        </Painel>
+      {chegaram && chegaram.n > 0 ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[estilos.chegaram, { borderColor: t.verde, backgroundColor: t.verdeFundo }]}
+        >
+          <Icone nome="feito" cor={t.verde} tamanho={20} />
+          <View style={{ flex: 1 }}>
+            <Texto style={{ fontSize: 15, lineHeight: 20 }}>
+              {chegaram.n === 1
+                ? 'Chegou 1 questão da sua IA'
+                : `Chegaram ${chegaram.n} questões da sua IA`}
+            </Texto>
+            <Texto tom="medio" style={{ fontSize: 13, lineHeight: 18 }}>
+              {chegaram.de === 'compartilhar' ? 'Vieram pelo Compartilhar. ' : ''}Confira, corrija
+              ou tire antes de publicar.
+            </Texto>
+          </View>
+        </View>
       ) : null}
 
-      <Rotulo tom="medio" style={{ fontSize: 12 }}>
-        {questoes.length ? 'Pôr mais questões' : 'As questões'}
-      </Rotulo>
-      <Abas<Modo>
-        rotulo="Como pôr as questões"
-        atual={modo}
-        mudar={setModo}
-        opcoes={[
-          { valor: 'ia', nome: 'Gerar com a sua IA' },
-          { valor: 'escrever', nome: 'Escrever' }
-        ]}
-      />
-      {modo === 'ia' ? (
-        <GerarComIa
-          temaInicial={nome}
-          aoChegar={(qs, tema) => {
-            setQuestoes((atual) => [...atual, ...qs].slice(0, 60))
-            if (!nome.trim() && tema) setNome(tema)
-          }}
-        />
+      {questoes.length ? (
+        <>
+          <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+            {`Confira · ${quantasQuestoes(questoes.length)}`}
+          </Rotulo>
+          <Painel style={{ gap: 0, paddingVertical: 4 }}>
+            {visiveis.map((q, i) =>
+              corrigindo === i ? (
+                <View
+                  key={i}
+                  style={[
+                    estilos.corrigindo,
+                    i > 0 && { borderTopColor: t.borda, borderTopWidth: StyleSheet.hairlineWidth }
+                  ]}
+                >
+                  <Rotulo tom="medio" style={{ fontSize: 12 }}>
+                    {`Corrigir a questão ${i + 1}`}
+                  </Rotulo>
+                  <EscreverQuestao
+                    inicial={q}
+                    titulo="Guardar a correção"
+                    aoPor={(nova) => {
+                      setQuestoes((qs) =>
+                        qs.map((x, j) => (j === i ? questaoCorrigida(x, nova) : x))
+                      )
+                      setCorrigindo(null)
+                    }}
+                    aoCancelar={() => setCorrigindo(null)}
+                  />
+                </View>
+              ) : (
+                <View
+                  key={i}
+                  style={[
+                    estilos.questao,
+                    i > 0 && { borderTopColor: t.borda, borderTopWidth: StyleSheet.hairlineWidth }
+                  ]}
+                >
+                  <Numero tom="fraco" style={{ width: 22, fontSize: 13 }}>
+                    {i + 1}
+                  </Numero>
+                  <View style={{ flex: 1 }}>
+                    <Texto style={{ fontSize: 14, lineHeight: 19 }} numberOfLines={2}>
+                      {q.enunciado}
+                    </Texto>
+                    <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17 }}>
+                      {resumoDaQuestao(q)}
+                    </Texto>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Corrigir a questão ${i + 1}`}
+                    onPress={() => {
+                      setAberto(null)
+                      setCorrigindo(i)
+                    }}
+                    style={[estilos.acao, { borderColor: t.borda }]}
+                  >
+                    <Icone nome="lapis" cor={t.medio} tamanho={17} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Tirar a questão ${i + 1}`}
+                    onPress={() => tirar(i)}
+                    style={[estilos.acao, { borderColor: t.borda }]}
+                  >
+                    <Icone nome="lixo" cor={t.medio} tamanho={17} />
+                  </Pressable>
+                </View>
+              )
+            )}
+            {visiveis.length < questoes.length ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setTodas(true)}
+                style={[estilos.verMais, { borderTopColor: t.borda }]}
+              >
+                <Texto tom="destaque" style={{ fontSize: 14 }}>
+                  Ver as outras {questoes.length - visiveis.length}
+                </Texto>
+              </Pressable>
+            ) : null}
+          </Painel>
+          <View style={estilos.dupla}>
+            <View style={{ flex: 1 }}>
+              <Secundario
+                titulo="Pedir mais"
+                icone="copiar"
+                aoTocar={() => {
+                  setCorrigindo(null)
+                  setAberto((a) => (a === 'ia' ? null : 'ia'))
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Secundario
+                titulo="Escrever uma"
+                icone="lapis"
+                aoTocar={() => {
+                  setCorrigindo(null)
+                  setAberto((a) => (a === 'escrever' ? null : 'escrever'))
+                }}
+              />
+            </View>
+          </View>
+          {aberto === 'ia' ? <GerarComIa temaInicial={nome} aoChegar={chegou} /> : null}
+          {aberto === 'escrever' ? (
+            <EscreverQuestao
+              aoPor={(q) => setQuestoes((atual) => juntarNaAtividade(atual, [q]).questoes)}
+            />
+          ) : null}
+        </>
       ) : (
-        <EscreverQuestao aoPor={(q) => setQuestoes((atual) => [...atual, q].slice(0, 60))} />
+        <>
+          <Rotulo tom="medio" style={{ fontSize: 12 }}>
+            As questões
+          </Rotulo>
+          <Abas<Modo>
+            rotulo="Como pôr as questões"
+            atual={modo}
+            mudar={setModo}
+            opcoes={[
+              { valor: 'ia', nome: 'Gerar com a sua IA' },
+              { valor: 'escrever', nome: 'Escrever' }
+            ]}
+          />
+          {modo === 'ia' ? (
+            <GerarComIa temaInicial={nome} aoChegar={chegou} />
+          ) : (
+            <EscreverQuestao aoPor={(q) => setQuestoes((atual) => [...atual, q])} />
+          )}
+          <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17 }}>
+            A atividade fica guardada enquanto você vai à IA: sair do app não perde nada.
+          </Texto>
+        </>
       )}
 
       {erro ? <Texto tom="vermelho">{erro}</Texto> : null}
@@ -159,10 +364,10 @@ export default function NovaAtividade(): React.JSX.Element {
           indo
             ? 'Publicando…'
             : questoes.length
-              ? `Publicar ${questoes.length} ${questoes.length === 1 ? 'questão' : 'questões'}`
+              ? `Publicar ${quantasQuestoes(questoes.length)}`
               : 'Publicar'
         }
-        desligado={indo || !questoes.length}
+        desligado={indo || !questoes.length || corrigindo !== null}
         aoTocar={() => void publicar()}
       />
       <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
@@ -205,12 +410,9 @@ function GerarComIa({
       setAviso({ tom: 'vermelho', texto: r.erro })
       return
     }
-    aoChegar(r.questoes, r.tema)
     setColado('')
-    setAviso({
-      tom: 'verde',
-      texto: `${r.questoes.length === 1 ? 'Entrou 1 questão' : `Entraram ${r.questoes.length} questões`}. Confira a lista acima e publique.`
-    })
+    setAviso(null)
+    aoChegar(r.questoes, r.tema)
   }
 
   return (
@@ -292,12 +494,25 @@ function GerarComIa({
   )
 }
 
-function EscreverQuestao({ aoPor }: { aoPor: (q: Questao) => void }): React.JSX.Element {
+function EscreverQuestao({
+  aoPor,
+  inicial,
+  titulo = 'Pôr na atividade',
+  aoCancelar
+}: {
+  aoPor: (q: Questao) => void
+  /** corrigir uma que já está na lista */
+  inicial?: Questao
+  titulo?: string
+  aoCancelar?: () => void
+}): React.JSX.Element {
   const { t } = useTema()
-  const [enunciado, setEnunciado] = useState('')
-  const [alts, setAlts] = useState(['', '', '', '', ''])
-  const [gabarito, setGabarito] = useState<string | null>(null)
-  const [comentario, setComentario] = useState('')
+  const [enunciado, setEnunciado] = useState(inicial?.enunciado ?? '')
+  const [alts, setAlts] = useState(() =>
+    LETRAS.map((l) => inicial?.alternativas.find((a) => a.letra === l)?.texto ?? '')
+  )
+  const [gabarito, setGabarito] = useState<string | null>(inicial?.gabarito ?? null)
+  const [comentario, setComentario] = useState(inicial?.resolucao ?? '')
   const [erro, setErro] = useState<string | null>(null)
 
   const por = (): void => {
@@ -307,6 +522,7 @@ function EscreverQuestao({ aoPor }: { aoPor: (q: Questao) => void }): React.JSX.
       return
     }
     aoPor(r.questao)
+    if (inicial) return
     setEnunciado('')
     setAlts(['', '', '', '', ''])
     setGabarito(null)
@@ -369,7 +585,7 @@ function EscreverQuestao({ aoPor }: { aoPor: (q: Questao) => void }): React.JSX.
         )
       })}
       <Campo
-        rotulo="Comentário (opcional)"
+        rotulo={inicial ? 'Resolução' : 'Comentário (opcional)'}
         placeholder="por que é essa; o aluno vê depois de entregar"
         value={comentario}
         onChangeText={setComentario}
@@ -381,7 +597,8 @@ function EscreverQuestao({ aoPor }: { aoPor: (q: Questao) => void }): React.JSX.
           {erro}
         </Texto>
       ) : null}
-      <Secundario titulo="Pôr na atividade" icone="mais" aoTocar={por} />
+      <Secundario titulo={titulo} icone={inicial ? 'feito' : 'mais'} aoTocar={por} />
+      {aoCancelar ? <Secundario titulo="Cancelar" aoTocar={aoCancelar} /> : null}
     </Painel>
   )
 }
@@ -389,14 +606,31 @@ function EscreverQuestao({ aoPor }: { aoPor: (q: Questao) => void }): React.JSX.
 const SEM_CONTORNO = { outlineStyle: 'none' } as object
 
 const estilos = StyleSheet.create({
-  questao: {
-    flexDirection: 'row',
-    gap: 6,
-    alignItems: 'flex-start',
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth
+  questao: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 8 },
+  corrigindo: { gap: 8, paddingVertical: 10 },
+  acao: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  tirar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -8 },
+  verMais: {
+    minHeight: 44,
+    justifyContent: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth
+  },
+  guardada: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  chegaram: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderRadius: RAIO.medio,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  },
   dupla: { flexDirection: 'row', gap: 8 },
   colar: {
     minHeight: 80,

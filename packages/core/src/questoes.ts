@@ -151,6 +151,23 @@ export type LeituraDaIa =
 
 /** pega o JSON mesmo que venha dentro de ```json ... ``` ou com texto em volta */
 export function extrairJson(texto: string): unknown {
+  try {
+    return jsonEntreChaves(texto)
+  } catch (erro) {
+    // a resposta inteira, com texto antes ou depois que também tem chaves
+    // ("use {tema}…"): tenta cada bloco de código ``` da resposta
+    for (const m of texto.matchAll(/```[a-zA-Z]*\s*\n?([\s\S]*?)```/g)) {
+      try {
+        return jsonEntreChaves(m[1])
+      } catch {
+        // o próximo bloco
+      }
+    }
+    throw erro
+  }
+}
+
+function jsonEntreChaves(texto: string): unknown {
   const inicio = texto.indexOf('{')
   const fim = texto.lastIndexOf('}')
   if (inicio < 0 || fim <= inicio) throw new Error('sem json')
