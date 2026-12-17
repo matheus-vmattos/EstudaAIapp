@@ -177,3 +177,154 @@ Pontos levantados pelo Matheus usando o app, além do teste acima:
 - Planos/pagamento.
 - App nativo (Android/iOS) — o teste foi na versão web, em largura de
   celular.
+
+---
+
+# Teste 2 — persona estudante de ensino médio (17/12/2026)
+
+Segundo teste do dia, a pedido do Matheus, na mesma conta de teste e versão
+web, agora como estudante de ensino médio ativo e exigente (16-17 anos,
+celular, prova da escola chegando e ENEM no horizonte), incluindo a criação
+de questões por IA. O Matheus avisou que ainda não tem recurso para API
+nativa de IA — é intenção futura —, então o fluxo testado é o atual
+"gerar com a sua IA" (copiar prompt, colar numa IA externa, importar a
+resposta).
+
+**Veredito em uma frase:** hoje o app não serve para o aluno de ensino
+médio — não dá para trocar o objetivo de concurso para escola, e matérias,
+pesos, nota e linguagem são de concurseiro adulto. A base de estudo
+(questões curtas, explicação direta, cartões, "próximo passo") é boa e
+rápida; falta o app saber que essa persona existe.
+
+Dados criados neste teste: 3 respostas em questões, 1 cartão revisado e
+1 link de vídeo-aula guardado. Nada de outros usuários foi alterado.
+
+## Achados por gravidade
+
+### Alta
+
+18. **Sem troca/criação de objetivo Escola/ensino médio.** Numa conta que já
+    tem objetivo de concurso, não há caminho para trocar ou criar objetivo
+    de escola — procurado em tela inicial, perfil/configurações e nas
+    6 abas. Pior: o card "MEU OBJETIVO" apareceu na primeira carga e sumiu
+    depois de abrir o perfil, sem voltar nem após sair/entrar — nem o
+    objetivo atual fica visível. Sem troca, não há onboarding de escola.
+    Correção: objetivo "Escola" trocável no perfil e no card inicial,
+    mantendo objetivos em paralelo (trocar não apaga o de concurso nem o
+    progresso), com onboarding EM: ano/série (1º/2º/3º), escola pública ou
+    particular, matérias em que vai mal, data da próxima prova da escola,
+    se quer redação, minutos por dia e horário de estudo.
+19. **Matérias, pesos e nota são de concurso.** Evolução com Conhecimentos
+    Bancários 25%, Vendas, Atualidades, História do ES; nota "—/6,0" com
+    linha "aprova 6,0" (régua de corte, não média escolar 0-10 nem TRI do
+    ENEM). Nada de Biologia, Química, Física, História, Geografia,
+    Filosofia/Sociologia, Artes, Espanhol ou Redação. O slogan de entrada
+    ("ENEM, concursos, vestibular, OAB e faculdade") nem cita escola.
+    Correção: mapa de matérias EM + ENEM por área, nota na régua da
+    escola, plano do dia por tempo disponível (15/30/60 min) e pela prova
+    mais próxima, vocabulário de escola quando o objetivo for Escola.
+20. **Importação de questões por IA só por clipboard, sem colar manual —
+    beco sem saída comprovado.** O fluxo é Questões → "Prontas para você" →
+    matéria → "Peça à sua IA" → "Copiar pedido" → colar no Claude/ChatGPT
+    → voltar → "Colar a resposta". Mas "Colar a resposta" lê apenas a área
+    de transferência, sem nenhum campo de texto alternativo. No teste,
+    retornou "A área de transferência está vazia" duas vezes e não houve
+    como concluir a simulação (nem JSON válido, nem inválido). No celular
+    real, permissão de clipboard negada, cópia parcial ou troca de app que
+    limpe a área de transferência vira beco sem saída — e a mensagem não
+    ensina a corrigir. Correção: campo manual para colar a resposta além
+    do clipboard, erro que ensina o passo seguinte ("volte à IA, selecione
+    tudo, copie de novo"), e validação com mensagem compreensível para
+    leigo (inclusive gabarito fora das alternativas). Ficam pendentes de
+    teste, por esse bloqueio: validação do JSON, selo de origem IA e
+    entrada das questões no treino.
+21. **Geração por IA no molde do edital.** Tópicos são a lista da FCC
+    (frações, porcentagem, juros, lógica proposicional), níveis são
+    "Nivelamento" e "Prova FCC" (mesmo em Nivelamento o texto fala em
+    "estilo FCC, com pegadinhas"), sem campo livre para pedir "equação do
+    1º grau, 2º ano" e sem nível ensino médio/ENEM. O prompt gerado é
+    invisível — só copia; não dá para ver nem editar antes de colar na IA
+    externa. São ~10+ toques e 2 trocas de app até a questão pronta; para
+    quem tem 30 min no ônibus, consome o estudo gerando questão.
+    Correção agora: tópico livre, nível EM/ENEM, prompt visível/editável,
+    selo "gerado por IA, pode ter erro", botão "reportar questão" e
+    compartilhamento com quem estuda "o mesmo edital" como opt-in claro
+    (é menor de idade). Com API nativa no futuro, o fluxo encurta para
+    escolher matéria/tópico → "Gerar 5 questões" → responder, sumindo
+    sair do app, conta em IA externa, copiar/colar e JSON — manter selo e
+    reportar mesmo com API, porque gabarito errado de IA ensina errado.
+
+### Média
+
+22. **Áudio tenta tocar sozinho e player cobre alternativas.** Depois de
+    ativar, o áudio tenta tocar a cada questão e na resolução (constrange
+    sem fone, no ônibus ou na sala) — deveria ser sempre opt-in por
+    questão. O player flutuante cobre as alternativas D/E. Pode ficar
+    "Pausado" sem explicação. Neste ambiente o som não foi audível, então
+    a leitura de frações/fórmulas pela voz continua pendente de teste em
+    celular real (ver item 17).
+23. **Ranking da turma expõe o aluno fraco.** Nome + % de acerto em
+    vermelho (ex.: 20%) na frente dos colegas desmotiva adolescente e pode
+    virar zoação. A aba Turmas mostra "VOCÊ ENSINA" antes de "VOCÊ
+    PARTICIPA" — enquadramento de professor primeiro. Correção:
+    participação primeiro, convite por link/QR pensado para WhatsApp da
+    sala, ranking por esforço/sequência com opção de privacidade/apelido,
+    prazos visíveis nas atividades.
+24. **Progresso opaco desmotiva.** Após responder 3 questões, seguiu
+    "0 de 9 matérias medidas" e nota "—/6,0"; a régua de "matéria medida"
+    não é explicada. Sequência de dias existe, sem meta diária clara.
+25. **Sem cartão próprio fora de turma.** Criar cartão só dentro de turma
+    (e já vem marcado "Para: turma toda", risco de enviar para todos sem
+    querer). Buscar "biologia" retorna zero e a tela vazia não oferece
+    criar. Os 315 cartões são de concurso. Correção: cartão pessoal na
+    aba Cartões, grupos prontos de EM ("Biologia — citologia", "História —
+    Brasil República"), busca vazia oferecendo "criar cartão de biologia".
+26. **Nível e formato das questões não são de EM.** Matemática com
+    2/3 + 1/4 e 15% de 240 (ensino fundamental, sem contexto); Português
+    com só 38 questões contra 655 de Matemática, texto de atendimento
+    bancário, nada de literatura/interpretação ENEM. Feedback de erro é
+    vermelho seco, sem dica nem "refazer parecida agora". Cronômetro
+    correndo sem modo treino sem tempo. Simulado de 70 questões/4h30 em
+    destaque é formato de concurso adulto; falta "simulado da prova da
+    escola" (1 matéria, 10-20 questões) e treino ENEM por área.
+27. **Carregamento e sobreposição.** Toda troca de aba mostra tela em
+    branco por segundos, sem indicador. Folhas/modais sobrepõem a barra de
+    abas e cortam conteúdo no rodapé. Textos secundários pequenos em
+    caixa-alta espaçada, difíceis de ler rápido.
+
+### Baixa
+
+28. Erros de texto ("Atividades do o professor", "1 cartões"), filtro
+    "Leis" em Links, "trocar matéria" girando uma por vez sem lista,
+    gestos escondidos em Notas ("segure para editar · arraste para
+    mover") com legenda minúscula, link guardado sem reconhecer título do
+    vídeo nem ligar a tópico/prova ou marcar "já assisti".
+
+## O que funcionou para a persona (manter)
+
+- Card "PRÓXIMO PASSO" com tempo estimado e botão gigante: em 3 segundos
+  o aluno sabe o que fazer; funciona para 30 min no ônibus.
+- Questões de 2 toques com explicação curta que nomeia o erro clássico
+  ("somar numerador com numerador") e atalho de conta.
+- Cartões rápidos com exemplo do dia a dia e avaliação em 4 níveis.
+- Guardar link de vídeo-aula simples e rápido.
+- Criar turma em 1 campo, com placeholder escolar ("Matemática 8ºB").
+- Instruções de copiar/colar da IA bem escritas; botões principais
+  grandes.
+
+## Sugestões em ordem de impacto (teste 2)
+
+1. Objetivo "Escola" trocável e em paralelo, com onboarding EM completo
+   (item 18).
+2. Mapa de matérias EM/ENEM, nota 0-10 e plano do dia por tempo e prova
+   mais próxima (item 19).
+3. Geração por IA: colar manual além do clipboard, tópico livre, nível
+   EM/ENEM, prompt visível, erro que ensina, selo e reportar; API nativa
+   no futuro encurtando o fluxo (itens 20-21).
+4. Áudio opt-in por questão, player sem cobrir alternativas, validar voz
+   em celular real (item 22).
+5. Cartão pessoal + grupos EM; busca vazia oferece criar (item 25).
+6. Turma centrada no aluno: participação primeiro, convite WhatsApp/QR,
+   ranking por esforço com privacidade (item 23).
+7. Loading em toda troca de aba, modais sem sobrepor abas, corrigir
+   textos e vocabulário por objetivo (itens 27-28).
