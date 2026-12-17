@@ -284,6 +284,10 @@ function Sessao(): React.JSX.Element {
         return
       case 'duvida':
         if (conferida) return
+        // a dúvida pode ser a correção de uma letra marcada há pouco: nada
+        // confere sozinho enquanto a pessoa não escolhe
+        cancelarConferir()
+        leitor.parar()
         setAvisoDeVoz({
           texto: `Ouvi “${cmd.ouvido}”. Foi ${cmd.letras[0]} ou ${cmd.letras[1]}?`,
           tipo: 'duvida',
