@@ -1,4 +1,5 @@
 import { entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
+import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
 import { falasDaQuestao, falasDaResolucao } from '@estudaai/core/falar'
 import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -58,6 +59,12 @@ function Sessao(): React.JSX.Element {
   const voz = usePreferenciasDeVoz()
   const [avisoDeVoz, setAvisoDeVoz] = useState<AvisoDeVoz | null>(null)
   const conferirEm = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // toque duplo ou mão que treme: o 2º toque não cai no botão que acabou de
+  // mudar de função (Conferir → Mapa, Próxima na questão nova, Terminar)
+  const trava = useRef(criarTravaDeToque()).current
+  const travado = (fn: () => void) => (): void => {
+    if (trava.pode()) fn()
+  }
   const [ativo, setAtivo] = useState(true)
   const [i, setI] = useState(0)
   const [marcadas, setMarcadas] = useState<(string | null)[]>(() => questoes.map(() => null))
@@ -364,6 +371,11 @@ function Sessao(): React.JSX.Element {
     setMapa(false)
     setI(k)
   }
+  // a tela mudou embaixo do dedo (questão nova, Conferir virou Mapa, o mapa
+  // abriu): conta de quando já está desenhada, não de quando tocou
+  useEffect(() => {
+    trava.marcar()
+  }, [i, mapa, conferida, trava])
 
   const sair = (): void => {
     leitor.parar()
@@ -769,7 +781,7 @@ function Sessao(): React.JSX.Element {
               accessibilityLabel="Anterior"
               accessibilityState={{ disabled: i === 0 }}
               disabled={i === 0}
-              onPress={() => ir(i - 1)}
+              onPress={travado(() => ir(i - 1))}
               style={[
                 estilos.quadrado,
                 { borderColor: t.borda, backgroundColor: t.painel, opacity: i === 0 ? 0.4 : 1 }
@@ -781,7 +793,7 @@ function Sessao(): React.JSX.Element {
               {conferida || emProva ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setMapa(true)}
+                  onPress={travado(() => setMapa(true))}
                   style={[estilos.mapa, { borderColor: t.borda, backgroundColor: t.painel }]}
                 >
                   <Icone nome="grade" cor={t.texto} tamanho={16} />
@@ -796,7 +808,7 @@ function Sessao(): React.JSX.Element {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={i === questoes.length - 1 ? 'Terminar' : 'Próxima'}
-              onPress={() => ir(i + 1)}
+              onPress={travado(() => ir(i + 1))}
               style={estilos.quadrado}
             >
               <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
@@ -880,15 +892,15 @@ function Sessao(): React.JSX.Element {
                     ? `${questoes.length - respondidas} em branco: contam como erro.`
                     : 'Todas marcadas. Depois de entregar, você vê o gabarito e a resolução.'}
                 </Texto>
-                <Botao titulo="Entregar simulado" aoTocar={entregar} />
+                <Botao titulo="Entregar simulado" aoTocar={travado(entregar)} />
               </>
             ) : (
               <Botao
                 titulo="Terminar sessão"
-                aoTocar={() => {
+                aoTocar={travado(() => {
                   setMapa(false)
                   terminar()
-                }}
+                })}
               />
             )}
           </View>
