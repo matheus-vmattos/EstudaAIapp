@@ -33,8 +33,12 @@ export function FolhaDaChegada({
     ? [
         {
           valor: 'atividade',
-          nome: `Atividade · ${chegada.rascunho.nome.trim() || chegada.rascunho.turmaNome}`,
-          detalhe: `A que você está montando para ${chegada.rascunho.turmaNome} (${guardadaHa(chegada.rascunho.em)})`
+          nome: chegada.rascunho.paraATurma
+            ? `Questões para ${chegada.rascunho.turmaNome}`
+            : `Atividade · ${chegada.rascunho.nome.trim() || chegada.rascunho.turmaNome}`,
+          detalhe: chegada.rascunho.paraATurma
+            ? `As que você está criando para os colegas (${guardadaHa(chegada.rascunho.em)})`
+            : `A que você está montando para ${chegada.rascunho.turmaNome} (${guardadaHa(chegada.rascunho.em)})`
         },
         {
           valor: 'minhas',
@@ -94,7 +98,9 @@ export function FolhaDaChegada({
           <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
             {chegada?.arquivoApagado
               ? 'A cópia do arquivo já foi apagada depois de ler.'
-              : 'Na atividade, você confere cada questão antes de publicar.'}
+              : chegada?.rascunho.paraATurma
+                ? 'Na lista, você confere cada questão antes de mandar.'
+                : 'Na atividade, você confere cada questão antes de publicar.'}
           </Texto>
         </View>
       </View>

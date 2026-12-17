@@ -4,6 +4,7 @@ import type { Questao } from '../src/tipos'
 import {
   guardadaHa,
   juntarNaAtividade,
+  QUESTOES_DO_ALUNO,
   questaoCorrigida,
   rascunhoAberto,
   resumoDaQuestao,
@@ -103,5 +104,24 @@ describe('colar a resposta inteira', () => {
       `Troque {tema} pelo seu.\n\`\`\`json\n${json}\n\`\`\`\nSe quiser mais, peça {n} questões.`
     )
     expect(r.ok && r.tema).toBe('Frações')
+  })
+})
+
+describe('juntarNaAtividade com limite (aluno manda até 30)', () => {
+  it('corta no limite dado', () => {
+    const q = (n: number) => ({
+      enunciado: `q${n}`,
+      alternativas: [],
+      gabarito: 'A',
+      resolucao: ''
+    })
+    const r = juntarNaAtividade(
+      Array.from({ length: 28 }, (_, n) => q(n)),
+      Array.from({ length: 5 }, (_, n) => q(100 + n)),
+      QUESTOES_DO_ALUNO
+    )
+    expect(r.questoes).toHaveLength(30)
+    expect(r.entraram).toBe(2)
+    expect(r.sobraram).toBe(3)
   })
 })

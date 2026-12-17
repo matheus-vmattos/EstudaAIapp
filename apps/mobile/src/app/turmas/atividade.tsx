@@ -8,6 +8,7 @@ import {
   questaoEscrita,
   resumoDaQuestao,
   QUANTAS_NA_ATIVIDADE,
+  QUESTOES_DO_ALUNO,
   type PrazoDoRascunho
 } from '@estudaai/core/turmas'
 import type { Questao } from '@estudaai/core/tipos'
@@ -29,7 +30,14 @@ import {
   lerRascunho,
   tirarChegada
 } from '../../dados/rascunhoDaAtividade'
-import { criarAtividade, useTurmas } from '../../dados/Turmas'
+import {
+  apagarQuestoes,
+  aprovarQuestoes,
+  criarAtividade,
+  lerQuestoesDosAlunos,
+  mandarQuestoes,
+  useTurmas
+} from '../../dados/Turmas'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
 
@@ -48,13 +56,29 @@ const prazoEm = (p: Prazo): string | null => {
 /** Nova atividade (canvas "Turmas · reforma", tela 1): fica guardada no
  *  aparelho enquanto o professor vai à IA. O que chega (colado ou pelo
  *  Compartilhar) entra numa lista para conferir, corrigir ou tirar cada
- *  questão antes de publicar. */
+ *  questão antes de publicar.
+ *  A mesma tela serve (tela 4) ao aluno que cria questões para a turma
+ *  (mesmo caminho: IA ou escrever) e ao professor que confere as que um
+ *  aluno mandou (?revisar=id): corrige, tira e aprova. */
 export default function NovaAtividade(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
-  const { turma: turmaId } = useLocalSearchParams<{ turma: string }>()
+  const {
+    turma: turmaId,
+    revisar,
+    autor
+  } = useLocalSearchParams<{ turma: string; revisar?: string; autor?: string }>()
   const { turmas, recarregar } = useTurmas()
-  const turma = turmas?.find((x) => x.id === turmaId && x.papel === 'professor')
+  const achada = turmas?.find((x) => x.id === turmaId)
+  // o aluno cria (se o professor ligou); o professor monta ou confere
+  const paraATurma = achada?.papel === 'aluno'
+  const conferindo = achada?.papel === 'professor' && !!revisar
+  const turma =
+    achada &&
+    (achada.papel === 'professor' || (achada.situacao === 'dentro' && achada.alunos_criam))
+      ? achada
+      : undefined
+  const limite = paraATurma ? QUESTOES_DO_ALUNO : 60
   const [nome, setNome] = useState('')
   const [prazo, setPrazo] = useState<Prazo>('7')
   const [questoes, setQuestoes] = useState<Questao[]>([])
@@ -67,6 +91,9 @@ export default function NovaAtividade(): React.JSX.Element {
   const [guardadaEm, setGuardadaEm] = useState<number | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [indo, setIndo] = useState(false)
+  // alguma veio da IA (o professor vê "fez com a IA")
+  const [daIa, setDaIa] = useState(false)
+  const [recusar, setRecusar] = useState(false)
   // o rascunho só é gravado depois de lido (senão o vazio apagaria o guardado)
   const lido = useRef(false)
   const gravadoEm = useRef(0)
@@ -76,6 +103,24 @@ export default function NovaAtividade(): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       let vale = true
+      // conferir as de um aluno: lê do banco, sem rascunho
+      if (revisar) {
+        void lerQuestoesDosAlunos(revisar).then((r) => {
+          if (!vale) return
+          if (!r) {
+            setErro('Não deu para abrir. Confira a internet e tente de novo.')
+            return
+          }
+          if (lido.current) return
+          setNome(r.nome)
+          setQuestoes(r.questoes)
+          setTodas(true)
+          lido.current = true
+        })
+        return () => {
+          vale = false
+        }
+      }
       void (async () => {
         const r = await lerRascunho(turmaId)
         const n = await tirarChegada(turmaId)
@@ -85,6 +130,7 @@ export default function NovaAtividade(): React.JSX.Element {
           setNome(r.nome)
           setPrazo(r.prazo)
           setQuestoes(r.questoes)
+          setDaIa(!!r.daIa)
           setGuardadaEm(r.em)
         }
         if (n) {
@@ -96,13 +142,19 @@ export default function NovaAtividade(): React.JSX.Element {
       return () => {
         vale = false
       }
-    }, [turmaId])
+    }, [turmaId, revisar])
   )
 
+  // grava 400 ms depois da última mexida; sair da tela antes disso grava na
+  // hora (senão a última edição se perdia)
+  const pendente = useRef<(() => void) | null>(null)
   useEffect(() => {
-    if (!lido.current || !turma) return
+    if (!lido.current || !turma || revisar) return
     const vazio = !nome.trim() && !questoes.length
-    const id = setTimeout(() => {
+    const salvar = (): void => {
+      pendente.current = null
+      // publicou (ou mandou) e apagou: não volta a guardar
+      if (!lido.current) return
       if (vazio) {
         void apagarRascunho(turma.id)
         setGuardadaEm(null)
@@ -111,41 +163,99 @@ export default function NovaAtividade(): React.JSX.Element {
       const em = Date.now()
       gravadoEm.current = em
       setGuardadaEm(em)
-      void guardarRascunho({ turmaId: turma.id, turmaNome: turma.nome, nome, prazo, questoes, em })
-    }, 400)
+      void guardarRascunho({
+        turmaId: turma.id,
+        turmaNome: turma.nome,
+        nome,
+        prazo,
+        questoes,
+        em,
+        ...(paraATurma ? { paraATurma: true } : {}),
+        ...(daIa ? { daIa: true } : {})
+      })
+    }
+    pendente.current = salvar
+    const id = setTimeout(salvar, 400)
     return () => clearTimeout(id)
-  }, [nome, prazo, questoes, turma])
+  }, [nome, prazo, questoes, turma, revisar, paraATurma, daIa])
+  useEffect(() => () => pendente.current?.(), [])
 
-  if (turmas && !turma) return <Redirect href={'/turmas' as Href} />
+  if (turmas && (!turma || (revisar && !conferindo))) return <Redirect href={'/turmas' as Href} />
 
   const publicar = async (): Promise<void> => {
     if (!turma) return
     if (!nome.trim()) {
-      setErro('Dê um nome à atividade.')
+      setErro(paraATurma || conferindo ? 'Dê um nome (o tema).' : 'Dê um nome à atividade.')
       return
     }
     setIndo(true)
-    const ok = await criarAtividade({ turmaId: turma.id, nome, questoes, prazo: prazoEm(prazo) })
-    setIndo(false)
-    if (!ok) {
-      setErro(
-        'Não deu para publicar. Confira a internet e tente de novo. A atividade continua guardada.'
-      )
+    if (conferindo && revisar) {
+      const ok = await aprovarQuestoes(revisar, turma.id, { nome: nome.trim(), questoes })
+      setIndo(false)
+      if (!ok) {
+        setErro('Não deu para aprovar. Confira a internet e tente de novo.')
+        return
+      }
+      recarregar()
+      router.back()
       return
     }
+    if (paraATurma) {
+      const situacao = await mandarQuestoes({
+        turmaId: turma.id,
+        nome,
+        origem: daIa ? 'ia' : 'escrita',
+        questoes
+      })
+      setIndo(false)
+      if (!situacao) {
+        setErro(
+          'Não deu para mandar. Confira a internet e tente de novo. As questões continuam guardadas.'
+        )
+        return
+      }
+    } else {
+      const ok = await criarAtividade({ turmaId: turma.id, nome, questoes, prazo: prazoEm(prazo) })
+      setIndo(false)
+      if (!ok) {
+        setErro(
+          'Não deu para publicar. Confira a internet e tente de novo. A atividade continua guardada.'
+        )
+        return
+      }
+    }
     lido.current = false
+    pendente.current = null
     await apagarRascunho(turma.id)
     recarregar()
     router.back()
   }
 
+  const recusarTudo = async (): Promise<void> => {
+    if (!turma || !revisar) return
+    if (!recusar) {
+      setRecusar(true)
+      return
+    }
+    setIndo(true)
+    const ok = await apagarQuestoes(revisar, turma.id)
+    setIndo(false)
+    if (!ok) {
+      setErro('Não deu para apagar. Confira a internet e tente de novo.')
+      return
+    }
+    recarregar()
+    router.back()
+  }
+
   const chegou = (qs: Questao[], tema: string): void => {
-    const r = juntarNaAtividade(questoes, qs)
+    const r = juntarNaAtividade(questoes, qs, limite)
     setQuestoes(r.questoes)
+    setDaIa(true)
     if (!nome.trim() && tema) setNome(tema)
     setChegaram({ n: r.entraram, de: 'colar' })
     setAberto(null)
-    if (r.sobraram) setErro(`${quantasQuestoes(r.sobraram)} ficaram de fora: o limite é 60.`)
+    if (r.sobraram) setErro(`${quantasQuestoes(r.sobraram)} ficaram de fora: o limite é ${limite}.`)
   }
   const tirar = (i: number): void => {
     setCorrigindo(null)
@@ -156,11 +266,17 @@ export default function NovaAtividade(): React.JSX.Element {
   return (
     <Tela abas={false}>
       <Topo
-        titulo="Nova atividade"
+        titulo={
+          conferindo
+            ? `Questões de ${autor || 'um aluno'}`
+            : paraATurma
+              ? 'Questões para a turma'
+              : 'Nova atividade'
+        }
         direita={
-          guardadaEm ? (
+          guardadaEm && !conferindo ? (
             <View
-              accessibilityLabel={`Atividade ${guardadaHa(guardadaEm)}`}
+              accessibilityLabel={`${paraATurma ? 'Questões' : 'Atividade'} ${guardadaHa(guardadaEm)}`}
               style={estilos.guardada}
             >
               <Icone nome="guardado" cor={t.verde} tamanho={15} />
@@ -176,8 +292,8 @@ export default function NovaAtividade(): React.JSX.Element {
         {questoes.length ? ` · ${quantasQuestoes(questoes.length)}` : ''}
       </Texto>
       <Campo
-        rotulo="Nome da atividade"
-        placeholder="Multiplicação de frações"
+        rotulo={paraATurma || conferindo ? 'Tema' : 'Nome da atividade'}
+        placeholder={paraATurma ? 'Frações equivalentes' : 'Multiplicação de frações'}
         value={nome}
         onChangeText={(v) => {
           setNome(v)
@@ -185,21 +301,23 @@ export default function NovaAtividade(): React.JSX.Element {
         }}
         maxLength={120}
       />
-      <View style={{ gap: 6 }}>
-        <Rotulo tom="medio" style={{ fontSize: 12 }}>
-          Prazo
-        </Rotulo>
-        <Abas<Prazo>
-          rotulo="Prazo"
-          atual={prazo}
-          mudar={setPrazo}
-          opcoes={[
-            { valor: 'sem', nome: 'Sem prazo' },
-            { valor: '3', nome: 'Em 3 dias' },
-            { valor: '7', nome: 'Em 7 dias' }
-          ]}
-        />
-      </View>
+      {paraATurma || conferindo ? null : (
+        <View style={{ gap: 6 }}>
+          <Rotulo tom="medio" style={{ fontSize: 12 }}>
+            Prazo
+          </Rotulo>
+          <Abas<Prazo>
+            rotulo="Prazo"
+            atual={prazo}
+            mudar={setPrazo}
+            opcoes={[
+              { valor: 'sem', nome: 'Sem prazo' },
+              { valor: '3', nome: 'Em 3 dias' },
+              { valor: '7', nome: 'Em 7 dias' }
+            ]}
+          />
+        </View>
+      )}
 
       {chegaram && chegaram.n > 0 ? (
         <View
@@ -215,7 +333,7 @@ export default function NovaAtividade(): React.JSX.Element {
             </Texto>
             <Texto tom="medio" style={{ fontSize: 13, lineHeight: 18 }}>
               {chegaram.de === 'compartilhar' ? 'Vieram pelo Compartilhar. ' : ''}Confira, corrija
-              ou tire antes de publicar.
+              ou tire antes de {paraATurma ? 'mandar' : 'publicar'}.
             </Texto>
           </View>
         </View>
@@ -242,6 +360,7 @@ export default function NovaAtividade(): React.JSX.Element {
                   <EscreverQuestao
                     inicial={q}
                     titulo="Guardar a correção"
+                    dica={paraATurma || conferindo ? DICA_DO_TREINO : undefined}
                     aoPor={(nova) => {
                       setQuestoes((qs) =>
                         qs.map((x, j) => (j === i ? questaoCorrigida(x, nova) : x))
@@ -284,7 +403,10 @@ export default function NovaAtividade(): React.JSX.Element {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Tirar a questão ${i + 1}`}
-                    onPress={() => tirar(i)}
+                    onPress={() => {
+                      setRecusar(false)
+                      tirar(i)
+                    }}
                     style={[estilos.acao, { borderColor: t.borda }]}
                   >
                     <Icone nome="lixo" cor={t.medio} tamanho={17} />
@@ -304,35 +426,47 @@ export default function NovaAtividade(): React.JSX.Element {
               </Pressable>
             ) : null}
           </Painel>
-          <View style={estilos.dupla}>
-            <View style={{ flex: 1 }}>
-              <Secundario
-                titulo="Pedir mais"
-                icone="copiar"
-                aoTocar={() => {
-                  setCorrigindo(null)
-                  setAberto((a) => (a === 'ia' ? null : 'ia'))
-                }}
-              />
+          {conferindo ? null : (
+            <View style={estilos.dupla}>
+              <View style={{ flex: 1 }}>
+                <Secundario
+                  titulo="Pedir mais"
+                  icone="copiar"
+                  aoTocar={() => {
+                    setCorrigindo(null)
+                    setAberto((a) => (a === 'ia' ? null : 'ia'))
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Secundario
+                  titulo="Escrever uma"
+                  icone="lapis"
+                  aoTocar={() => {
+                    setCorrigindo(null)
+                    setAberto((a) => (a === 'escrever' ? null : 'escrever'))
+                  }}
+                />
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Secundario
-                titulo="Escrever uma"
-                icone="lapis"
-                aoTocar={() => {
-                  setCorrigindo(null)
-                  setAberto((a) => (a === 'escrever' ? null : 'escrever'))
-                }}
-              />
-            </View>
-          </View>
-          {aberto === 'ia' ? <GerarComIa temaInicial={nome} aoChegar={chegou} /> : null}
+          )}
+          {aberto === 'ia' ? (
+            <GerarComIa temaInicial={nome} aoChegar={chegou} paraATurma={paraATurma} />
+          ) : null}
           {aberto === 'escrever' ? (
             <EscreverQuestao
-              aoPor={(q) => setQuestoes((atual) => juntarNaAtividade(atual, [q]).questoes)}
+              titulo={paraATurma ? 'Pôr na lista' : undefined}
+              dica={paraATurma ? DICA_DO_TREINO : undefined}
+              aoPor={(q) => setQuestoes((atual) => juntarNaAtividade(atual, [q], limite).questoes)}
             />
           ) : null}
         </>
+      ) : conferindo ? (
+        lido.current ? (
+          <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+            Você tirou todas. Para não aprovar nada, recuse.
+          </Texto>
+        ) : null
       ) : (
         <>
           <Rotulo tom="medio" style={{ fontSize: 12 }}>
@@ -348,12 +482,17 @@ export default function NovaAtividade(): React.JSX.Element {
             ]}
           />
           {modo === 'ia' ? (
-            <GerarComIa temaInicial={nome} aoChegar={chegou} />
+            <GerarComIa temaInicial={nome} aoChegar={chegou} paraATurma={paraATurma} />
           ) : (
-            <EscreverQuestao aoPor={(q) => setQuestoes((atual) => [...atual, q])} />
+            <EscreverQuestao
+              titulo={paraATurma ? 'Pôr na lista' : undefined}
+              dica={paraATurma ? DICA_DO_TREINO : undefined}
+              aoPor={(q) => setQuestoes((atual) => [...atual, q])}
+            />
           )}
           <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17 }}>
-            A atividade fica guardada enquanto você vai à IA: sair do app não perde nada.
+            {paraATurma ? 'As questões ficam guardadas' : 'A atividade fica guardada'} enquanto você
+            vai à IA: sair do app não perde nada.
           </Texto>
         </>
       )}
@@ -362,16 +501,33 @@ export default function NovaAtividade(): React.JSX.Element {
       <Botao
         titulo={
           indo
-            ? 'Publicando…'
-            : questoes.length
-              ? `Publicar ${quantasQuestoes(questoes.length)}`
-              : 'Publicar'
+            ? conferindo
+              ? 'Aprovando…'
+              : paraATurma
+                ? 'Mandando…'
+                : 'Publicando…'
+            : `${conferindo ? 'Aprovar' : paraATurma ? 'Mandar' : 'Publicar'}${
+                questoes.length ? ` ${quantasQuestoes(questoes.length)}` : ''
+              }`
         }
         desligado={indo || !questoes.length || corrigindo !== null}
         aoTocar={() => void publicar()}
       />
+      {conferindo ? (
+        <Secundario
+          titulo={recusar ? 'Toque de novo: apaga as questões' : 'Recusar'}
+          icone="lixo"
+          aoTocar={() => void recusarTudo()}
+        />
+      ) : null}
       <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
-        A turma toda recebe. O gabarito só aparece para o aluno depois que ele entrega.
+        {conferindo
+          ? 'Aprovadas, vão para o Treino da turma com o nome de quem criou. Não contam nas atividades.'
+          : paraATurma
+            ? turma?.aprovar_questoes
+              ? `${turma.professor ?? 'O professor'} confere antes de a turma ver. Aprovadas, vão para o Treino da turma com o seu nome.`
+              : 'A turma vê no Treino da turma, com o seu nome.'
+            : 'A turma toda recebe. O gabarito só aparece para o aluno depois que ele entrega.'}
       </Texto>
     </Tela>
   )
@@ -379,10 +535,13 @@ export default function NovaAtividade(): React.JSX.Element {
 
 function GerarComIa({
   temaInicial,
-  aoChegar
+  aoChegar,
+  paraATurma = false
 }: {
   temaInicial: string
   aoChegar: (q: Questao[], tema: string) => void
+  /** aluno: até 30, para os colegas */
+  paraATurma?: boolean
 }): React.JSX.Element {
   const { t } = useTema()
   const [tema, setTema] = useState('')
@@ -395,7 +554,12 @@ function GerarComIa({
 
   const copiar = async (): Promise<void> => {
     if (!temaFinal) {
-      setAviso({ tom: 'vermelho', texto: 'Escreva o tema (ou o nome da atividade) primeiro.' })
+      setAviso({
+        tom: 'vermelho',
+        texto: paraATurma
+          ? 'Escreva o tema primeiro.'
+          : 'Escreva o tema (ou o nome da atividade) primeiro.'
+      })
       return
     }
     await Clipboard.setStringAsync(
@@ -426,7 +590,7 @@ function GerarComIa({
       />
       <Campo
         rotulo="Para quem"
-        placeholder="alunos do 8º ano"
+        placeholder={paraATurma ? 'meus colegas do 8º ano' : 'alunos do 8º ano'}
         value={publico}
         onChangeText={setPublico}
         maxLength={120}
@@ -435,7 +599,9 @@ function GerarComIa({
         rotulo="Quantas questões"
         atual={String(quantas)}
         mudar={(v) => setQuantas(Number(v))}
-        opcoes={QUANTAS_NA_ATIVIDADE.map((n) => ({ valor: String(n), nome: `${n} questões` }))}
+        opcoes={QUANTAS_NA_ATIVIDADE.filter((n) => !paraATurma || n <= QUESTOES_DO_ALUNO).map(
+          (n) => ({ valor: String(n), nome: `${n} questões` })
+        )}
       />
       <Secundario
         titulo={copiado ? 'Pedido copiado' : '1. Copiar o pedido'}
@@ -498,9 +664,12 @@ function EscreverQuestao({
   aoPor,
   inicial,
   titulo = 'Pôr na atividade',
-  aoCancelar
+  aoCancelar,
+  dica = 'por que é essa; o aluno vê depois de entregar'
 }: {
   aoPor: (q: Questao) => void
+  /** o que diz o campo do comentário */
+  dica?: string
   /** corrigir uma que já está na lista */
   inicial?: Questao
   titulo?: string
@@ -586,7 +755,7 @@ function EscreverQuestao({
       })}
       <Campo
         rotulo={inicial ? 'Resolução' : 'Comentário (opcional)'}
-        placeholder="por que é essa; o aluno vê depois de entregar"
+        placeholder={dica}
         value={comentario}
         onChangeText={setComentario}
         multiline
@@ -604,6 +773,7 @@ function EscreverQuestao({
 }
 
 const SEM_CONTORNO = { outlineStyle: 'none' } as object
+const DICA_DO_TREINO = 'por que é essa; o colega vê depois de responder'
 
 const estilos = StyleSheet.create({
   questao: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 8 },

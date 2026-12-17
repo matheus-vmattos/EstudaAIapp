@@ -53,6 +53,9 @@ export interface SessaoDeEstudo {
    *  entrega (as questões chegam sem gabarito) e nada vai para as suas
    *  respostas */
   atividade?: { id: string; turmaId: string }
+  /** Treino da turma (questões que os alunos criaram): estuda como sempre,
+   *  mas nada vai para as suas respostas (não são do seu banco) */
+  treino?: true
 }
 
 /** A sessão que acabou, para a tela de Resultado */
@@ -71,6 +74,8 @@ export interface FimDaSessao {
   /** foi uma atividade da turma (o id): as questões não estão no seu banco,
    *  a correção completa fica na tela da atividade */
   atividade?: string
+  /** foi o Treino da turma: refazer abre a própria questão, não o banco */
+  treino?: true
 }
 
 interface ValorDoEstudo {
@@ -94,6 +99,8 @@ interface ValorDoEstudo {
   abrir: (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => void
   /** abre a atividade da turma na mesma tela do estudo (na ordem do professor) */
   abrirAtividade: (a: { id: string; turmaId: string; nome: string; questoes: Questao[] }) => void
+  /** o Treino da turma: `chave` deixa o id de cada questão estável */
+  abrirTreino: (a: { chave: string; titulo: string; questoes: Questao[] }) => void
   /** a última sessão que terminou (só na memória) */
   fim: FimDaSessao | null
   terminar: (f: FimDaSessao) => void
@@ -452,6 +459,24 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     []
   )
 
+  const abrirTreino = useCallback((a: { chave: string; titulo: string; questoes: Questao[] }) => {
+    setSessao({
+      titulo: a.titulo,
+      questoes: a.questoes.map((q, n) => {
+        // refazer uma do treino: a questão já tem o id dela
+        const ja = (q as Questao & { id?: string }).id
+        return {
+          ...q,
+          id: ja?.startsWith('treino-') ? ja : `treino-${a.chave}#${n}`,
+          materia: q.materia || a.titulo,
+          resolucao: q.resolucao ?? ''
+        }
+      }),
+      ouvir: false,
+      treino: true
+    })
+  }, [])
+
   const valor: ValorDoEstudo = {
     banco,
     temBanco: !!fonte || compartilhado.length > 0,
@@ -468,6 +493,7 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     sessao,
     abrir,
     abrirAtividade,
+    abrirTreino,
     fim,
     terminar: setFim
   }

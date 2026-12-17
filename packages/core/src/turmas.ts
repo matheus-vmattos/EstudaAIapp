@@ -27,10 +27,15 @@ export interface TurmaResumo {
   alunos?: number
   pedidos?: number
   atividades?: number
+  /** questões dos alunos esperando a aprovação */
+  questoes_esperando?: number
   // aluno
   apelido?: string
   professor?: string
   para_fazer?: number
+  // os dois: alunos podem criar questões; e se passam pelo professor antes
+  alunos_criam?: boolean
+  aprovar_questoes?: boolean
 }
 
 export interface Membro {
@@ -48,6 +53,21 @@ export interface Atividade {
   prazo: string | null
   criada_em: string
 }
+
+/** questões que um aluno criou para a turma; aprovadas, são o Treino da turma */
+export interface QuestoesDaTurma {
+  id: string
+  turma_id: string
+  autor_id: string
+  nome: string
+  origem: 'ia' | 'escrita'
+  questoes: Questao[]
+  situacao: 'esperando' | 'aprovada'
+  criada_em: string
+}
+
+/** quantas um aluno manda de uma vez */
+export const QUESTOES_DO_ALUNO = 30
 
 export interface RespostaDeAluno {
   atividade_id: string
@@ -385,6 +405,10 @@ export interface RascunhoDeAtividade {
   questoes: Questao[]
   /** quando mudou (ms) */
   em: number
+  /** é um aluno criando questões para a turma (não uma atividade) */
+  paraATurma?: boolean
+  /** alguma veio da IA (o professor vê "fez com a IA") */
+  daIa?: boolean
 }
 
 /** depois disso o rascunho parado não pergunta mais "para onde" */
@@ -404,12 +428,13 @@ export function rascunhoAberto(
   )
 }
 
-/** junta as que chegaram às que já estavam, até 60; volta quantas entraram */
+/** junta as que chegaram às que já estavam, até 60 (ou o limite); volta quantas entraram */
 export function juntarNaAtividade(
   atual: Questao[],
-  novas: Questao[]
+  novas: Questao[],
+  limite = 60
 ): { questoes: Questao[]; entraram: number; sobraram: number } {
-  const cabem = Math.max(0, 60 - atual.length)
+  const cabem = Math.max(0, limite - atual.length)
   const entram = novas.slice(0, cabem)
   return {
     questoes: [...atual, ...entram],

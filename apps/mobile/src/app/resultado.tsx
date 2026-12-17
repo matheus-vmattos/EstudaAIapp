@@ -95,6 +95,13 @@ function Placar(): React.JSX.Element {
 
   const refazer = (questaoId: string, n: number): void => {
     leitor.parar()
+    // Treino da turma: a questão não está no seu banco; abre ela mesma
+    const doTreino = fim.treino ? fim.questoes.find((q) => q.id === questaoId) : null
+    if (doTreino) {
+      estudo.abrirTreino({ chave: questaoId, titulo: `Refazer Q${n}`, questoes: [doTreino] })
+      router.push('/estudar')
+      return
+    }
     estudo.abrir(
       { motivo: 'lacunas', titulo: `Refazer Q${n}`, detalhe: '', questoes: [questaoId] },
       false

@@ -9,6 +9,7 @@ import {
   type LinhaDoRanking,
   type Membro,
   type ModoDoRanking,
+  type QuestoesDaTurma,
   type RespostaDeAluno,
   type TurmaResumo
 } from '@estudaai/core/turmas'
@@ -67,7 +68,13 @@ interface ValorDasTurmas {
   }) => Promise<Feito<TurmaResumo>>
   mudar: (
     id: string,
-    o: Partial<{ nome: string; aprovar: boolean; ranking: ModoDoRanking }>
+    o: Partial<{
+      nome: string
+      aprovar: boolean
+      ranking: ModoDoRanking
+      alunos_criam: boolean
+      aprovar_questoes: boolean
+    }>
   ) => Promise<boolean>
   trocarConvite: (id: string, dias: number | null) => Promise<string | null>
   apagar: (id: string) => Promise<boolean>
@@ -386,10 +393,21 @@ export interface TurmaDoProfessor {
   atividades: Atividade[]
   respostas: RespostaDeAluno[]
   grupos: GrupoDeCartoes[]
+  /** as questões que os alunos criaram (esperando e aprovadas) */
+  dosAlunos: QuestoesDaTurma[]
 }
 
+const COLUNAS_DAS_QUESTOES = 'id, turma_id, autor_id, nome, origem, questoes, situacao, criada_em'
+const lerDosAlunos = (turmaId: string) =>
+  supabase
+    .from('questoes_da_turma')
+    .select(COLUNAS_DAS_QUESTOES)
+    .eq('turma_id', turmaId)
+    .order('criada_em', { ascending: false })
+    .returns<QuestoesDaTurma[]>()
+
 export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfessor | null> {
-  const [m, a, g] = await Promise.all([
+  const [m, a, g, q] = await Promise.all([
     supabase
       .from('membros_da_turma')
       .select('user_id, apelido, situacao, entrou_em')
@@ -407,7 +425,8 @@ export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfe
       .select('id, turma_id, autor_id, para_id, nome, cartoes, criado_em')
       .eq('turma_id', turmaId)
       .order('criado_em', { ascending: false })
-      .returns<GrupoDeCartoes[]>()
+      .returns<GrupoDeCartoes[]>(),
+    lerDosAlunos(turmaId)
   ])
   if (m.error || a.error || g.error) return null
   const ids = (a.data ?? []).map((x) => x.id)
@@ -428,7 +447,14 @@ export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfe
     if (r.error) return null
     respostas = r.data ?? []
   }
-  return { membros: m.data ?? [], atividades: a.data ?? [], respostas, grupos: g.data ?? [] }
+  return {
+    membros: m.data ?? [],
+    atividades: a.data ?? [],
+    respostas,
+    grupos: g.data ?? [],
+    // antes da migração das questões dos alunos, a tabela não existe: segue sem
+    dosAlunos: q.error ? [] : (q.data ?? [])
+  }
 }
 
 export interface AtividadeDoAluno {
@@ -445,10 +471,12 @@ export interface TurmaDoAluno {
   atividades: AtividadeDoAluno[]
   ranking: LinhaDoRanking[]
   colegas: Membro[]
+  /** o Treino da turma (aprovadas) e as suas que esperam o professor */
+  dosAlunos: QuestoesDaTurma[]
 }
 
 export async function lerTurmaDoAluno(turmaId: string): Promise<TurmaDoAluno | null> {
-  const [a, r, c] = await Promise.all([
+  const [a, r, c, q] = await Promise.all([
     supabase.rpc('atividades_para_mim', { p_turma: turmaId }),
     supabase.rpc('ranking_da_turma', { p_turma: turmaId }),
     supabase
@@ -457,13 +485,15 @@ export async function lerTurmaDoAluno(turmaId: string): Promise<TurmaDoAluno | n
       .eq('turma_id', turmaId)
       .eq('situacao', 'dentro')
       .order('apelido')
-      .returns<Membro[]>()
+      .returns<Membro[]>(),
+    lerDosAlunos(turmaId)
   ])
   if (a.error || r.error || c.error) return null
   return {
     atividades: (a.data as AtividadeDoAluno[] | null) ?? [],
     ranking: (r.data as LinhaDoRanking[] | null) ?? [],
-    colegas: c.data ?? []
+    colegas: c.data ?? [],
+    dosAlunos: q.error ? [] : (q.data ?? [])
   }
 }
 
@@ -537,4 +567,53 @@ export async function entregarAtividade(
   const a = data as AtividadeAberta
   turmasMudadas.add(a.turma_id)
   return a
+}
+
+// ---------- questões que os alunos criam ----------
+
+/** o aluno manda; volta a situação (esperando o professor ou já no treino) */
+export async function mandarQuestoes(o: {
+  turmaId: string
+  nome: string
+  origem: 'ia' | 'escrita'
+  questoes: Questao[]
+}): Promise<QuestoesDaTurma['situacao'] | null> {
+  const { data, error } = await supabase
+    .from('questoes_da_turma')
+    .insert({ turma_id: o.turmaId, nome: o.nome.trim(), origem: o.origem, questoes: o.questoes })
+    .select('situacao')
+    .single()
+  if (error || !data) return null
+  turmasMudadas.add(o.turmaId)
+  return (data as { situacao: QuestoesDaTurma['situacao'] }).situacao
+}
+
+export async function lerQuestoesDosAlunos(id: string): Promise<QuestoesDaTurma | null> {
+  const { data, error } = await supabase
+    .from('questoes_da_turma')
+    .select(COLUNAS_DAS_QUESTOES)
+    .eq('id', id)
+    .maybeSingle()
+  if (error || !data) return null
+  return data as QuestoesDaTurma
+}
+
+/** o professor corrige e aprova (ou só aprova) */
+export async function aprovarQuestoes(
+  id: string,
+  turmaId: string,
+  o: { nome?: string; questoes?: Questao[] } = {}
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('questoes_da_turma')
+    .update({ ...o, situacao: 'aprovada' })
+    .eq('id', id)
+  if (!error) turmasMudadas.add(turmaId)
+  return !error
+}
+
+export async function apagarQuestoes(id: string, turmaId: string): Promise<boolean> {
+  const { error } = await supabase.from('questoes_da_turma').delete().eq('id', id)
+  if (!error) turmasMudadas.add(turmaId)
+  return !error
 }

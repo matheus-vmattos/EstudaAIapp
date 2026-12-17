@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur'
 import { ehCrianca, pareceExercicios } from '@estudaai/core/exercicios'
 import { pareceChegada } from '@estudaai/core/gerarComIa'
 import { linkDoCompartilhado } from '@estudaai/core/links'
-import { juntarNaAtividade, lerAtividadeDaIa } from '@estudaai/core/turmas'
+import { juntarNaAtividade, lerAtividadeDaIa, QUESTOES_DO_ALUNO } from '@estudaai/core/turmas'
 import { Tabs, useRouter, type Href } from 'expo-router'
 import { useShareIntentContext } from 'expo-share-intent'
 import { useCallback, useEffect, useState } from 'react'
@@ -139,13 +139,18 @@ function useCompartilhado(): {
     }
     const lida = lerAtividadeDaIa(c.texto)
     if (!lida.ok) return
-    const r = juntarNaAtividade(c.rascunho.questoes, lida.questoes)
+    const r = juntarNaAtividade(
+      c.rascunho.questoes,
+      lida.questoes,
+      c.rascunho.paraATurma ? QUESTOES_DO_ALUNO : 60
+    )
     void (async () => {
       await guardarRascunho({
         ...c.rascunho,
         nome: c.rascunho.nome.trim() ? c.rascunho.nome : lida.tema,
         questoes: r.questoes,
-        em: Date.now()
+        em: Date.now(),
+        daIa: true
       })
       await marcarChegada(c.rascunho.turmaId, r.entraram)
       router.navigate({

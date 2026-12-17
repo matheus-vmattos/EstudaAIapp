@@ -64,6 +64,8 @@ function Sessao(): React.JSX.Element {
   // atividade da turma: as questões chegam sem gabarito e voltam corrigidas
   // na entrega (aí trocam aqui)
   const atividade = sessao!.atividade
+  // Treino da turma: nada vai para as suas respostas
+  const treino = !!sessao!.treino
   const { recarregar: recarregarTurmas } = useTurmas()
   const [questoes, setQuestoes] = useState(sessao!.questoes)
   const [enviando, setEnviando] = useState(false)
@@ -297,7 +299,7 @@ function Sessao(): React.JSX.Element {
   const conferir = (): void => {
     if (!marcada || conferida) return
     setConferidas((c) => c.map((x, k) => (k === i ? true : x)))
-    void responder(q, marcada, (Date.now() - inicioDaQuestao.current) / 1000)
+    if (!treino) void responder(q, marcada, (Date.now() - inicioDaQuestao.current) / 1000)
     if (ouvindo) {
       setLendo('resolucao')
       leitor.falar(falasDaResolucao(q, marcada))
@@ -465,7 +467,7 @@ function Sessao(): React.JSX.Element {
     // em branco não vai para o banco (não há letra); no placar, conta como erro
     questoes.forEach((x, k) => {
       const m = marcadas[k]
-      if (m) void responder(x, m, tempos.current[k] / 1000)
+      if (m && !treino) void responder(x, m, tempos.current[k] / 1000)
     })
     setMapa(true)
   }
@@ -516,7 +518,8 @@ function Sessao(): React.JSX.Element {
       brancoConta: !!prova && entregue,
       ouvir: ouvindo,
       porVoz,
-      ...(atividade ? { atividade: atividade.id } : {})
+      ...(atividade ? { atividade: atividade.id } : {}),
+      ...(treino ? { treino: true as const } : {})
     })
     router.replace('/resultado' as Href)
   }

@@ -11,6 +11,7 @@ import {
   textoDaMaisErrada,
   validadeDoConvite,
   type ModoDoRanking,
+  type QuestoesDaTurma,
   type TurmaResumo
 } from '@estudaai/core/turmas'
 import * as Clipboard from 'expo-clipboard'
@@ -24,10 +25,13 @@ import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { Abas, Inicial, Linha, Secundario, Topo } from '../../componentes/Turmas'
+import { useEstudo } from '../../dados/Estudo'
 import { useSessao } from '../../dados/Sessao'
 import {
   aceitarAluno,
   apagarAtividade,
+  apagarQuestoes,
+  aprovarQuestoes,
   lerTurmaDoAluno,
   lerTurmaDoProfessor,
   turmaMudou,
@@ -133,8 +137,10 @@ function DoProfessor({
     () => (dados ? desempenhoDosAlunos(dados.membros, dados.atividades, dados.respostas) : []),
     [dados]
   )
-  const nomeDe = (id: string): string =>
-    dados?.membros.find((m) => m.user_id === id)?.apelido ?? 'Você'
+  const nomeDe = (id: string, senao = 'Você'): string =>
+    dados?.membros.find((m) => m.user_id === id)?.apelido ?? senao
+  const esperando = (dados?.dosAlunos ?? []).filter((q) => q.situacao === 'esperando')
+  const noTreino = (dados?.dosAlunos ?? []).filter((q) => q.situacao === 'aprovada')
   const codigo = turma.codigo ?? ''
   const validade = validadeDoConvite(turma.convite_vence_em)
 
@@ -295,6 +301,55 @@ function DoProfessor({
             </Painel>
           ) : null}
 
+          {esperando.length ? (
+            <Painel style={{ gap: 0, borderColor: t.ambarBorda }}>
+              <Rotulo tom="ambar" style={{ fontSize: 12 }}>
+                {`Esperando você · ${esperando.length}`}
+              </Rotulo>
+              {esperando.map((q, k) => (
+                <View
+                  key={q.id}
+                  style={[
+                    { paddingVertical: 10 },
+                    k > 0 && { borderTopColor: t.borda, borderTopWidth: StyleSheet.hairlineWidth }
+                  ]}
+                >
+                  <Texto style={{ fontSize: 15, lineHeight: 20 }}>
+                    {`${nomeDe(q.autor_id, 'Um aluno')} · ${quantasQuestoes(q.questoes.length)}`}
+                  </Texto>
+                  <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                    {`${q.nome} · ${q.origem === 'ia' ? 'fez com a IA' : 'escreveu na mão'}`}
+                  </Texto>
+                  <View style={[estilos.dupla, { marginTop: 8 }]}>
+                    <View style={{ flex: 1 }}>
+                      <Secundario
+                        titulo="Ver e corrigir"
+                        icone="lapis"
+                        aoTocar={() =>
+                          router.push({
+                            pathname: '/turmas/atividade',
+                            params: {
+                              turma: turma.id,
+                              revisar: q.id,
+                              autor: nomeDe(q.autor_id, 'um aluno')
+                            }
+                          } as unknown as Href)
+                        }
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Secundario
+                        titulo="Aprovar"
+                        icone="feito"
+                        aoTocar={() => void aprovarQuestoes(q.id, turma.id).then(mudouAqui)}
+                      />
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </Painel>
+          ) : null}
+
           <Abas<AbaDoProfessor>
             rotulo="Parte da turma"
             atual={aba}
@@ -431,6 +486,74 @@ function DoProfessor({
                 ))}
               </Painel>
               <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+                Questões dos alunos
+              </Rotulo>
+              <Painel style={{ gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Texto style={{ fontSize: 15 }}>Alunos podem criar questões</Texto>
+                    <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                      {turma.alunos_criam
+                        ? 'Pela IA deles ou escrevendo, como você.'
+                        : 'Desligado até você ligar.'}
+                    </Texto>
+                  </View>
+                  <Chave
+                    ligada={!!turma.alunos_criam}
+                    aoMudar={(v) => void mudar(turma.id, { alunos_criam: v })}
+                    rotulo="Alunos podem criar questões"
+                  />
+                </View>
+                {turma.alunos_criam ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <Texto style={{ fontSize: 15 }}>Passam por mim antes</Texto>
+                      <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                        {turma.aprovar_questoes !== false
+                          ? 'Você aprova antes de a turma ver.'
+                          : 'Vão direto para o Treino da turma.'}
+                      </Texto>
+                    </View>
+                    <Chave
+                      ligada={turma.aprovar_questoes !== false}
+                      aoMudar={(v) => void mudar(turma.id, { aprovar_questoes: v })}
+                      rotulo="Passam por mim antes"
+                    />
+                  </View>
+                ) : null}
+                <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17 }}>
+                  As aprovadas viram o Treino da turma, com o nome de quem criou. Não contam nas
+                  atividades nem no ranking.
+                </Texto>
+              </Painel>
+              {noTreino.length ? (
+                <Painel style={{ gap: 0, paddingVertical: 4 }}>
+                  <Rotulo tom="fraco" style={{ fontSize: 12, paddingTop: 10 }}>
+                    {`Treino da turma · ${noTreino.length}`}
+                  </Rotulo>
+                  {noTreino.map((q) => (
+                    <Linha
+                      key={q.id}
+                      titulo={q.nome}
+                      sub={`${quantasQuestoes(q.questoes.length)} · de ${nomeDe(q.autor_id, 'um aluno que saiu')}`}
+                      direita={
+                        <TextoDeAcao
+                          tom={armado === `treino:${q.id}` ? 'vermelho' : 'medio'}
+                          aoTocar={() =>
+                            confirmar(
+                              `treino:${q.id}`,
+                              () => void apagarQuestoes(q.id, turma.id).then(mudouAqui)
+                            )
+                          }
+                        >
+                          {armado === `treino:${q.id}` ? 'Confirmar' : 'Tirar'}
+                        </TextoDeAcao>
+                      }
+                    />
+                  ))}
+                </Painel>
+              ) : null}
+              <Rotulo tom="fraco" style={{ fontSize: 12 }}>
                 Ranking
               </Rotulo>
               <Painel style={{ gap: 10 }}>
@@ -548,6 +671,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
   const router = useRouter()
   const { sessao } = useSessao()
   const { grupos, sair, recarregar, autores } = useTurmas()
+  const { abrirTreino } = useEstudo()
   const [dados, setDados] = useState<TurmaDoAluno | null>(null)
   const [falhou, setFalhou] = useState(false)
   const [armado, confirmar] = useConfirmar()
@@ -576,6 +700,19 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
   const feitas = (dados?.atividades ?? []).filter((a) => a.entregue)
   const fazer = (id: string): void =>
     router.push({ pathname: '/turmas/fazer', params: { id } } as unknown as Href)
+  const eu = sessao?.user.id
+  const noTreino = (dados?.dosAlunos ?? []).filter((q) => q.situacao === 'aprovada')
+  const minhasEsperando = (dados?.dosAlunos ?? []).filter(
+    (q) => q.situacao === 'esperando' && q.autor_id === eu
+  )
+  const autorDe = (q: QuestoesDaTurma): string =>
+    q.autor_id === eu
+      ? 'suas'
+      : `de ${dados?.colegas.find((c) => c.user_id === q.autor_id)?.apelido ?? 'um colega'}`
+  const treinar = (q: QuestoesDaTurma): void => {
+    abrirTreino({ chave: q.id, titulo: q.nome, questoes: q.questoes })
+    router.push('/estudar' as Href)
+  }
 
   return (
     <Tela abas={false}>
@@ -696,6 +833,55 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
             </>
           ) : null}
 
+          {noTreino.length || minhasEsperando.length ? (
+            <Painel style={{ gap: 0, paddingVertical: 4 }}>
+              <Rotulo tom="fraco" style={{ fontSize: 12, paddingTop: 10 }}>
+                Treino da turma
+              </Rotulo>
+              {noTreino.map((q) => (
+                <Linha
+                  key={q.id}
+                  titulo={q.nome}
+                  sub={`${quantasQuestoes(q.questoes.length)} · ${autorDe(q)}`}
+                  rotulo={`Treinar ${q.nome}`}
+                  aoTocar={() => treinar(q)}
+                />
+              ))}
+              {minhasEsperando.map((q) => (
+                <Linha
+                  key={q.id}
+                  titulo={q.nome}
+                  sub={`${quantasQuestoes(q.questoes.length)} · esperando ${turma.professor ?? 'o professor'}`}
+                  tomDoSub="ambar"
+                />
+              ))}
+            </Painel>
+          ) : null}
+          {turma.alunos_criam ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: '/turmas/atividade',
+                  params: { turma: turma.id }
+                } as unknown as Href)
+              }
+              style={({ pressed }) => [
+                estilos.criar,
+                { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.75 : 1 }
+              ]}
+            >
+              <Icone nome="lapis" cor={t.destaque} tamanho={18} />
+              <View style={{ flex: 1 }}>
+                <Texto style={{ fontSize: 15, lineHeight: 20 }}>Criar questões para a turma</Texto>
+                <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                  Mesmo jeito do professor: pela sua IA ou escrevendo
+                </Texto>
+              </View>
+              <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+            </Pressable>
+          ) : null}
+
           <Rotulo tom="fraco" style={{ fontSize: 12 }}>
             Cartões da turma
           </Rotulo>
@@ -763,5 +949,15 @@ const estilos = StyleSheet.create({
   engano: { borderWidth: 1, borderRadius: 12, padding: 10 },
   trilho: { height: 6, borderRadius: 3 },
   acao: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 2 },
-  posto: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 12 }
+  posto: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 12 },
+  criar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    borderWidth: 1,
+    borderRadius: RAIO.medio,
+    paddingHorizontal: 14,
+    paddingVertical: 12
+  }
 })
