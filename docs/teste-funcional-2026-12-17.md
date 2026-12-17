@@ -412,3 +412,84 @@ falando e a IA aponta onde errou — tutor oral de verdade.
 - Como detectar voz do usuário vs. eco do TTS sem fone (cancelamento de
   eco da plataforma ajuda)?
 - Impacto em bateria e em permissão de microfone nas lojas.
+
+---
+
+# Teste 3 — regressão após PRs #37 a #42 (17/12, fim da tarde)
+
+Teste na versão web atualizada, mesma conta de teste, aluno na turma
+"Teste" e professor na turma própria. Objetivo: verificar as correções
+dos testes anteriores e caçar regressões. APK novo (build 118, gerado
+automaticamente no merge para a main) já publicado em Releases
+"android-teste"; o teste de voz real fica para o aparelho.
+
+## Corrigido
+
+- **Convite antes do login (item 1)**: deslogado, o link mostra "Convite
+  para uma turma (2RYY-8AEP). Entre ou crie a conta: a turma abre logo
+  depois." e, após logar, cai sozinho na tela do convite com o código
+  preenchido, sem reabrir o link nem digitar. Ressalva: antes do login
+  aparece o código, mas não o nome da turma nem quem convidou.
+- **Esqueci minha senha (item 11)**: visível no formulário e responde
+  ("Escreva o e-mail da conta acima"). Envio do e-mail de recuperação não
+  foi concluído no teste.
+- **Ranking soma todas as atividades (item 5)**: 83% em 6 questões
+  (1/1 + 4/5), não mais 100% parcial.
+- **Formulário de e-mail abre em "Entrar"** (item 11), não mais em
+  "Criar conta".
+- **Turmas reforma e ordem nova**: selos Professor/Aluno, pendências,
+  atividade guardada como rascunho funcionando (sair e reabrir mantém,
+  com selo "Guardada"), convite com Copiar/WhatsApp, questões em ordem
+  nova a cada sessão e sessão abandonada restaurada ao voltar.
+
+## Parcial / não corrigido
+
+- **Gabarito/explicação nas certas da turma (item 4): NÃO corrigido.**
+  Certa continua só com "certa" e enunciado, sem gabarito nem explicação,
+  e tocar no cartão não expande. Só a errada mostra marcação, certa e
+  explicação. No estudo comum, a certa mostra explicação completa.
+- **Listas atualizando na hora (item 2): não comprovável na entrega**,
+  porque não há refazer atividade já feita nem prévia do professor como
+  aluno — o cartão da atividade do professor só oferece "Apagar", sem
+  detalhe/prévia. Isso por si é problema de uso e de testabilidade:
+  professor não enxerga a atividade como o aluno vê. Fora da turma, o
+  percentual de matéria subiu sem recarregar (67% → 88%).
+- **Avanço por alternativa na turma (item 3): não testável**, pelo mesmo
+  motivo (sem atividade para fazer/refazer).
+- **Responder falando na web**: existe em Perfil → Voz com comandos
+  anunciados ("repetir", letra, "conferir", "próxima", "pausar"),
+  subopção "Conferir sozinho após 2 s" e aviso de privacidade. Na
+  questão, só aparece após ativar "Ouvir a questão", mostra "Sem o
+  microfone · libere nas configurações do celular", não pede permissão
+  do navegador e nenhum comando é anunciado na própria questão. A
+  leitura em voz alta não tocou neste navegador e "Continuar" não
+  retomou. Voz real só no APK, em aparelho.
+- **Carregamento (item 10/27)**: recarregar a página mostra spinner com
+  logo, mas trocar de aba ainda mostra área principal em branco sem
+  indicador (Turmas, Questões, Cartões, resultado, revisar).
+- **Textos antigos (item 13/28)**: dentro da turma já é "do professor" e
+  "1 cartão", mas a lista de turmas ainda diz "do o professor" e Cartões
+  ainda mostra "1 cartões" no baralho Charada.
+- **Home reflete progresso parcialmente**: "Próximo passo" mudou após
+  estudar; nota segue "—/6,0" com explicação da régua.
+
+## Problemas novos
+
+- **Alta: deep link/refresh de turma perde a tela.** Abrir ou recarregar
+  direto `/turmas/<id>` cai na home em vez de manter a turma. O link de
+  convite funciona; o endereço da turma, não.
+- **Média**: sem refazer atividade e sem prévia do professor como aluno;
+  "Voltar" de dentro da turma cai na home, não na lista de turmas;
+  durante o carregamento da turma do professor, "Apagar a turma"/"Apagar"
+  já ficam visíveis junto do spinner; nome do aluno aparece na
+  turma/ranking, mas não na sessão de estudo nem na revisão de cartões.
+- **Baixa**: convite deslogado sem nome da turma; textos antigos
+  persistentes em telas específicas (acima).
+
+## Regressões
+
+Nenhuma quebra nova nas correções principais (convite e esqueci-senha).
+Persistem branco sem indicador entre abas e textos antigos pontuais.
+Prioridade sugerida: deep link da turma, refazer/pré-visualizar
+atividade (destrava validar listas e avanço por alternativa) e gabarito
+com explicação nas certas da turma.
