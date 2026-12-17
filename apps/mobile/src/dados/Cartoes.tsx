@@ -25,6 +25,7 @@ import { useFila } from './Fila'
 import { useSessao } from './Sessao'
 import { useTurmas } from './Turmas'
 import { buscarTexto } from './conteudo'
+import { depoisDaAbertura } from './ocioso'
 import { supabase } from './supabase'
 
 /** Os cartões prontos da caixa do objetivo e a revisão de cada um (agenda do
@@ -135,6 +136,8 @@ export function CartoesProvider({ children }: { children: ReactNode }): React.JS
       } catch {
         // sem cópia: espera a da internet
       }
+      await depoisDaAbertura()
+      if (!vale) return
       try {
         const novos = await carregarCartoes(fonte, buscarTexto)
         if (!vale) return

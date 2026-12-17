@@ -22,6 +22,7 @@ import { Platform } from 'react-native'
 import { carregarMaterias, type MateriaDoObjetivo } from './materias'
 import { useSessao } from './Sessao'
 import { buscarTexto } from './conteudo'
+import { depoisDaAbertura } from './ocioso'
 import { supabase } from './supabase'
 
 /** A aba Anotações: a árvore matéria › assunto › tópico (public.topicos), o
@@ -223,6 +224,8 @@ export function AnotacoesProvider({ children }: { children: ReactNode }): React.
       } catch {
         // sem cópia: espera a da internet
       }
+      await depoisDaAbertura()
+      if (!vale) return
       const ms = await carregarMaterias(objetivoId, edital)
       if (!vale) return
       if (!ms) {
