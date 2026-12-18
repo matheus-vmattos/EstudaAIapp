@@ -11,7 +11,8 @@ import { Icone, type NomeDoIcone } from './Icone'
 import { Botao } from './Painel'
 import { Texto } from './Texto'
 
-/** topo das telas de turma: voltar e o título */
+/** topo das telas de turma: voltar e o título (aberta por link, sem nada
+ *  atrás, o Voltar leva à aba Turmas) */
 export function Topo({
   titulo,
   direita
@@ -27,7 +28,7 @@ export function Topo({
         accessibilityRole="button"
         accessibilityLabel="Voltar"
         hitSlop={6}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as Href))}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/turmas' as Href))}
         style={estilos.voltar}
       >
         <Icone nome="voltar" cor={t.texto} />

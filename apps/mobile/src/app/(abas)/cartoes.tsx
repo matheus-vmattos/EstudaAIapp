@@ -1,3 +1,4 @@
+import { quantosCartoes } from '@estudaai/core/turmas'
 import {
   buscarCartoes,
   filaDeCartoes,
@@ -220,14 +221,14 @@ function CartoesDaAba(): React.JSX.Element {
           </View>
 
           <Rotulo tom="fraco" style={{ fontSize: 13 }}>
-            {`Por matéria · ${cartoes.length} cartões`}
+            {`Por matéria · ${quantosCartoes(cartoes.length)}`}
           </Rotulo>
           <View style={{ gap: 6 }}>
             {materias.map((m) => (
               <Pressable
                 key={m.nome}
                 accessibilityRole="button"
-                accessibilityLabel={`${m.nome}: ${m.hoje} para hoje, ${m.total} cartões`}
+                accessibilityLabel={`${m.nome}: ${m.hoje} para hoje, ${quantosCartoes(m.total)}`}
                 onPress={() => abrir({ materia: m.nome })}
                 style={[estilos.materia, { borderColor: t.borda, backgroundColor: t.painel }]}
               >
@@ -237,7 +238,7 @@ function CartoesDaAba(): React.JSX.Element {
                   </Texto>
                   <Numero tom="fraco" style={{ fontSize: 11 }}>
                     {edital ? `${pct(m.peso)} da nota · ` : ''}
-                    {m.total} cartões
+                    {quantosCartoes(m.total)}
                   </Numero>
                 </View>
                 <Numero tom={m.hoje ? 'destaque' : 'fraco'} style={{ fontSize: 12 }}>

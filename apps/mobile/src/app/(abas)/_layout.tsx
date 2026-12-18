@@ -162,11 +162,51 @@ function useCompartilhado(): {
   return { chegada, escolher, fechar: () => setChegada(null) }
 }
 
+/** As abas montam na 1ª visita, e isso deixava a área em branco por um
+ *  instante. Com o app já parado no Início, elas montam por trás, uma por
+ *  vez; a abertura continua leve e a troca de aba fica imediata. Turmas só
+ *  lê ao ganhar foco; Links lê a lista (um pedido pequeno, já com o app
+ *  parado). */
+function usePreCarregarAbas(semLinks: boolean): void {
+  const router = useRouter()
+  useEffect(() => {
+    const fila = ABAS.filter((a) => a.nome !== 'index' && !(a.nome === 'links' && semLinks))
+    let vez: ReturnType<typeof setTimeout> | undefined
+    // espera um momento ocioso quando o aparelho diz qual (o site diz)
+    const ocioso = (f: () => void): void => {
+      const ric = (globalThis as { requestIdleCallback?: (f: () => void, o?: object) => number })
+        .requestIdleCallback
+      if (ric) ric(f, { timeout: 2000 })
+      else f()
+    }
+    let parou = false
+    const proxima = (): void => {
+      const a = fila.shift()
+      if (!a || parou) return
+      ocioso(() => {
+        if (parou) return
+        try {
+          router.prefetch(`/${a.nome}` as Href)
+        } catch {
+          // sem pré-carga a aba só monta na hora, como antes
+        }
+        vez = setTimeout(proxima, 400)
+      })
+    }
+    vez = setTimeout(proxima, 2500)
+    return () => {
+      parou = true
+      clearTimeout(vez)
+    }
+  }, [router, semLinks])
+}
+
 export default function LayoutDasAbas(): React.JSX.Element {
   const { t } = useTema()
   const { objetivo } = useSessao()
   // conta de criança: sem links para fora
   const semLinks = !!objetivo && ehCrianca(objetivo.edital)
+  usePreCarregarAbas(semLinks)
   const compartilhado = useCompartilhado()
   // o que espera a pessoa nas turmas: o número na aba
   const { total: esperando } = useEsperando()

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { ActivityIndicator, Pressable, View } from 'react-native'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
@@ -20,6 +20,8 @@ export default function Fazer(): React.JSX.Element {
   const { abrirAtividade: abrirNoEstudo } = useEstudo()
   const [a, setA] = useState<AtividadeAberta | null>(null)
   const [falhou, setFalhou] = useState(false)
+  // nas certas, a explicação fica fechada: abre com um toque
+  const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set())
 
   useEffect(() => {
     let vale = true
@@ -83,6 +85,8 @@ export default function Fazer(): React.JSX.Element {
         const certa = !!minha?.certa
         const doEngano = (minha?.letra && q.comentarios?.[minha.letra]?.trim()) || ''
         const comentario = [doEngano, q.resolucao?.trim() ?? ''].filter(Boolean).join('\n\n')
+        const explicacao = q.resolucao?.trim() ?? ''
+        const aberta = abertas.has(n)
         return (
           <Painel key={n} style={{ gap: 6, borderColor: certa ? t.borda : t.ambarBorda }}>
             <Texto tom={certa ? 'verde' : 'ambar'} style={{ fontSize: 13 }}>
@@ -94,6 +98,30 @@ export default function Fazer(): React.JSX.Element {
                   : `em branco; a certa é ${q.gabarito}`}
             </Texto>
             <Texto style={{ fontSize: 15, lineHeight: 22 }}>{q.enunciado}</Texto>
+            {certa && explicacao ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: aberta }}
+                hitSlop={8}
+                onPress={() =>
+                  setAbertas((x) => {
+                    const y = new Set(x)
+                    if (y.has(n)) y.delete(n)
+                    else y.add(n)
+                    return y
+                  })
+                }
+              >
+                <Texto tom="destaque" style={{ fontSize: 14, paddingVertical: 6 }}>
+                  {aberta ? 'Fechar a explicação' : 'Ver a explicação'}
+                </Texto>
+              </Pressable>
+            ) : null}
+            {certa && aberta ? (
+              <Texto tom="medio" style={{ fontSize: 14, lineHeight: 20 }}>
+                {explicacao}
+              </Texto>
+            ) : null}
             {!certa ? (
               <Texto tom="verde" style={{ fontSize: 14, lineHeight: 20 }}>
                 {q.gabarito}) {q.alternativas.find((x) => x.letra === q.gabarito)?.texto}
@@ -107,7 +135,14 @@ export default function Fazer(): React.JSX.Element {
           </Painel>
         )
       })}
-      <Botao titulo="Voltar à turma" aoTocar={() => router.back()} />
+      <Botao
+        titulo="Voltar à turma"
+        aoTocar={() =>
+          router.canGoBack()
+            ? router.back()
+            : router.replace(`/turmas/${a.turma_id}` as Href)
+        }
+      />
     </Tela>
   )
 }
