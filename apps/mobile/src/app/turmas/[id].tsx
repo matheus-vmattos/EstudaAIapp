@@ -633,19 +633,22 @@ function DoProfessor({
         </>
       )}
 
-      <TextoDeAcao
-        tom={armado === 'turma' ? 'vermelho' : 'medio'}
-        aoTocar={() =>
-          confirmar(
-            'turma',
-            () => void apagar(turma.id).then((ok) => ok && router.replace('/turmas' as Href))
-          )
-        }
-      >
-        {armado === 'turma'
-          ? 'Toque de novo: apaga a turma, as atividades e as respostas'
-          : 'Apagar a turma'}
-      </TextoDeAcao>
+      {/* só depois de abrir: junto do carregando parecia a única ação */}
+      {dados ? (
+        <TextoDeAcao
+          tom={armado === 'turma' ? 'vermelho' : 'medio'}
+          aoTocar={() =>
+            confirmar(
+              'turma',
+              () => void apagar(turma.id).then((ok) => ok && router.replace('/turmas' as Href))
+            )
+          }
+        >
+          {armado === 'turma'
+            ? 'Toque de novo: apaga a turma, as atividades e as respostas'
+            : 'Apagar a turma'}
+        </TextoDeAcao>
+      ) : null}
     </Tela>
   )
 }
@@ -920,17 +923,19 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
         </>
       )}
 
-      <TextoDeAcao
-        tom={armado === 'sair' ? 'vermelho' : 'medio'}
-        aoTocar={() =>
-          confirmar(
-            'sair',
-            () => void sair(turma.id).then((ok) => ok && router.replace('/turmas' as Href))
-          )
-        }
-      >
-        {armado === 'sair' ? 'Toque de novo para sair da turma' : 'Sair da turma'}
-      </TextoDeAcao>
+      {dados ? (
+        <TextoDeAcao
+          tom={armado === 'sair' ? 'vermelho' : 'medio'}
+          aoTocar={() =>
+            confirmar(
+              'sair',
+              () => void sair(turma.id).then((ok) => ok && router.replace('/turmas' as Href))
+            )
+          }
+        >
+          {armado === 'sair' ? 'Toque de novo para sair da turma' : 'Sair da turma'}
+        </TextoDeAcao>
+      ) : null}
     </Tela>
   )
 }

@@ -5,6 +5,7 @@ import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed
 import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular'
 import { ehCrianca } from '@estudaai/core/exercicios'
 import { codigoDoTexto } from '@estudaai/core/turmas'
+import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import { useFonts } from 'expo-font'
 import { Stack, usePathname, useRouter, type Href } from 'expo-router'
@@ -35,6 +36,7 @@ function Pilha(): React.JSX.Element {
   useLacunaQueChegou()
   const { pronto, sessao, objetivo, erro, recarregar, sair, novaSenha } = useSessao()
   useConviteDoLink(pronto, !!sessao)
+  useVoltaAoEndereco(pronto, !!sessao)
   // o objetivo é opcional: com conta, já entra nas abas; o cadastro abre do
   // Início (ou quando uma tela precisa dele) e fecha sozinho ao salvar
   const destino = !sessao ? '/entrar' : '/'
@@ -153,6 +155,41 @@ function NovaSenha(): React.JSX.Element {
 // (lido uma vez só: depois de aberto, o convite não volta)
 let enderecoInicial: string | null =
   Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : null
+
+// telas que não abrem sozinhas (dependem de algo em memória) ou que a pilha
+// já decide
+const NAO_VOLTA = /^\/(entrar|cadastro|estudar|resultado|revisar|apagar-conta|termos|privacidade)?(\/|$)/
+
+/** o caminho do app no endereço inicial do site, sem a base (/EstudaAIapp) */
+function caminhoInicial(): string | null {
+  if (!enderecoInicial) return null
+  const u = new URL(enderecoInicial)
+  const base = (Constants.expoConfig?.experiments?.baseUrl ?? '').replace(/\/$/, '')
+  let caminho = u.pathname
+  if (base && caminho.startsWith(base)) caminho = caminho.slice(base.length)
+  caminho = caminho.replace(/\/$/, '') || '/'
+  if (NAO_VOLTA.test(caminho) || /[?&]codigo=/.test(u.search)) return null
+  return caminho + u.search
+}
+
+// lido antes de o convite apagar enderecoInicial
+let enderecoParaVoltar: string | null = caminhoInicial()
+
+/** Link direto ou recarregar numa tela (ex.: /turmas/<id>): enquanto a sessão
+ *  carrega, a pilha protegida manda para o Início e o endereço se perde. Ele
+ *  fica guardado e reabre quando a pessoa chega às abas (com ou sem login). */
+function useVoltaAoEndereco(pronto: boolean, dentro: boolean): void {
+  const router = useRouter()
+  const onde = usePathname()
+  useEffect(() => {
+    if (!pronto || !dentro || onde !== '/' || !enderecoParaVoltar) return
+    const destino = enderecoParaVoltar
+    enderecoParaVoltar = null
+    // uma tela de turma abre por cima da aba Turmas: o Voltar volta para ela
+    if (destino.startsWith('/turmas/')) router.navigate('/turmas' as Href)
+    router.push(destino as Href)
+  }, [pronto, dentro, onde, router])
+}
 
 /** O link do convite de turma: o código fica guardado e, quando a pessoa
  *  chega ao app (depois do login e do cadastro, se precisar), a tela do

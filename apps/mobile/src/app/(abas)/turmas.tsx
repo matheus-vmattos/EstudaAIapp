@@ -1,3 +1,4 @@
+import { doProfessor } from '@estudaai/core/turmas'
 import { useFocusEffect, useRouter, type Href } from 'expo-router'
 import { useCallback } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
@@ -92,7 +93,7 @@ export default function AbaTurmas(): React.JSX.Element {
                       key={x.id}
                       rotulo={`Abrir ${x.nome}`}
                       titulo={x.nome}
-                      sub={`do ${x.professor ?? 'professor'}${x.para_fazer ? '' : ' · em dia'}`}
+                      sub={`${doProfessor(x.professor)}${x.para_fazer ? '' : ' · em dia'}`}
                       direita={
                         x.para_fazer ? (
                           <Numero tom="ambar" style={{ fontSize: 13 }}>
