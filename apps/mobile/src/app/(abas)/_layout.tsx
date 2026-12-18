@@ -5,12 +5,13 @@ import { linkDoCompartilhado } from '@estudaai/core/links'
 import { juntarNaAtividade, lerAtividadeDaIa, QUESTOES_DO_ALUNO } from '@estudaai/core/turmas'
 import { Tabs, useRouter, type Href } from 'expo-router'
 import { useShareIntentContext } from 'expo-share-intent'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 import { FolhaDaChegada, type Chegada, type Destino } from '../../componentes/FolhaDaChegada'
 import { Icone, type NomeDoIcone } from '../../componentes/Icone'
 import { useEsperando } from '../../componentes/Turmas'
 import { lerEApagar } from '../../dados/arquivoCompartilhado'
+import { chegadaGuardada, esquecerChegada, guardarChegada } from '../../dados/chegadaGuardada'
 import { useExercicios } from '../../dados/Exercicios'
 import { useGerar } from '../../dados/Gerar'
 import {
@@ -41,7 +42,7 @@ function useCompartilhado(): {
   fechar: () => void
 } {
   const router = useRouter()
-  const { receber, avisar } = useGerar()
+  const { receber, avisar, recebido } = useGerar()
   const exercicios = useExercicios()
   const { objetivo } = useSessao()
   const crianca = !!objetivo && ehCrianca(objetivo.edital)
@@ -50,6 +51,8 @@ function useCompartilhado(): {
   // as questões da IA: com uma atividade aberta, pergunta para onde vão
   const daIa = useCallback(
     async (texto: string, arquivoApagado?: boolean): Promise<void> => {
+      // guardada até a leitura terminar: se o app reabrir no meio, retoma
+      await guardarChegada(texto, arquivoApagado)
       const rascunho = await rascunhoAbertoAgora()
       const lida = rascunho ? lerAtividadeDaIa(texto) : null
       if (rascunho && lida?.ok) {
@@ -67,37 +70,60 @@ function useCompartilhado(): {
     },
     [router, receber]
   )
+  // o app reabriu no meio de uma leitura (o Android faz isso às vezes ao
+  // compartilhar): a resposta guardada volta a ser lida, uma vez por abertura
+  const retomou = useRef(false)
+  const lendoAgora = recebido !== null
+  useEffect(() => {
+    if (retomou.current) return
+    retomou.current = true
+    if (lendoAgora) return
+    void chegadaGuardada().then((c) => {
+      if (c) void daIa(c.texto, c.arquivoApagado)
+    })
+  }, [daIa, lendoAgora])
   useEffect(() => {
     if (!hasShareIntent) return
-    // o arquivo que a IA criou: lê, apaga a cópia e segue como texto
+    // o arquivo que a IA criou: lê, guarda o texto, apaga a cópia e segue
     if (!shareIntent.text && shareIntent.files?.length) {
       const arquivos = shareIntent.files
       resetShareIntent()
-      void lerEApagar(arquivos).then((lido) => {
-        if (!lido) {
-          // nunca calado: o que chegou não é um arquivo de texto
-          router.navigate('/questoes')
-          avisar(
-            'Esse arquivo não é a resposta com as questões. Na sua IA, compartilhe a resposta como texto ou toque em Copiar e cole aqui.'
-          )
-          return
-        }
-        if ('erro' in lido) {
-          router.navigate('/questoes')
-          avisar(lido.erro)
-          return
-        }
-        if (exercicios.ativo && pareceExercicios(lido.texto)) {
-          const r = exercicios.receber(lido.texto)
-          router.navigate(
-            (r.ok
-              ? '/exercicios/conferir'
-              : { pathname: '/questoes', params: { erro: r.erro } }) as Href
-          )
-          return
-        }
-        void daIa(lido.texto, lido.apagado)
-      })
+      void lerEApagar(arquivos, (texto) => guardarChegada(texto))
+        .catch(() => ({
+          erro: 'Não deu para abrir o arquivo. Na sua IA, toque em Copiar na resposta e cole aqui.'
+        }))
+        .then(async (lido) => {
+          if (lido && 'erro' in lido && (await chegadaGuardada())) {
+            // o mesmo compartilhamento entregue de novo depois de o app
+            // reabrir: a cópia já foi lida e apagada, e a guardada é retomada
+            return
+          }
+          if (!lido) {
+            // nunca calado: o que chegou não é um arquivo de texto
+            router.navigate('/questoes')
+            avisar(
+              'Esse arquivo não é a resposta com as questões. Na sua IA, compartilhe a resposta como texto ou toque em Copiar e cole aqui.'
+            )
+            return
+          }
+          if ('erro' in lido) {
+            router.navigate('/questoes')
+            avisar(lido.erro)
+            return
+          }
+          if (exercicios.ativo && pareceExercicios(lido.texto)) {
+            // os exercícios têm o seu caminho: não ficam para reler em Questões
+            void esquecerChegada()
+            const r = exercicios.receber(lido.texto)
+            router.navigate(
+              (r.ok
+                ? '/exercicios/conferir'
+                : { pathname: '/questoes', params: { erro: r.erro } }) as Href
+            )
+            return
+          }
+          void daIa(lido.texto, lido.apagado)
+        })
       return
     }
     const texto = shareIntent.text ?? ''
@@ -146,6 +172,7 @@ function useCompartilhado(): {
     const c = chegada
     setChegada(null)
     if (!c) return
+    if (d !== 'minhas') void esquecerChegada()
     if (d === 'minhas') {
       router.navigate('/questoes')
       void receber(c.texto, c.arquivoApagado ? { arquivoApagado: true } : undefined)
@@ -173,7 +200,14 @@ function useCompartilhado(): {
       } as unknown as Href)
     })()
   }
-  return { chegada, escolher, fechar: () => setChegada(null) }
+  return {
+    chegada,
+    escolher,
+    fechar: () => {
+      setChegada(null)
+      void esquecerChegada()
+    }
+  }
 }
 
 /** As abas montam na 1ª visita, e isso deixava a área em branco por um
