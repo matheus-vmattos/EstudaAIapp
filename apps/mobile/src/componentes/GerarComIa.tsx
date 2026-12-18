@@ -1,6 +1,7 @@
 import type { PacoteDeEdital } from '@estudaai/core/edital'
 import {
   QUANTAS_DO_TOPICO,
+  itemDoAssunto,
   itensDaMateria,
   motivosAgrupados,
   novoPedido,
@@ -164,17 +165,21 @@ const descricaoDoPedido = (p: PedidoParaIa): string => {
 export function FolhaGerar({
   materia,
   banca,
-  fechar
+  fechar,
+  assunto
 }: {
   materia: MateriaDoEdital
   banca: string | null
   fechar: () => void
+  /** "mais deste assunto": já abre no item do edital que fala dele */
+  assunto?: string | null
 }): React.JSX.Element {
   const { t } = useTema()
   const gerar = useGerar()
   const itens = itensDaMateria(materia.texto ?? '')
-  const [modo, setModo] = useState<ModoDoPedido>('pacote')
-  const [item, setItem] = useState(0)
+  const doAssunto = itemDoAssunto(itens, assunto)
+  const [modo, setModo] = useState<ModoDoPedido>(doAssunto >= 0 ? 'topico' : 'pacote')
+  const [item, setItem] = useState(Math.max(0, doAssunto))
   const [quantas, setQuantas] = useState<number>(QUANTAS_DO_TOPICO[0])
   const [nivel, setNivel] = useState<NivelDoPedido>('prova')
   const [copiado, setCopiado] = useState<PedidoParaIa | null>(null)

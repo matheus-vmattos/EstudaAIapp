@@ -146,6 +146,7 @@ export default function SetAberto(): React.JSX.Element {
         {daMateria && pedir ? (
           <FolhaGerar
             materia={daMateria}
+            assunto={s.assunto}
             banca={edital?.banca || objetivo?.banca || null}
             fechar={() => setPedir(false)}
           />

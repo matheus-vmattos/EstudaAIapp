@@ -60,7 +60,9 @@ export function setsDoBanco(
       s.qs.push(q)
       daCaixa.set(l.a, s)
     }
-    if (!q.lotes?.length && q.chegouEm && eMinha(q.id)) {
+    // privada da sua IA: só o autor a vê, então é sua mesmo num aparelho novo
+    const sua = eMinha(q.id) || (q.origem === 'ia_do_aluno' && q.situacao === 'privada')
+    if (!q.lotes?.length && q.chegouEm && sua) {
       daIa.set(q.chegouEm, [...(daIa.get(q.chegouEm) ?? []), q])
     }
   }

@@ -1,3 +1,4 @@
+import { itemDoAssunto } from '../src/gerarComIa'
 import { describe, expect, it } from 'vitest'
 import { carregarBanco, juntarBanco, maisNovasPrimeiro, type QuestaoDoBanco } from '../src/banco'
 import type { Resposta } from '../src/proximoPasso'
@@ -34,21 +35,38 @@ describe('carregarBanco e juntarBanco', () => {
       'caixa.json': {
         itens: [
           { tipo: 'simulado', arquivo: 'treino.json', titulo: 'Treino de SFN', data: '2026-11-20' },
-          { tipo: 'simulado', arquivo: 'prova.json', titulo: 'Simulado: Prova 1', data: '2026-11-26' },
+          {
+            tipo: 'simulado',
+            arquivo: 'prova.json',
+            titulo: 'Simulado: Prova 1',
+            data: '2026-11-26'
+          },
           { tipo: 'cartoes', arquivo: 'cartoes.json', titulo: 'Cartões', data: '2026-11-26' }
         ]
       },
       'treino.json': {
         materia: 'Conhecimentos Bancários',
         questoes: [
-          { enunciado: 'Quem regula o SFN?', alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' }, gabarito: 'B' }
+          {
+            enunciado: 'Quem regula o SFN?',
+            alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' },
+            gabarito: 'B'
+          }
         ]
       },
       'prova.json': {
         materia: 'Conhecimentos Bancários',
         questoes: [
-          { enunciado: 'Quem regula o SFN?', alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' }, gabarito: 'B' },
-          { enunciado: 'O que é o FGC?', alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' }, gabarito: 'C' }
+          {
+            enunciado: 'Quem regula o SFN?',
+            alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' },
+            gabarito: 'B'
+          },
+          {
+            enunciado: 'O que é o FGC?',
+            alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' },
+            gabarito: 'C'
+          }
         ]
       }
     }
@@ -86,15 +104,34 @@ describe('setsDoBanco', () => {
     ])
   })
 
+  it('a privada da sua IA entra mesmo sem o registro local (aparelho novo)', () => {
+    const banco = [
+      q('1', { chegouEm: '2026-12-18T10:00:00Z', origem: 'ia_do_aluno', situacao: 'privada' }),
+      q('2', { chegouEm: '2026-12-18T10:00:00Z', origem: 'ia_do_aluno', situacao: 'publica' })
+    ]
+    expect(setsDoBanco(banco, () => false).map((s) => s.ids)).toEqual([['1']])
+  })
+
   it('a matéria fica null quando o set mistura', () => {
     const l = [{ a: 'p', t: 'P', d: '2026-12-01' }]
-    const sets = setsDoBanco([q('1', { lotes: l }), q('2', { lotes: l, materia: 'Vendas' })], () => false)
+    const sets = setsDoBanco(
+      [q('1', { lotes: l }), q('2', { lotes: l, materia: 'Vendas' })],
+      () => false
+    )
     expect(sets[0].materia).toBeNull()
   })
 })
 
 describe('andamento, faltam e errou', () => {
-  const set = { id: 's', titulo: 's', origem: 'ia' as const, materia: null, assunto: null, chegouEm: null, ids: ['1', '2', '3', '4'] }
+  const set = {
+    id: 's',
+    titulo: 's',
+    origem: 'ia' as const,
+    materia: null,
+    assunto: null,
+    chegouEm: null,
+    ids: ['1', '2', '3', '4']
+  }
   const ult = new Map([
     ['1', r('1', true)],
     ['2', r('2', false)]
@@ -122,10 +159,16 @@ describe('filtrarQuestoes', () => {
   })
   it('nunca vi inclui as velhas; errei e o assunto', () => {
     const base = { materia: 'Conhecimentos Bancários', assunto: null }
-    expect(filtrarQuestoes(banco, resp, { ...base, situacao: 'nunca' }, agora).map((x) => x.id)).toEqual(['nova', 'velha'])
-    expect(filtrarQuestoes(banco, resp, { ...base, situacao: 'errei' }, agora).map((x) => x.id)).toEqual(['errada'])
     expect(
-      filtrarQuestoes(banco, resp, { ...base, assunto: 'SFN', situacao: 'todas' }, agora).map((x) => x.id)
+      filtrarQuestoes(banco, resp, { ...base, situacao: 'nunca' }, agora).map((x) => x.id)
+    ).toEqual(['nova', 'velha'])
+    expect(
+      filtrarQuestoes(banco, resp, { ...base, situacao: 'errei' }, agora).map((x) => x.id)
+    ).toEqual(['errada'])
+    expect(
+      filtrarQuestoes(banco, resp, { ...base, assunto: 'SFN', situacao: 'todas' }, agora).map(
+        (x) => x.id
+      )
     ).toEqual(['nova', 'velha', 'errada'])
   })
   it('assuntos da matéria, do maior para o menor', () => {
@@ -135,7 +178,11 @@ describe('filtrarQuestoes', () => {
 
 describe('maisNovasPrimeiro e quandoChegou', () => {
   it('ordena pela chegada, sem data no fim', () => {
-    const xs = [{ id: 'a' }, { id: 'b', chegouEm: '2026-12-01' }, { id: 'c', chegouEm: '2026-12-18T10:00:00Z' }]
+    const xs = [
+      { id: 'a' },
+      { id: 'b', chegouEm: '2026-12-01' },
+      { id: 'c', chegouEm: '2026-12-18T10:00:00Z' }
+    ]
     expect(maisNovasPrimeiro(xs).map((x) => x.id)).toEqual(['c', 'b', 'a'])
   })
   it('hoje, ontem e a data', () => {
@@ -144,5 +191,21 @@ describe('maisNovasPrimeiro e quandoChegou', () => {
     expect(quandoChegou('2026-12-17', agora)).toBe('ontem')
     expect(quandoChegou('2026-12-12', agora)).toBe('12/12')
     expect(quandoChegou(null, agora)).toBe('')
+  })
+})
+
+describe('itemDoAssunto', () => {
+  const itens = [
+    'Juros simples e juros compostos: capitalização',
+    'Descontos simples e compostos',
+    'Medidas de tendência central: média, mediana e moda'
+  ]
+  it('acha o item pelas palavras em comum', () => {
+    expect(itemDoAssunto(itens, 'Juros compostos')).toBe(0)
+    expect(itemDoAssunto(itens, 'Média e mediana')).toBe(2)
+  })
+  it('-1 quando nenhum item fala do assunto', () => {
+    expect(itemDoAssunto(itens, 'SFN')).toBe(-1)
+    expect(itemDoAssunto(itens, null)).toBe(-1)
   })
 })

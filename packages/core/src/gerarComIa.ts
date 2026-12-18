@@ -58,6 +58,32 @@ export function itensDaMateria(texto: string): string[] {
     .filter((x) => x.length > 2)
 }
 
+/** o item do edital que mais fala do assunto (o tópico de uma questão, ex.:
+ *  "Juros compostos"), pelas palavras em comum; -1 se nenhum fala */
+export function itemDoAssunto(itens: string[], assunto: string | null | undefined): number {
+  const raizes = (x: string): string[] =>
+    x
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4)
+      .map((w) => w.slice(0, 5))
+  const doAssunto = [...new Set(raizes(assunto ?? ''))]
+  if (!doAssunto.length) return -1
+  let melhor = -1
+  let pontos = 0
+  itens.forEach((x, i) => {
+    const doItem = new Set(raizes(x))
+    const p = doAssunto.filter((w) => doItem.has(w)).length
+    if (p > pontos) {
+      pontos = p
+      melhor = i
+    }
+  })
+  return melhor
+}
+
 /** "Ética e moral: conceitos, princípios…" → "Ética e moral" (para o botão) */
 export function rotuloDoItem(item: string): string {
   const curto = item.split(/[:;(]/)[0].trim()
