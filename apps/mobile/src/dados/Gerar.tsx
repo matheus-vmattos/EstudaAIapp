@@ -313,7 +313,15 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
               }))
             }
           : lido.chegada
-        const conf: Conferencia = conferirChegada(chegada, pedido, estudo.banco ?? [])
+        // a mesma resposta lida de novo (o app reabriu depois de guardar): as
+        // dela já estão no seu banco e não contam como repetidas; o servidor
+        // devolve as que já guardou
+        const deNovo = !pendentes.some((p) => p.id === pedido.id)
+        const conf: Conferencia = conferirChegada(
+          chegada,
+          pedido,
+          deNovo ? [] : (estudo.banco ?? [])
+        )
         const ctx = {
           tipo: objetivo.tipo,
           materia: pedido.materia,

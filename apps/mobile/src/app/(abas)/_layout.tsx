@@ -112,6 +112,8 @@ function useCompartilhado(): {
             return
           }
           if (exercicios.ativo && pareceExercicios(lido.texto)) {
+            // os exercícios têm o seu caminho: não ficam para reler em Questões
+            void esquecerChegada()
             const r = exercicios.receber(lido.texto)
             router.navigate(
               (r.ok
