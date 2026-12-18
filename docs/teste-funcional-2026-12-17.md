@@ -737,3 +737,72 @@ reconhecimento de voz reais nem sensação de toque no hardware dele
 Regra derivada: recurso nativo novo só é dado como pronto com as três
 camadas — fluxo automatizado, diagnóstico no app e roteiro de aparelho
 executado uma vez.
+
+---
+
+# Proposta — aba "Fixar", home enxuta e aprender antes de testar
+
+Ideias do Matheus (18/12), estruturadas para o Claude avaliar e dar a
+opinião dele — inclusive discordar, com alternativa.
+
+## 1. Links integrados aos cartões, aba renomeada para "Fixar"
+
+Hoje Links é aba separada: guarda vídeo-aula solta, sem ligação com o
+estudo; salva e nunca volta. Proposta: integrar links ao ciclo de
+revisão. O link vira item da fila — "assistir de novo o trecho de
+porcentagem" — avaliado como cartão após ver (errei/difícil/bom/fácil,
+FSRS). Uma aba só, duas filas ("para revisar" cartões, "para ver"
+links) ou fila única misturada, no espírito do plano do dia. Bônus:
+após assistir, oferecer criar cartão do que aprendeu. Nome escolhido
+pelo Matheus: **Fixar** (curto, linguagem de estudante, cabe cartão e
+link; "Cartões" descreve formato, não benefício). Reduz uma aba.
+
+## 2. Home enxuta: um próximo passo, lacuna acionável ou silêncio
+
+Relato do Matheus: a tela inicial tem coisa demais que não dá para
+tirar, e fica repetindo que "uma lacuna precisa atualizar". Aviso que
+não sai e não resolve vira ruído e destrói o ponto nº 3 do MVP
+(fluidez). Home boa responde uma pergunta: qual é meu próximo passo
+agora? Desenho sugerido:
+
+- Topo enxuto: saudação, sequência de dias, progresso. Nada competindo.
+- Um cartão principal: o próximo passo ("Continuar: Porcentagem
+  aplicada · 5 questões · ~4 min") com botão grande.
+- Lacuna só aparece se nova e acionável — e aí ela **é** o próximo
+  passo, com botão de começar e "depois" que silencia por dias. Sem
+  ação possível, não mostra. Nunca repetir o mesmo aviso sem mudar.
+- Evolução por matéria, nota estimada, dicas e atalhos descem para
+  baixo da dobra ou para o perfil.
+- Regra: elemento que não leva a ação de estudo em um toque não merece
+  a primeira tela.
+
+## 3. Aprender antes de testar: tema nunca visto não entra por questão
+
+Exemplo do Matheus: SAC (Sistema de Amortização Constante) — "não
+adianta eu tentar fazer questão se eu não sei". Questão de tema nunca
+visto não mede nada, só frustra e suja o desempenho da matéria. Fluxo
+proposto:
+
+1. Tema novo detectado, ou aluno toca "ainda não sei isso" na questão,
+   sem punição e sem contar como erro.
+2. Abre explicação curta: conceito em poucas linhas + exemplo resolvido
+   passo a passo + link da vídeo-aula salva (aba Fixar), se houver.
+3. Depois, 2–3 questões fáceis de fixação (as "aplicadas" da régua de
+   domínio) e o tema entra no ciclo de revisão.
+4. Pré-requisito fraco desce um degrau da trilha antes de apresentar o
+   tema novo (SAC depois de juros compostos e porcentagem).
+
+Regra: **questão só mede o que já foi apresentado**. A lacuna na home
+muda de significado: não "faça questões do que não sabe", e sim
+"aprenda isso aqui, 6 minutos, depois teste".
+
+## Para o Claude avaliar e opinar
+
+- "Fixar" com fila única ou duas filas? O modelo de dados de cartões
+  comporta item-link com FSRS, ou precisa de tipo novo?
+- Home enxuta: o que você tiraria da primeira tela hoje, e o que
+  defenderia manter? A lacuna acionável com "depois" resolve o relato?
+- Aprender-antes-de-testar: de onde vem a explicação curta por tema
+  (notas de IA existentes, conteúdo curado, geração)? Como detectar
+  "tema nunca visto" sem perguntar toda hora?
+- Ordem de construção entre os três, considerando o MVP.
