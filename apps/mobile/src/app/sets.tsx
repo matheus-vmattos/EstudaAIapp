@@ -39,7 +39,8 @@ export default function Sets(): React.JSX.Element {
     [sets, origem, materia]
   )
   // os seus não têm matéria: aparecem com "Toda matéria"
-  const meus = !origem || origem === 'seu' ? (materia ? [] : (seus.sets ?? [])) : []
+  // "Seus" mostra todos os seus (a matéria fica escondida e não filtra)
+  const meus = origem === 'seu' ? (seus.sets ?? []) : !origem && !materia ? (seus.sets ?? []) : []
   const agora = Date.now()
   const daSemana = (s: { chegouEm: string | null }): boolean => {
     if (!s.chegouEm) return false

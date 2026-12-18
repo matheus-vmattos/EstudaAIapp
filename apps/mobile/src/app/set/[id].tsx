@@ -357,7 +357,8 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
               }
             />
             <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
-              As que você nunca viu vêm primeiro, depois as que errou.
+              O sorteio pega primeiro as que você nunca viu, depois as que errou; a ordem no treino
+              é embaralhada.
             </Texto>
           </View>
         </>
