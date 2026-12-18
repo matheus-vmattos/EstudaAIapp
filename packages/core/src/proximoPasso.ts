@@ -2,7 +2,7 @@
  *  (sem IA) a partir das respostas da pessoa e do peso de cada matéria na
  *  nota. Mais a sugestão leve de causa raiz, a nota estimada e a sequência. */
 
-import type { QuestaoDoBanco } from './banco'
+import { maisNovasPrimeiro, type QuestaoDoBanco } from './banco'
 import { noDoTopico, sugerirCausaRaiz, type Desempenho, type SugestaoDeCausa } from './causaRaiz'
 import type { PacoteDeEdital } from './edital'
 import { fracaoDaNota } from './plano'
@@ -151,7 +151,8 @@ function passoDaMateria(c: Candidata, ult: Map<string, Resposta>, comeco: boolea
     const d = topicos.get(t)
     return d ? d.certas / d.total : ACERTO_SEM_MEDIDA
   }
-  const grupos = [...porTopico(c.livres).entries()]
+  // dentro de cada tópico, as que chegaram por último primeiro
+  const grupos = [...porTopico(maisNovasPrimeiro(c.livres)).entries()]
     .sort(([a], [b]) => acertoDo(a) - acertoDo(b))
     .map(([, g]) => g)
   const qs = revezar(grupos, QUESTOES_POR_MATERIA)

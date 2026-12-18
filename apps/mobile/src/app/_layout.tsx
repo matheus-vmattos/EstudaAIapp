@@ -61,6 +61,8 @@ function Pilha(): React.JSX.Element {
           <Stack.Screen name="resultado" />
           <Stack.Screen name="lacuna" />
           <Stack.Screen name="evolucao" />
+          <Stack.Screen name="sets" />
+          <Stack.Screen name="set/[id]" />
           <Stack.Screen name="revisar" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="anotacoes/[materia]" />
           <Stack.Screen name="nota/[id]" />
