@@ -191,3 +191,83 @@ export function assuntosDe(banco: QuestaoDoBanco[], materia: string | null): str
       n.set(q.topico, (n.get(q.topico) ?? 0) + 1)
   return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t)
 }
+
+/** ---------- sets seus: juntam sets inteiros, nunca questões soltas ---------- */
+
+/** uma parte de um set seu: um set inteiro, com as questões que tinha quando
+ *  entrou */
+export interface ParteDoSet {
+  /** o id do set de onde veio ("cx:..." ou "ia:...") */
+  set: string
+  titulo: string
+  ids: string[]
+}
+
+export interface SetSeu {
+  id: string
+  titulo: string
+  partes: ParteDoSet[]
+  criadoEm: string
+}
+
+export const MAX_PARTES = 40
+export const MAX_TITULO_DO_SET = 80
+
+/** o id de rota de um set seu */
+export const idDoSetSeu = (id: string): string => `seu:${id}`
+
+export const parteDe = (s: SetDeQuestoes): ParteDoSet => ({
+  set: s.id,
+  titulo: s.titulo.slice(0, 200),
+  ids: s.ids.slice(0, 200)
+})
+
+/** põe o set (ou atualiza as questões dele, se já estava) */
+export function comParte(partes: ParteDoSet[], s: SetDeQuestoes): ParteDoSet[] {
+  const nova = parteDe(s)
+  return partes.some((p) => p.set === s.id)
+    ? partes.map((p) => (p.set === s.id ? nova : p))
+    : [...partes, nova]
+}
+
+export const semParte = (partes: ParteDoSet[], set: string): ParteDoSet[] =>
+  partes.filter((p) => p.set !== set)
+
+/** as questões das partes, sem repetir */
+export function questoesDasPartes(partes: ParteDoSet[]): string[] {
+  return [...new Set(partes.flatMap((p) => p.ids))]
+}
+
+function embaralhar<T>(xs: T[], aleatorio: () => number): T[] {
+  const a = [...xs]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(aleatorio() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/** sorteia das partes: as nunca respondidas primeiro, depois as que errou,
+ *  depois as que acertou (cada grupo embaralhado); `quantas` null = todas */
+export function sortearDasPartes(
+  partes: ParteDoSet[],
+  quantas: number | null,
+  ult: Map<string, Resposta>,
+  aleatorio: () => number = Math.random
+): string[] {
+  const ids = questoesDasPartes(partes)
+  const nunca = ids.filter((id) => !ult.has(id))
+  const errou = ids.filter((id) => ult.get(id)?.certa === false)
+  const acertou = ids.filter((id) => ult.get(id)?.certa === true)
+  const todas = [
+    ...embaralhar(nunca, aleatorio),
+    ...embaralhar(errou, aleatorio),
+    ...embaralhar(acertou, aleatorio)
+  ]
+  return quantas === null ? todas : todas.slice(0, quantas)
+}
+
+/** treinar uma parte: as que faltam primeiro, na ordem dela */
+export function ordemDaParte(p: ParteDoSet, ult: Map<string, Resposta>): string[] {
+  return [...p.ids.filter((id) => !ult.has(id)), ...p.ids.filter((id) => ult.has(id))]
+}
