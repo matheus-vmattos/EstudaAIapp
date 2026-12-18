@@ -666,3 +666,45 @@ Prioridade sugerida: os três são justamente os recursos que só existem
 no celular (IA por compartilhamento, voz, desenho com o dedo) — ou
 seja, o diferencial mobile do MVP. Reproduzir no aparelho antes de
 qualquer outra coisa; a versão web não cobre nenhum dos três.
+
+### Detalhes confirmados pelo Matheus (18/12, logo depois)
+
+1. **Geração via IA: nenhum erro exibido.** Apareceu "gerando questão" e
+   simplesmente não foi — falha silenciosa, sem mensagem, sem questão.
+   Para o usuário, silêncio é pior que erro: ele não sabe se espera,
+   tenta de novo ou desiste. Correção precisa incluir estado final
+   visível (concluiu, falhou com motivo, ou tempo esgotado com tentar de
+   novo), mesmo que a causa raiz seja outra.
+2. **Responder falando: habilitou e nada aconteceu.** Não pediu
+   permissão de microfone, nenhum sinal, nenhuma reação. Ou seja, o
+   recurso liga na configuração mas não chega a abrir o microfone no
+   aparelho dele — suspeitar de permissão nunca solicitada, módulo
+   nativo não inicializando no APK, ou condição de ativação (só após
+   "Ouvir a questão", como na web) não comunicada na tela. Se há
+   condição para funcionar, a tela precisa dizer; se não há, é defeito
+   de inicialização.
+3. **Quadro de contas "meio travado"** — sensação de atraso/peso no
+   traço. E uma ideia dele para o quadro: **reconhecer e completar o
+   que foi escrito à mão** — escrever um "5" e o app ajudar a completar
+   o cinco, melhorando a visualização da conta.
+
+### Ideia para avaliar — quadro que reconhece e embeleza a escrita
+
+Três camadas, da mais barata à mais ambiciosa:
+
+- **Suavização do traço** (resolve o "travado" percebido): interpolar
+  pontos e arredondar curvas em tempo real; custo baixo, melhora
+  imediata de sensação e legibilidade, sem reconhecimento nenhum.
+- **Reconhecimento de dígitos/símbolos**: o ML Kit Digital Ink
+  Recognition (Google) roda no aparelho, é gratuito e reconhece escrita
+  à mão incluindo matemática básica. O app poderia, ao pausar a escrita,
+  mostrar o dígito reconhecido em fonte limpa ao lado/acima do traço, ou
+  substituir o traço pelo caractere — com desfazer fácil e opção de
+  desligar, porque em conta rascunhada a pessoa às vezes quer o desenho
+  dela, não o texto.
+- **Conta viva** (futuro): reconhecida a expressão inteira, o quadro
+  confere o resultado ("12 × 5 = 60 ✓") — transforma rascunho em tutor.
+  Depende das duas camadas anteriores e de parser de expressão.
+
+Cuidado: reconhecimento errado que substitui o traço destrói a conta do
+aluno; começar mostrando o reconhecido sem apagar o original.
