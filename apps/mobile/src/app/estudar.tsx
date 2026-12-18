@@ -66,6 +66,10 @@ function Sessao(): React.JSX.Element {
   const atividade = sessao!.atividade
   // Treino da turma: nada vai para as suas respostas
   const treino = !!sessao!.treino
+  // o professor vendo a atividade como o aluno: mesma tela e mesmos textos,
+  // nada gravado
+  const previa = !!sessao!.previa
+  const comoAtividade = !!atividade || previa
   const { recarregar: recarregarTurmas } = useTurmas()
   const [questoes, setQuestoes] = useState(sessao!.questoes)
   const [enviando, setEnviando] = useState(false)
@@ -399,7 +403,7 @@ function Sessao(): React.JSX.Element {
         if (emProva) {
           leitor.parar()
           setAvisoDeVoz({
-            texto: atividade
+            texto: comoAtividade
               ? 'Na atividade, entregue pelo mapa'
               : 'No simulado, entregue pelo mapa',
             tipo: 'info'
@@ -545,6 +549,27 @@ function Sessao(): React.JSX.Element {
       <Fundo />
       <SafeAreaView ref={teclado.raiz} style={estilos.raiz}>
         <View style={estilos.coluna}>
+          {previa ? (
+            <View
+              style={[estilos.previa, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}
+            >
+              <Icone nome="olho" cor={t.ambar} tamanho={16} />
+              <Rotulo tom="ambar" style={{ flex: 1, fontSize: 12.5 }}>
+                Prévia · como o aluno vê
+              </Rotulo>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Fechar a prévia"
+                hitSlop={8}
+                onPress={sair}
+                style={[estilos.fecharPrevia, { borderColor: t.ambarBorda }]}
+              >
+                <Texto tom="ambar" style={{ fontSize: 13 }}>
+                  Fechar
+                </Texto>
+              </Pressable>
+            </View>
+          ) : null}
           <View style={estilos.topo}>
             <Pressable
               accessibilityRole="button"
@@ -984,7 +1009,7 @@ function Sessao(): React.JSX.Element {
               <Icone nome="voltar" cor={t.texto} />
             </Pressable>
             <View style={{ flex: 1 }}>
-              {atividade && emProva && marcada ? (
+              {comoAtividade && emProva && marcada ? (
                 // atividade: marca e responde; a correção vem na entrega
                 <Botao titulo="Responder" aoTocar={travado(() => ir(i + 1))} />
               ) : conferida || emProva ? (
@@ -1014,7 +1039,7 @@ function Sessao(): React.JSX.Element {
               </View>
             </Pressable>
           </View>
-          {atividade && emProva ? (
+          {comoAtividade && emProva ? (
             <Texto tom="fraco" style={estilos.notaDaAtividade}>
               A correção vem quando você entregar a atividade.
             </Texto>
@@ -1093,7 +1118,7 @@ function Sessao(): React.JSX.Element {
                   {questoes.length - respondidas
                     ? `${questoes.length - respondidas} em branco: contam como erro.`
                     : 'Todas marcadas. Depois de entregar, você vê o gabarito e a resolução.'}
-                  {atividade ? ' Depois de entregar não dá para mudar.' : ''}
+                  {comoAtividade ? ' Depois de entregar não dá para mudar.' : ''}
                 </Texto>
                 {erroDaEntrega ? <Texto tom="vermelho">{erroDaEntrega}</Texto> : null}
                 <Botao
@@ -1102,7 +1127,9 @@ function Sessao(): React.JSX.Element {
                       ? enviando
                         ? 'Entregando…'
                         : 'Entregar atividade'
-                      : 'Entregar simulado'
+                      : previa
+                        ? 'Entregar atividade'
+                        : 'Entregar simulado'
                   }
                   desligado={enviando}
                   aoTocar={travado(entregar)}
@@ -1203,6 +1230,17 @@ const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   coluna: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 18 },
   topo: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, marginTop: 12 },
+  previa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderRadius: 12
+  },
+  fecharPrevia: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 4 },
   toque: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   titulo: { flex: 1, fontFamily: FONTES.titulo, fontSize: 15, letterSpacing: 1 },
   tesoura: {

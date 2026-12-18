@@ -24,6 +24,7 @@ import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { Abas, Secundario, Topo } from '../../componentes/Turmas'
+import { useEstudo } from '../../dados/Estudo'
 import {
   apagarRascunho,
   guardarRascunho,
@@ -69,6 +70,7 @@ export default function NovaAtividade(): React.JSX.Element {
     autor
   } = useLocalSearchParams<{ turma: string; revisar?: string; autor?: string }>()
   const { turmas, recarregar } = useTurmas()
+  const { abrirTreino } = useEstudo()
   const achada = turmas?.find((x) => x.id === turmaId)
   // o aluno cria (se o professor ligou); o professor monta ou confere
   const paraATurma = achada?.papel === 'aluno'
@@ -450,6 +452,29 @@ export default function NovaAtividade(): React.JSX.Element {
               </View>
             </View>
           )}
+          {!conferindo && !paraATurma ? (
+            <View style={{ gap: 4 }}>
+              <Secundario
+                titulo="Ver como o aluno"
+                icone="olho"
+                desligado={corrigindo !== null}
+                aoTocar={() => {
+                  // a mesma tela do aluno, com a faixa da prévia; o
+                  // rascunho continua guardado e nada é gravado
+                  abrirTreino({
+                    chave: `previa-${turma?.id ?? 'turma'}`,
+                    titulo: nome.trim() || 'Atividade',
+                    questoes,
+                    previa: true
+                  })
+                  router.push('/estudar' as Href)
+                }}
+              />
+              <Texto tom="fraco" style={{ fontSize: 12, lineHeight: 17 }}>
+                Abre na tela do aluno. Você responde se quiser; nada é gravado.
+              </Texto>
+            </View>
+          ) : null}
           {aberto === 'ia' ? (
             <GerarComIa temaInicial={nome} aoChegar={chegou} paraATurma={paraATurma} />
           ) : null}
