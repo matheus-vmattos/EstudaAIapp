@@ -144,6 +144,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   const [pendentes, setPendentes] = useState<PedidoParaIa[]>([])
   const [minhas, setMinhas] = useState<string[]>([])
   const [recebido, setRecebido] = useState<Recebido | null>(null)
+  const setRecebidoDeVez = setRecebido
   const [compartilha, setCompartilha] = useState<boolean | null>(null)
   // aberto pelo Compartilhar: a resposta espera os pedidos saírem do aparelho
   const [carregado, setCarregado] = useState(false)
@@ -217,9 +218,21 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     [pendentes, guardarPendentes]
   )
 
+  // cada leitura tem a sua vez: a que passou do tempo (ou foi fechada) não
+  // grava mais nada quando a rede enfim responde, para não pisar na nova
+  const vezDaLeitura = useRef(0)
+  const encerrarLeitura = useCallback(() => {
+    vezDaLeitura.current += 1
+  }, [])
+
   const processar = useCallback(
     async (texto: string) => {
       if (!objetivo) return
+      const minhaVez = ++vezDaLeitura.current
+      const vale = () => vezDaLeitura.current === minhaVez
+      const setRecebido = (r: Recebido) => {
+        if (vale()) setRecebidoDeVez(r)
+      }
       setRecebido({ estado: 'lendo' })
       try {
         const lido = lerChegada(texto)
@@ -254,6 +267,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
               edital: editalLivre({ ...perfil, nivel: pedido.livre.nivel, trilha: trilhaNova })
             })
             .eq('id', objetivo.id)
+          if (!vale()) return
           if (error) {
             setRecebido({
               estado: 'erro',
@@ -295,6 +309,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
           const { data, error } = await supabase.rpc('guardar_questoes', {
             lote: parte.map((p) => p.g)
           })
+          if (!vale()) return
           if (error) {
             setRecebido({
               estado: 'erro',
@@ -321,6 +336,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
             .select(COLUNAS_DO_BANCO)
             .in('id', ids)
             .returns<LinhaDoBanco[]>()
+          if (!vale()) return
           if (error || !linhas) {
             setRecebido({
               estado: 'erro',
@@ -426,7 +442,16 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
         setRecebido({ estado: 'erro', erro: ERRO_INESPERADO })
       }
     },
-    [objetivo, pendentes, estudo, minhas, chaveMinhas, guardarPendentes, recarregar]
+    [
+      objetivo,
+      pendentes,
+      estudo,
+      minhas,
+      chaveMinhas,
+      guardarPendentes,
+      recarregar,
+      setRecebidoDeVez
+    ]
   )
 
   // rede presa (o pedido não volta nem dá erro) ou a conta sem o que
@@ -435,10 +460,11 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   useEffect(() => {
     if (!lendo) return
     const vez = setTimeout(() => {
+      encerrarLeitura()
       setRecebido((r) => (r?.estado === 'lendo' ? { estado: 'erro', erro: ERRO_DEMOROU } : r))
     }, ESPERA_MAXIMA_MS)
     return () => clearTimeout(vez)
-  }, [lendo])
+  }, [lendo, encerrarLeitura])
 
   const receber = useCallback(
     async (texto: string, opcoes?: { arquivoApagado?: boolean }) => {
@@ -562,10 +588,12 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     colar,
     recebido,
     fecharRecebido: () => {
+      encerrarLeitura()
       setRecebido(null)
       setArquivoApagado(false)
     },
     avisar: (erro: string) => {
+      encerrarLeitura()
       setArquivoApagado(false)
       setRecebido({ estado: 'erro', erro })
     },
