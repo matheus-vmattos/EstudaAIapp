@@ -797,33 +797,39 @@ function FolhaDeSair({
 /** Aparece só no Android, quando saiu APK novo */
 function FaixaDeAtualizacao(): React.JSX.Element | null {
   const { t } = useTema()
-  const { estado, atualizar } = useAtualizacao()
+  const { estado, atualizar, depois } = useAtualizacao()
   if (estado === 'nada') return null
   const baixando = estado === 'baixando'
   return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={baixando}
-      onPress={atualizar}
-      style={({ pressed }) => [
-        estilos.faixa,
-        { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo, opacity: pressed ? 0.85 : 1 }
-      ]}
-    >
+    <View style={[estilos.faixa, { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }]}>
       <View style={{ flex: 1, gap: 2 }}>
         <Texto>Nova versão do app</Texto>
         <Texto tom="fraco" style={{ fontSize: 13 }}>
           {estado === 'erro'
-            ? 'Não deu para baixar. Toque para tentar de novo.'
+            ? 'Não deu para baixar. Toque em Atualizar para tentar de novo.'
             : 'Baixa e abre o instalador do Android.'}
         </Texto>
       </View>
       {baixando ? (
         <ActivityIndicator color={t.destaque} />
       ) : (
-        <Rotulo style={{ color: t.destaque }}>ATUALIZAR</Rotulo>
+        <View style={{ alignItems: 'flex-end', gap: 10 }}>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={atualizar}>
+            <Rotulo style={{ color: t.destaque }}>ATUALIZAR</Rotulo>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Depois: avisa de novo em 3 dias"
+            hitSlop={8}
+            onPress={depois}
+          >
+            <Texto tom="fraco" style={{ fontSize: 13 }}>
+              Depois
+            </Texto>
+          </Pressable>
+        </View>
       )}
-    </Pressable>
+    </View>
   )
 }
 
