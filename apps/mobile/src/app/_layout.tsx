@@ -25,6 +25,7 @@ import { ExerciciosProvider } from '../dados/Exercicios'
 import { FilaProvider } from '../dados/Fila'
 import { GerarProvider, useGerar } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
+import { SetsSeusProvider } from '../dados/SetsSeus'
 import { TurmasProvider, useTurmas } from '../dados/Turmas'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
 
@@ -160,7 +161,8 @@ let enderecoInicial: string | null =
 
 // telas que não abrem sozinhas (dependem de algo em memória) ou que a pilha
 // já decide
-const NAO_VOLTA = /^\/(entrar|cadastro|estudar|resultado|revisar|apagar-conta|termos|privacidade)?(\/|$)/
+const NAO_VOLTA =
+  /^\/(entrar|cadastro|estudar|resultado|revisar|apagar-conta|termos|privacidade)?(\/|$)/
 
 /** o caminho do app no endereço inicial do site, sem a base (/EstudaAIapp) */
 function caminhoInicial(): string | null {
@@ -265,7 +267,9 @@ export default function RootLayout(): React.JSX.Element | null {
                   <GerarProvider>
                     <CartoesProvider>
                       <AnotacoesProvider>
-                        <Pilha />
+                        <SetsSeusProvider>
+                          <Pilha />
+                        </SetsSeusProvider>
                       </AnotacoesProvider>
                     </CartoesProvider>
                   </GerarProvider>

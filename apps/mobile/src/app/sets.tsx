@@ -1,21 +1,28 @@
 import type { OrigemDoSet } from '@estudaai/core/sets'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Icone } from '../componentes/Icone'
 import { Chip, LinhaDoSet, useAbrirSet, useSets } from '../componentes/Sets'
+import { FolhaDoNome, LinhaDoSetSeu, useAbrirSetSeu } from '../componentes/SetsSeus'
 import { Tela } from '../componentes/Tela'
 import { Rotulo, Texto } from '../componentes/Texto'
 import { Topo } from '../componentes/Turmas'
+import { useSetsSeus } from '../dados/SetsSeus'
 import { useTema } from '../tema/TemaProvider'
 
 const SEMANA = 7 * 86_400_000
 
-/** Todos os sets: cada lote do EstudaAI e cada resposta da sua IA, os que
- *  chegaram por último primeiro; filtra pela origem e pela matéria */
+/** Todos os sets: os seus (que você montou), cada lote do EstudaAI e cada
+ *  resposta da sua IA, os que chegaram por último primeiro; filtra pela
+ *  origem e pela matéria */
 export default function Sets(): React.JSX.Element {
   const { t } = useTema()
   const { sets, ult } = useSets()
   const abrir = useAbrirSet()
-  const [origem, setOrigem] = useState<OrigemDoSet | null>(null)
+  const seus = useSetsSeus()
+  const abrirSeu = useAbrirSetSeu()
+  const [origem, setOrigem] = useState<OrigemDoSet | 'seu' | null>(null)
+  const [novo, setNovo] = useState(false)
   const [materia, setMateria] = useState<string | null>(null)
 
   const materias = useMemo(
@@ -24,11 +31,16 @@ export default function Sets(): React.JSX.Element {
   )
   const vistos = useMemo(
     () =>
-      (sets ?? []).filter(
-        (s) => (!origem || s.origem === origem) && (!materia || s.materia === materia)
-      ),
+      origem === 'seu'
+        ? []
+        : (sets ?? []).filter(
+            (s) => (!origem || s.origem === origem) && (!materia || s.materia === materia)
+          ),
     [sets, origem, materia]
   )
+  // os seus não têm matéria: aparecem com "Toda matéria"
+  // "Seus" mostra todos os seus (a matéria fica escondida e não filtra)
+  const meus = origem === 'seu' ? (seus.sets ?? []) : !origem && !materia ? (seus.sets ?? []) : []
   const agora = Date.now()
   const daSemana = (s: { chegouEm: string | null }): boolean => {
     if (!s.chegouEm) return false
@@ -38,13 +50,32 @@ export default function Sets(): React.JSX.Element {
     return agora - d <= SEMANA
   }
   const grupos = [
+    { nome: 'Criados por você', sets: [] as typeof vistos, meus },
     { nome: 'Esta semana', sets: vistos.filter(daSemana) },
     { nome: 'Antes', sets: vistos.filter((s) => !daSemana(s)) }
-  ].filter((g) => g.sets.length)
+  ].filter((g) => g.sets.length || g.meus?.length)
 
   return (
     <Tela abas={false}>
-      <Topo titulo="Todos os sets" />
+      <Topo
+        titulo="Todos os sets"
+        direita={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Novo set"
+            onPress={() => setNovo(true)}
+            style={({ pressed }) => [
+              estilos.novo,
+              { borderColor: t.bordaForte, opacity: pressed ? 0.8 : 1 }
+            ]}
+          >
+            <Icone nome="mais" cor={t.destaque} tamanho={14} />
+            <Rotulo tom="destaque" style={{ fontSize: 11 }}>
+              Novo set
+            </Rotulo>
+          </Pressable>
+        }
+      />
       <View style={estilos.chips}>
         <Chip titulo="Todos" ligado={!origem} aoTocar={() => setOrigem(null)} />
         <Chip titulo="Da sua IA" ligado={origem === 'ia'} aoTocar={() => setOrigem('ia')} />
@@ -53,8 +84,9 @@ export default function Sets(): React.JSX.Element {
           ligado={origem === 'estudaai'}
           aoTocar={() => setOrigem('estudaai')}
         />
+        <Chip titulo="Seus" ligado={origem === 'seu'} aoTocar={() => setOrigem('seu')} />
       </View>
-      {materias.length > 1 ? (
+      {materias.length > 1 && origem !== 'seu' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={estilos.linha}>
             <Chip titulo="Toda matéria" ligado={!materia} aoTocar={() => setMateria(null)} />
@@ -68,9 +100,12 @@ export default function Sets(): React.JSX.Element {
         <ActivityIndicator color={t.destaque} />
       ) : !grupos.length ? (
         <Texto tom="medio">
-          {sets.length
-            ? 'Nenhum set com esse filtro.'
-            : 'Ainda não chegou nenhum set. Os da sua IA aparecem aqui assim que você trouxer a resposta.'}
+          {origem === 'seu'
+            ? (seus.erro ??
+              'Você ainda não criou um set. Toque em Novo set, ou abra um set e toque em Pôr num set.')
+            : sets.length
+              ? 'Nenhum set com esse filtro.'
+              : 'Ainda não chegou nenhum set. Os da sua IA aparecem aqui assim que você trouxer a resposta.'}
         </Texto>
       ) : (
         grupos.map((g) => (
@@ -78,17 +113,41 @@ export default function Sets(): React.JSX.Element {
             <Rotulo tom="fraco" style={{ fontSize: 12 }}>
               {g.nome}
             </Rotulo>
+            {g.meus?.map((s) => (
+              <LinhaDoSetSeu key={s.id} s={s} ult={ult} aoTocar={() => abrirSeu(s)} />
+            ))}
             {g.sets.map((s) => (
               <LinhaDoSet key={s.id} s={s} ult={ult} aoTocar={() => abrir(s)} />
             ))}
           </View>
         ))
       )}
+      <FolhaDoNome
+        visivel={novo}
+        titulo="Novo set"
+        rotulo="Criar"
+        confirmar={async (nome) => {
+          const s = await seus.criar(nome)
+          if (!s) return 'Não deu para criar. Confira a internet e tente de novo.'
+          abrirSeu(s)
+          return null
+        }}
+        fechar={() => setNovo(false)}
+      />
     </Tela>
   )
 }
 
 const estilos = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  linha: { flexDirection: 'row', gap: 6 }
+  linha: { flexDirection: 'row', gap: 6 },
+  novo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1
+  }
 })

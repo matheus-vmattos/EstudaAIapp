@@ -9,7 +9,13 @@ import {
   quaisErrou,
   quaisFaltam,
   quandoChegou,
-  setsDoBanco
+  comParte,
+  ordemDaParte,
+  parteDe,
+  semParte,
+  setsDoBanco,
+  sortearDasPartes,
+  type SetDeQuestoes
 } from '../src/sets'
 
 const q = (id: string, extra: Partial<QuestaoDoBanco> = {}): QuestaoDoBanco => ({
@@ -207,5 +213,53 @@ describe('itemDoAssunto', () => {
   it('-1 quando nenhum item fala do assunto', () => {
     expect(itemDoAssunto(itens, 'SFN')).toBe(-1)
     expect(itemDoAssunto(itens, null)).toBe(-1)
+  })
+})
+
+describe('sets seus', () => {
+  const set = (id: string, ids: string[]): SetDeQuestoes => ({
+    id,
+    titulo: id,
+    origem: 'estudaai',
+    materia: null,
+    assunto: null,
+    chegouEm: null,
+    ids
+  })
+  const r = (id: string, certa: boolean): Resposta => ({
+    questaoId: id,
+    materia: 'M',
+    topico: null,
+    certa,
+    quando: '2026-12-18T10:00:00Z'
+  })
+
+  it('põe um set inteiro; pôr de novo só atualiza as questões', () => {
+    let p = comParte([], set('cx:soma', ['1', '2']))
+    p = comParte(p, set('cx:sub', ['3']))
+    p = comParte(p, set('cx:soma', ['1', '2', '5']))
+    expect(p.map((x) => [x.set, x.ids])).toEqual([
+      ['cx:soma', ['1', '2', '5']],
+      ['cx:sub', ['3']]
+    ])
+    expect(semParte(p, 'cx:soma').map((x) => x.set)).toEqual(['cx:sub'])
+  })
+
+  it('sorteia: nunca vistas, depois erradas, depois certas; sem repetir', () => {
+    const partes = [parteDe(set('a', ['1', '2', '3'])), parteDe(set('b', ['3', '4', '5']))]
+    const ult = new Map([
+      ['1', r('1', true)],
+      ['2', r('2', false)]
+    ])
+    const todas = sortearDasPartes(partes, null, ult, () => 0.5)
+    expect(todas).toHaveLength(5)
+    expect(new Set(todas.slice(0, 3))).toEqual(new Set(['3', '4', '5']))
+    expect(todas.slice(3)).toEqual(['2', '1'])
+    expect(sortearDasPartes(partes, 2, ult)).toHaveLength(2)
+  })
+
+  it('uma parte: as que faltam primeiro', () => {
+    const ult = new Map([['1', r('1', true)]])
+    expect(ordemDaParte(parteDe(set('a', ['1', '2', '3'])), ult)).toEqual(['2', '3', '1'])
   })
 })
