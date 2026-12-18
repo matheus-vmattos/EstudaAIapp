@@ -18,7 +18,7 @@ import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
 import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
-import { mudarPreferenciaDeVoz, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
+import { mudarResponderFalando, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
 import { useLeitor } from '../dados/voz'
 import { entregarAtividade, useTurmas } from '../dados/Turmas'
 import { useTema } from '../tema/TemaProvider'
@@ -960,7 +960,7 @@ function Sessao(): React.JSX.Element {
                   accessibilityRole="switch"
                   accessibilityState={{ checked: voz.responderFalando }}
                   accessibilityLabel="Responder falando"
-                  onPress={() => mudarPreferenciaDeVoz({ responderFalando: !voz.responderFalando })}
+                  onPress={() => mudarResponderFalando(!voz.responderFalando)}
                   style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                 >
                   <View

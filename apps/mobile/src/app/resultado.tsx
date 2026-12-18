@@ -17,7 +17,7 @@ import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
-import { mudarPreferenciaDeVoz, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
+import { mudarResponderFalando, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
 import { idDoPedido, useGerar } from '../dados/Gerar'
 import { useSessao } from '../dados/Sessao'
 import { useLeitor } from '../dados/voz'
@@ -305,7 +305,7 @@ function Placar(): React.JSX.Element {
             accessibilityRole="switch"
             accessibilityState={{ checked: voz.responderFalando }}
             accessibilityLabel="Responder falando"
-            onPress={() => mudarPreferenciaDeVoz({ responderFalando: !voz.responderFalando })}
+            onPress={() => mudarResponderFalando(!voz.responderFalando)}
             style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
           >
             <Icone nome="microfone" cor={escuta === 'ouvindo' ? t.verde : t.fraco} tamanho={15} />
