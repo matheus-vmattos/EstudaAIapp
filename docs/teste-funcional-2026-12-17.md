@@ -806,3 +806,31 @@ muda de significado: não "faça questões do que não sabe", e sim
   (notas de IA existentes, conteúdo curado, geração)? Como detectar
   "tema nunca visto" sem perguntar toda hora?
 - Ordem de construção entre os três, considerando o MVP.
+
+### Causa investigada — o arquivo JSON do Matheus está perfeito (18/12)
+
+Matheus enviou o arquivo que compartilhou (`estudaai-questoes.json`,
+62 KB): pedido `pmxt7v18nva`, matéria Ética, Compliance e ESG, **30
+questões, 30 válidas** pelas regras de `lerQuestao` (enunciado,
+resolução, alternativas A–E, gabarito válido, sem enunciado repetido,
+gabaritos distribuídos 6 de cada letra, itens 1–13 cobertos). Ou seja:
+o defeito não está no arquivo nem no formato da IA.
+
+Como ele viu o estado de geração ("gerando questão"), o arquivo foi
+lido e o processamento começou; travou depois disso, sem aviso na
+versão testada. Hipóteses restantes, em ordem: (1) rede presa na
+chamada `guardar_questoes`/leitura do banco, sem timeout na época —
+corrigido no PR #46 com aviso em 60 s; (2) pedido pendente não
+encontrado no aparelho (consumido por tentativa anterior, expulso pelo
+limite de 6 pendentes, ou objetivo trocado — `pedidos:<objetivoId>`),
+caso em que o erro existia mas pode não ter sido visto; (3) questões
+guardadas no banco mas a tela não atualizou — vale conferir se as 30 de
+Ética já estão no banco dele antes de reimportar, para não duplicar
+tentativa à toa (o banco deduplica, mas o pedido pode ser consumido).
+
+Teste decisivo: compartilhar o mesmo arquivo de novo com o APK atual.
+Agora ou conclui, ou avisa o motivo em até 60 s — e o aviso diz em qual
+porta parou. Se avisar "não achei o pedido", a causa é a hipótese 2 e o
+conserto é permitir importar resposta sem pedido pendente (criar pedido
+implícito pela matéria do JSON), porque o aluno não tem como saber que
+o pedido sumiu do aparelho.
