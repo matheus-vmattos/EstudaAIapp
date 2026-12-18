@@ -117,6 +117,12 @@ const Contexto = createContext<ValorDoGerar | null>(null)
 const MAX_PENDENTES = 6
 /** ao voltar da IA, o app lê a resposta copiada sozinho por este tempo */
 const LER_SOZINHO_MS = 30 * 60 * 1000
+/** quanto "Conferindo…" espera antes de dizer que não deu */
+const ESPERA_MAXIMA_MS = 60_000
+const ERRO_DEMOROU =
+  'Demorou demais para conferir. Confira a internet e, na sua IA, compartilhe ou copie a resposta de novo.'
+const ERRO_INESPERADO =
+  'Algo deu errado ao conferir a resposta. Na sua IA, compartilhe ou copie a resposta de novo.'
 const LOTE = 60
 
 const MOTIVO_DO_BANCO: Record<string, string> = {
@@ -215,170 +221,196 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     async (texto: string) => {
       if (!objetivo) return
       setRecebido({ estado: 'lendo' })
-      const lido = lerChegada(texto)
-      if (!lido.ok) {
-        setRecebido({ estado: 'erro', erro: lido.erro })
-        return
-      }
-      const pedido = pedidoDaChegada(lido.chegada, pendentes)
-      if (!pedido) {
-        setRecebido({
-          estado: 'erro',
-          erro: 'Não achei o pedido dessas questões. Toque na matéria, em Gerar com a sua IA, e peça de novo.'
-        })
-        return
-      }
-      // por conta própria: a trilha (se pediu) vem antes, e cada questão leva o
-      // nome da etapa no tópico (é por ele que a trilha anda)
-      let trilhaNova: string[] | null = null
-      if (pedido.livre?.pedirTrilha) {
-        const perfil = perfilDoEdital(objetivo.edital)
-        trilhaNova = lido.chegada.trilha ?? null
-        if (!perfil || !trilhaNova) {
+      try {
+        const lido = lerChegada(texto)
+        if (!lido.ok) {
+          setRecebido({ estado: 'erro', erro: lido.erro })
+          return
+        }
+        const pedido = pedidoDaChegada(lido.chegada, pendentes)
+        if (!pedido) {
           setRecebido({
             estado: 'erro',
-            erro: 'A resposta veio sem a trilha. No Início, toque em Pedir à sua IA e mande o pedido de novo.'
+            erro: 'Não achei o pedido dessas questões. Toque na matéria, em Gerar com a sua IA, e peça de novo.'
           })
           return
         }
-        const { error } = await supabase
-          .from('objetivos')
-          .update({
-            edital: editalLivre({ ...perfil, nivel: pedido.livre.nivel, trilha: trilhaNova })
-          })
-          .eq('id', objetivo.id)
-        if (error) {
-          setRecebido({
-            estado: 'erro',
-            erro: 'Não deu para guardar a sua trilha. Confira a internet e cole de novo.'
-          })
-          return
-        }
-        void recarregar()
-      }
-      const etapa = etapaDaChegada(pedido, trilhaNova)
-      const chegada = etapa
-        ? {
-            ...lido.chegada,
-            prontas: lido.chegada.prontas.map((p) => ({
-              ...p,
-              questao: { ...p.questao, topico: etapa }
-            }))
+        // por conta própria: a trilha (se pediu) vem antes, e cada questão leva o
+        // nome da etapa no tópico (é por ele que a trilha anda)
+        let trilhaNova: string[] | null = null
+        if (pedido.livre?.pedirTrilha) {
+          const perfil = perfilDoEdital(objetivo.edital)
+          trilhaNova = lido.chegada.trilha ?? null
+          if (!perfil || !trilhaNova) {
+            setRecebido({
+              estado: 'erro',
+              erro: 'A resposta veio sem a trilha. No Início, toque em Pedir à sua IA e mande o pedido de novo.'
+            })
+            return
           }
-        : lido.chegada
-      const conf: Conferencia = conferirChegada(chegada, pedido, estudo.banco ?? [])
-      const ctx = {
-        tipo: objetivo.tipo,
-        materia: pedido.materia,
-        banca: pedido.banca,
-        catalogoId: objetivo.catalogo_id,
-        nivel: nivelNoBanco(pedido.nivel)
-      }
-      const fora = [...conf.fora]
-      const prontas: { q: QuestaoDaIa; g: QuestaoParaGuardar }[] = []
-      conf.prontas.forEach((q) => {
-        const g = paraGuardar(q, ctx)
-        if (g) prontas.push({ q, g })
-      })
-      // o banco devolve o id de cada uma: a nova ou a que já existia igual
-      // (de outra pessoa, talvez com outro gabarito)
-      const devolvidas: { id: string; q: QuestaoDaIa }[] = []
-      for (let i = 0; i < prontas.length; i += LOTE) {
-        const parte = prontas.slice(i, i + LOTE)
-        const { data, error } = await supabase.rpc('guardar_questoes', {
-          lote: parte.map((p) => p.g)
-        })
-        if (error) {
-          setRecebido({
-            estado: 'erro',
-            erro: /limite/.test(error.message)
-              ? 'Você chegou ao limite de questões guardadas hoje. Amanhã dá para guardar mais.'
-              : 'Não deu para guardar as questões. Confira a internet e cole de novo.'
-          })
-          return
+          const { error } = await supabase
+            .from('objetivos')
+            .update({
+              edital: editalLivre({ ...perfil, nivel: pedido.livre.nivel, trilha: trilhaNova })
+            })
+            .eq('id', objetivo.id)
+          if (error) {
+            setRecebido({
+              estado: 'erro',
+              erro: 'Não deu para guardar a sua trilha. Confira a internet e cole de novo.'
+            })
+            return
+          }
+          void recarregar()
         }
-        for (const r of (data ?? []) as ResultadoDoEnvio[]) {
-          const p = parte[r.i]
-          if (!p) continue
-          if ('id' in r) devolvidas.push({ id: r.id, q: p.q })
-          else fora.push({ n: 0, motivo: MOTIVO_DO_BANCO[r.erro] ?? 'ficou de fora' })
-        }
-      }
-      // a questão que vale é a do banco (gabarito e resolução de quem guardou
-      // primeiro), não a colada: é com ela que a resposta é contada
-      const ids = [...new Set(devolvidas.map((d) => d.id))]
-      const porId = new Map<string, LinhaDoBanco>()
-      if (ids.length) {
-        const { data: linhas, error } = await supabase
-          .from('questoes')
-          .select(COLUNAS_DO_BANCO)
-          .in('id', ids)
-          .returns<LinhaDoBanco[]>()
-        if (error || !linhas) {
-          setRecebido({
-            estado: 'erro',
-            erro: 'As questões foram guardadas, mas não deu para abrir agora. Confira a internet: elas aparecem quando o app recarregar.'
-          })
-          return
-        }
-        for (const l of linhas) porId.set(l.id, l)
-      }
-      const materias =
-        (objetivo.edital as PacoteDeEdital | undefined)?.materias?.map((m) => m.nome) ?? []
-      const vistas = new Set<string>()
-      const guardadas: QuestaoDoBanco[] = []
-      const aceitas: QuestaoDaIa[] = []
-      for (const d of devolvidas) {
-        const l = porId.get(d.id)
-        if (!l) {
-          fora.push({ n: 0, motivo: 'repetida' })
-          continue
-        }
-        // por conta própria: a igual que já estava no banco volta com a etapa
-        // de quem guardou primeiro; não conta para esta etapa e entra nas que
-        // faltam (o pedido delas traz outra no lugar)
-        if (etapa && !daEtapa(l.assunto, etapa)) {
-          fora.push({ n: 0, motivo: 'já estava no banco, em outra etapa' })
-          continue
-        }
-        aceitas.push(d.q)
-        if (vistas.has(d.id)) continue
-        vistas.add(d.id)
-        guardadas.push(daLinha(l, materias))
-      }
-      estudo.acrescentar(guardadas)
-      // sua: a que acabou de nascer privada (a que já existia é de outra pessoa)
-      const suas = guardadas.filter((q) => q.situacao === 'privada').map((q) => q.id)
-      const novasMinhas = [...new Set([...minhas, ...suas])]
-      setMinhas(novasMinhas)
-      void AsyncStorage.setItem(chaveMinhas, JSON.stringify(novasMinhas)).catch(() => undefined)
-
-      // treino da lacuna: a aula e as questões (as do banco que já testavam o
-      // engano + as que chegaram) ficam guardadas até ele treinar
-      if (pedido.lacuna) {
-        const nova: LacunaGuardada = {
-          pedidoId: pedido.id,
+        const etapa = etapaDaChegada(pedido, trilhaNova)
+        const chegada = etapa
+          ? {
+              ...lido.chegada,
+              prontas: lido.chegada.prontas.map((p) => ({
+                ...p,
+                questao: { ...p.questao, topico: etapa }
+              }))
+            }
+          : lido.chegada
+        const conf: Conferencia = conferirChegada(chegada, pedido, estudo.banco ?? [])
+        const ctx = {
+          tipo: objetivo.tipo,
           materia: pedido.materia,
-          assunto: pedido.lacuna.assunto,
-          engano: pedido.lacuna.engano,
-          aula: lido.chegada.aula ?? null,
-          questoes: [...new Set([...pedido.lacuna.doBanco, ...guardadas.map((q) => q.id)])].slice(
-            0,
-            QUESTOES_DA_LACUNA
-          ),
-          criadaEm: new Date().toISOString()
+          banca: pedido.banca,
+          catalogoId: objetivo.catalogo_id,
+          nivel: nivelNoBanco(pedido.nivel)
         }
-        if (!nova.aula && !nova.questoes.length) {
+        const fora = [...conf.fora]
+        const prontas: { q: QuestaoDaIa; g: QuestaoParaGuardar }[] = []
+        conf.prontas.forEach((q) => {
+          const g = paraGuardar(q, ctx)
+          if (g) prontas.push({ q, g })
+        })
+        // o banco devolve o id de cada uma: a nova ou a que já existia igual
+        // (de outra pessoa, talvez com outro gabarito)
+        const devolvidas: { id: string; q: QuestaoDaIa }[] = []
+        for (let i = 0; i < prontas.length; i += LOTE) {
+          const parte = prontas.slice(i, i + LOTE)
+          const { data, error } = await supabase.rpc('guardar_questoes', {
+            lote: parte.map((p) => p.g)
+          })
+          if (error) {
+            setRecebido({
+              estado: 'erro',
+              erro: /limite/.test(error.message)
+                ? 'Você chegou ao limite de questões guardadas hoje. Amanhã dá para guardar mais.'
+                : 'Não deu para guardar as questões. Confira a internet e cole de novo.'
+            })
+            return
+          }
+          for (const r of (data ?? []) as ResultadoDoEnvio[]) {
+            const p = parte[r.i]
+            if (!p) continue
+            if ('id' in r) devolvidas.push({ id: r.id, q: p.q })
+            else fora.push({ n: 0, motivo: MOTIVO_DO_BANCO[r.erro] ?? 'ficou de fora' })
+          }
+        }
+        // a questão que vale é a do banco (gabarito e resolução de quem guardou
+        // primeiro), não a colada: é com ela que a resposta é contada
+        const ids = [...new Set(devolvidas.map((d) => d.id))]
+        const porId = new Map<string, LinhaDoBanco>()
+        if (ids.length) {
+          const { data: linhas, error } = await supabase
+            .from('questoes')
+            .select(COLUNAS_DO_BANCO)
+            .in('id', ids)
+            .returns<LinhaDoBanco[]>()
+          if (error || !linhas) {
+            setRecebido({
+              estado: 'erro',
+              erro: 'As questões foram guardadas, mas não deu para abrir agora. Confira a internet: elas aparecem quando o app recarregar.'
+            })
+            return
+          }
+          for (const l of linhas) porId.set(l.id, l)
+        }
+        const materias =
+          (objetivo.edital as PacoteDeEdital | undefined)?.materias?.map((m) => m.nome) ?? []
+        const vistas = new Set<string>()
+        const guardadas: QuestaoDoBanco[] = []
+        const aceitas: QuestaoDaIa[] = []
+        for (const d of devolvidas) {
+          const l = porId.get(d.id)
+          if (!l) {
+            fora.push({ n: 0, motivo: 'repetida' })
+            continue
+          }
+          // por conta própria: a igual que já estava no banco volta com a etapa
+          // de quem guardou primeiro; não conta para esta etapa e entra nas que
+          // faltam (o pedido delas traz outra no lugar)
+          if (etapa && !daEtapa(l.assunto, etapa)) {
+            fora.push({ n: 0, motivo: 'já estava no banco, em outra etapa' })
+            continue
+          }
+          aceitas.push(d.q)
+          if (vistas.has(d.id)) continue
+          vistas.add(d.id)
+          guardadas.push(daLinha(l, materias))
+        }
+        estudo.acrescentar(guardadas)
+        // sua: a que acabou de nascer privada (a que já existia é de outra pessoa)
+        const suas = guardadas.filter((q) => q.situacao === 'privada').map((q) => q.id)
+        const novasMinhas = [...new Set([...minhas, ...suas])]
+        setMinhas(novasMinhas)
+        void AsyncStorage.setItem(chaveMinhas, JSON.stringify(novasMinhas)).catch(() => undefined)
+
+        // treino da lacuna: a aula e as questões (as do banco que já testavam o
+        // engano + as que chegaram) ficam guardadas até ele treinar
+        if (pedido.lacuna) {
+          const nova: LacunaGuardada = {
+            pedidoId: pedido.id,
+            materia: pedido.materia,
+            assunto: pedido.lacuna.assunto,
+            engano: pedido.lacuna.engano,
+            aula: lido.chegada.aula ?? null,
+            questoes: [...new Set([...pedido.lacuna.doBanco, ...guardadas.map((q) => q.id)])].slice(
+              0,
+              QUESTOES_DA_LACUNA
+            ),
+            criadaEm: new Date().toISOString()
+          }
+          if (!nova.aula && !nova.questoes.length) {
+            setRecebido({
+              estado: 'erro',
+              erro: 'A resposta veio sem a aula e sem questões. Copie a resposta inteira da IA e cole de novo.'
+            })
+            return
+          }
+          setLacuna(nova)
+          void AsyncStorage.setItem(`lacuna:${objetivo.id}`, JSON.stringify(nova)).catch(
+            () => undefined
+          )
+          guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
           setRecebido({
-            estado: 'erro',
-            erro: 'A resposta veio sem a aula e sem questões. Copie a resposta inteira da IA e cole de novo.'
+            estado: 'pronto',
+            pedido,
+            vieram: lido.chegada.prontas.length + lido.chegada.fora.length,
+            cortada: lido.chegada.cortada,
+            guardadas,
+            fora,
+            faltam: null
           })
           return
         }
-        setLacuna(nova)
-        void AsyncStorage.setItem(`lacuna:${objetivo.id}`, JSON.stringify(nova)).catch(
-          () => undefined
+
+        // o que ainda falta, contando só as que o banco aceitou
+        const depois = conferirChegada(
+          {
+            ...chegada,
+            prontas: aceitas.map((questao, k) => ({ n: k + 1, questao })),
+            fora: []
+          },
+          pedido
         )
+        const resto = pedidoDasQueFaltam(pedido, depois, idDoPedido())
+        // as que faltaram já não pedem a trilha (ela chegou)
+        const faltam = resto && trilhaNova ? semPedirTrilha(resto, trilhaNova) : resto
         guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
         setRecebido({
           estado: 'pronto',
@@ -387,36 +419,26 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
           cortada: lido.chegada.cortada,
           guardadas,
           fora,
-          faltam: null
+          faltam
         })
-        return
+      } catch {
+        // nunca fica em "Conferindo…" calado: um defeito no meio vira aviso
+        setRecebido({ estado: 'erro', erro: ERRO_INESPERADO })
       }
-
-      // o que ainda falta, contando só as que o banco aceitou
-      const depois = conferirChegada(
-        {
-          ...chegada,
-          prontas: aceitas.map((questao, k) => ({ n: k + 1, questao })),
-          fora: []
-        },
-        pedido
-      )
-      const resto = pedidoDasQueFaltam(pedido, depois, idDoPedido())
-      // as que faltaram já não pedem a trilha (ela chegou)
-      const faltam = resto && trilhaNova ? semPedirTrilha(resto, trilhaNova) : resto
-      guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
-      setRecebido({
-        estado: 'pronto',
-        pedido,
-        vieram: lido.chegada.prontas.length + lido.chegada.fora.length,
-        cortada: lido.chegada.cortada,
-        guardadas,
-        fora,
-        faltam
-      })
     },
     [objetivo, pendentes, estudo, minhas, chaveMinhas, guardarPendentes, recarregar]
   )
+
+  // rede presa (o pedido não volta nem dá erro) ou a conta sem o que
+  // estudar: "Conferindo…" não espera para sempre
+  const lendo = recebido?.estado === 'lendo'
+  useEffect(() => {
+    if (!lendo) return
+    const vez = setTimeout(() => {
+      setRecebido((r) => (r?.estado === 'lendo' ? { estado: 'erro', erro: ERRO_DEMOROU } : r))
+    }, ESPERA_MAXIMA_MS)
+    return () => clearTimeout(vez)
+  }, [lendo])
 
   const receber = useCallback(
     async (texto: string, opcoes?: { arquivoApagado?: boolean }) => {

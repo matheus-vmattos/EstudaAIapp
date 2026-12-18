@@ -74,7 +74,14 @@ function useCompartilhado(): {
       const arquivos = shareIntent.files
       resetShareIntent()
       void lerEApagar(arquivos).then((lido) => {
-        if (!lido) return
+        if (!lido) {
+          // nunca calado: o que chegou não é um arquivo de texto
+          router.navigate('/questoes')
+          avisar(
+            'Esse arquivo não é a resposta com as questões. Na sua IA, compartilhe a resposta como texto ou toque em Copiar e cole aqui.'
+          )
+          return
+        }
         if ('erro' in lido) {
           router.navigate('/questoes')
           avisar(lido.erro)
@@ -126,6 +133,13 @@ function useCompartilhado(): {
         pathname: '/links',
         params: { novo: achado.url, nome: achado.nome }
       } as unknown as Href)
+    else if (texto.trim()) {
+      // nunca calado: chegou texto que não é resposta da IA nem link
+      router.navigate('/questoes')
+      avisar(
+        'Isso não parece a resposta da IA com as questões. Na sua IA, compartilhe a resposta inteira (ou toque em Copiar e cole aqui).'
+      )
+    }
   }, [hasShareIntent, shareIntent, resetShareIntent, router, daIa, avisar, exercicios, crianca])
 
   const escolher = (d: Destino): void => {
