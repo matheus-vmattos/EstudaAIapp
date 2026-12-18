@@ -53,6 +53,14 @@ export function mudarPreferenciaDeVoz(m: Partial<PreferenciasDeVoz>): void {
   ]).catch(() => undefined)
 }
 
+/** Responder falando só escuta com a voz lendo a questão: ligar um liga o
+ *  outro, para funcionar sem procurar o fone. Desligar não mexe na leitura. */
+export function mudarResponderFalando(ligar: boolean): void {
+  mudarPreferenciaDeVoz(
+    ligar ? { responderFalando: true, abrirLendo: true } : { responderFalando: false }
+  )
+}
+
 export function usePreferenciasDeVoz(): PreferenciasDeVoz {
   carregar()
   return useSyncExternalStore(
