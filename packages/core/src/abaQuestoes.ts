@@ -2,7 +2,7 @@
  *  acerta, erros por refazer, questões ainda não vistas), o próximo treino
  *  e as sessões que ela abre (matéria, erros, simulado). Só regras, sem IA. */
 
-import type { QuestaoDoBanco } from './banco'
+import { maisNovasPrimeiro, type QuestaoDoBanco } from './banco'
 import type { PacoteDeEdital } from './edital'
 import { fracaoDaNota } from './plano'
 import {
@@ -71,7 +71,9 @@ function ordemDeTreino(livres: QuestaoDoBanco[], respondidas: Resposta[]): Quest
     return d ? d.certas / d.total : 0.4
   }
   const grupos = new Map<string, QuestaoDoBanco[]>()
-  for (const q of livres) grupos.set(q.topico ?? '', [...(grupos.get(q.topico ?? '') ?? []), q])
+  // dentro de cada tópico, as que chegaram por último primeiro
+  for (const q of maisNovasPrimeiro(livres))
+    grupos.set(q.topico ?? '', [...(grupos.get(q.topico ?? '') ?? []), q])
   const ordenados = [...grupos.entries()]
     .sort(([a], [b]) => acertoDo(a) - acertoDo(b))
     .map(([, g]) => g)

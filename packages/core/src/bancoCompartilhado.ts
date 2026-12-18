@@ -145,7 +145,7 @@ export type ResultadoDoEnvio = { i: number; id: string } | { i: number; erro: 'i
 export const COLUNAS_DO_BANCO =
   'id, tipo, formato, materia, materia_chave, areas, assunto, banca, catalogo_id, nivel, enunciado, ' +
   'alternativas, gabarito, resolucao, comentarios, enganos, conceito, habilidade, origem, ' +
-  'situacao, respostas_n, acertos_n'
+  'situacao, respostas_n, acertos_n, criado_em'
 
 export interface LinhaDoBanco {
   id: string
@@ -171,6 +171,8 @@ export interface LinhaDoBanco {
   situacao: SituacaoDaQuestao
   respostas_n: number
   acertos_n: number
+  /** quando foi guardada (as do mesmo envio têm o mesmo instante) */
+  criado_em?: string
 }
 
 /** A questão do banco compartilhado como questão do app. A matéria ganha o
@@ -197,6 +199,7 @@ export function daLinha(l: LinhaDoBanco, materiasDoEdital: string[]): QuestaoDoB
     origem: l.origem,
     situacao: l.situacao,
     respondidaPor: l.respostas_n,
-    acertosDeTodos: l.acertos_n
+    acertosDeTodos: l.acertos_n,
+    ...(l.criado_em ? { chegouEm: l.criado_em } : {})
   }
 }

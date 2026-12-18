@@ -14,14 +14,24 @@ import {
 } from '@estudaai/core/abaQuestoes'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
 import { passoLivre, perfilDoEdital } from '@estudaai/core/livre'
-import { notaEstimada, type Passo } from '@estudaai/core/proximoPasso'
+import { assuntosDe, filtrarQuestoes, type Situacao } from '@estudaai/core/sets'
+import type { Passo } from '@estudaai/core/proximoPasso'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View
+} from 'react-native'
 import { QuestoesDaEscola } from '../../componentes/Exercicios'
 import { FolhaChegou, FolhaGerar, FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
+import { Chip, LinhaDoSet, useAbrirSet, useSets } from '../../componentes/Sets'
 import { Botao } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
@@ -32,7 +42,6 @@ import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
 import { PedirObjetivo } from '../../componentes/SemObjetivo'
 
-const umaCasa = (n: number): string => n.toFixed(1).replace('.', ',')
 const duasCasas = (n: number): string => n.toFixed(2).replace('.', ',')
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 
@@ -49,7 +58,8 @@ export default function Questoes(): React.JSX.Element {
   return objetivo.tipo === 'escola' ? <QuestoesDaEscola /> : <QuestoesDoEdital />
 }
 
-/** a nota estimada, o próximo treino (o que mais rende ponto), os simulados,
+/** o treino do topo, gerar, os sets que chegaram (novos primeiro), montar
+ *  um treino pelo filtro e os simulados. Por conta própria: o próximo treino,
  *  os erros por refazer e cada matéria do edital */
 function QuestoesDoEdital(): React.JSX.Element {
   const { t } = useTema()
@@ -84,11 +94,7 @@ function QuestoesDoEdital(): React.JSX.Element {
   const treino = ordem.length ? ordem[vez % ordem.length] : null
   const prontas = treino ? prontasDaMateria(treino) : null
   const sessaoDoTreino = treino ? sessaoDaMateria(treino, 10) : null
-  const nota = edital && respostas ? notaEstimada(edital, respostas) : null
-  const medidas = materias?.filter((m) => m.acerto !== null).length ?? 0
   const erros = materias?.reduce((a, m) => a + m.erros.length, 0) ?? 0
-  const naProva = edital?.materias.reduce((a, m) => a + m.questoes, 0) ?? 0
-  const mini = Math.min(MINI_SIMULADO, naProva)
   const materia = materias?.find((m) => m.nome === aberta) ?? null
   const materiaDoGerar = edital?.materias.find((m) => m.nome === gerarDe) ?? null
 
@@ -161,17 +167,18 @@ function QuestoesDoEdital(): React.JSX.Element {
             <Texto tom="medio">Preparando suas questões…</Texto>
           </View>
         )
+      ) : !perfil ? (
+        <TreinoDoEdital
+          materias={materias}
+          edital={edital}
+          treino={treino}
+          sessaoDoTreino={sessaoDoTreino}
+          ir={ir}
+          abrirSimulado={abrirSimulado}
+          gerarDe={setGerarDe}
+        />
       ) : (
         <>
-          {perfil ? null : (
-            <Nota
-              nota={nota}
-              minima={notaDe0a10 ? objetivo!.nota_minima! : null}
-              medidas={medidas}
-              total={materias.length}
-            />
-          )}
-
           <View
             style={[
               estilos.heroi,
@@ -252,31 +259,6 @@ function QuestoesDoEdital(): React.JSX.Element {
               <Icone nome="seguir" cor={t.fraco} tamanho={16} />
             </Pressable>
           ) : null}
-
-          {perfil ? null : (
-            <View style={estilos.dupla}>
-              <CartaoDeSimulado
-                rotulo="Mini-simulado"
-                titulo={`${mini} questões`}
-                meta={
-                  edital?.duracaoMin && naProva
-                    ? `${duracaoEscrita(Math.round((edital.duracaoMin * mini) / naProva))} · proporção da prova`
-                    : 'proporção da prova'
-                }
-                aoTocar={() => abrirSimulado(MINI_SIMULADO)}
-              />
-              <CartaoDeSimulado
-                rotulo={edital?.banca ? `Simulado ${edital.banca}` : 'Simulado completo'}
-                titulo={`${naProva} questões`}
-                meta={
-                  edital?.duracaoMin
-                    ? `${duracaoEscrita(edital.duracaoMin)} · como no dia`
-                    : 'a prova inteira'
-                }
-                aoTocar={() => abrirSimulado(naProva)}
-              />
-            </View>
-          )}
 
           {erros > 0 ? (
             <Pressable
@@ -403,61 +385,366 @@ function QuestoesDoEdital(): React.JSX.Element {
   )
 }
 
-function Nota({
-  nota,
-  minima,
-  medidas,
-  total
+const SITUACOES: { s: Situacao; nome: string }[] = [
+  { s: 'novas', nome: 'Novas' },
+  { s: 'errei', nome: 'Errei' },
+  { s: 'nunca', nome: 'Nunca vi' },
+  { s: 'todas', nome: 'Todas' }
+]
+const QUANTAS_DO_FILTRO = [10, 20, 30] as const
+
+/** a aba de quem tem edital: o treino que mais rende e gerar no topo, os sets
+ *  que chegaram (novos primeiro), montar um treino pelo filtro, os simulados */
+function TreinoDoEdital({
+  materias,
+  edital,
+  treino,
+  sessaoDoTreino,
+  ir,
+  abrirSimulado,
+  gerarDe
 }: {
-  nota: number | null
-  minima: number | null
-  medidas: number
-  total: number
+  materias: MateriaDaAba[]
+  edital: PacoteDeEdital | null
+  treino: MateriaDaAba | null
+  sessaoDoTreino: Passo | null
+  ir: (passo: Passo | null, prova?: { minutos: number | null }) => void
+  abrirSimulado: (total: number) => void
+  gerarDe: (materia: string) => void
 }): React.JSX.Element {
   const { t } = useTema()
-  const cor = nota === null ? t.fraco : minima === null || nota >= minima ? t.verde : t.ambar
+  const router = useRouter()
+  const { banco, respostas } = useEstudo()
+  const { sets, ult } = useSets()
+  const abrirSet = useAbrirSet()
+  const [materia, setMateria] = useState<string | null>(null)
+  const [assunto, setAssunto] = useState<string | null>(null)
+  const [situacao, setSituacao] = useState<Situacao | null>(null)
+  const [quantas, setQuantas] = useState<number>(10)
+  const [escolher, setEscolher] = useState<'materia' | 'assunto' | null>(null)
+
+  const assuntos = useMemo(() => (banco ? assuntosDe(banco, materia) : []), [banco, materia])
+  const novas = useMemo(
+    () =>
+      banco && respostas
+        ? filtrarQuestoes(banco, respostas, { materia, assunto, situacao: 'novas' })
+        : [],
+    [banco, respostas, materia, assunto]
+  )
+  // sem novas, o filtro começa em "Nunca vi"
+  const sit: Situacao = situacao ?? (novas.length ? 'novas' : 'nunca')
+  const achadas = useMemo(
+    () =>
+      sit === 'novas'
+        ? novas
+        : banco && respostas
+          ? filtrarQuestoes(banco, respostas, { materia, assunto, situacao: sit })
+          : [],
+    [sit, novas, banco, respostas, materia, assunto]
+  )
+  const n = Math.min(quantas, achadas.length)
+  const naProva = edital?.materias.reduce((a, m) => a + m.questoes, 0) ?? 0
+  const mini = Math.min(MINI_SIMULADO, naProva)
+  const recentes = sets?.slice(0, 3) ?? []
+  const nomeDaSituacao = SITUACOES.find((x) => x.s === sit)!.nome
+
+  const treinarFiltro = (): void =>
+    ir({
+      motivo: 'materia',
+      titulo: assunto ?? materia ?? 'Treino montado',
+      detalhe: [assunto ? materia : null, nomeDaSituacao].filter(Boolean).join(' · '),
+      questoes: achadas.slice(0, n).map((q) => q.id)
+    })
+
   return (
-    <View style={estilos.nota}>
-      <Numero brilha style={{ fontSize: 44, lineHeight: 50, color: cor }}>
-        {nota === null ? '—' : umaCasa(nota)}
-      </Numero>
-      <View style={{ flex: 1, gap: 6 }}>
-        <Texto tom="medio" style={{ fontSize: 14, lineHeight: 19 }}>
-          Nota estimada
-          {minima !== null ? (
-            <Text style={{ fontFamily: FONTES.textoMedio, color: t.texto }}>
-              {' '}
-              · aprova com {duasCasas(minima)}
+    <>
+      <View style={estilos.dupla}>
+        {treino && sessaoDoTreino ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Treinar ${sessaoDoTreino.questoes.length}: ${treino.nome}, ${valeEscrito(treino)}`}
+            onPress={() => ir(sessaoDoTreino)}
+            style={({ pressed }) => [estilos.principal, { opacity: pressed ? 0.85 : 1 }]}
+          >
+            <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
+            <Text style={[estilos.textoGerar, { color: t.acaoTexto }]}>
+              TREINAR {sessaoDoTreino.questoes.length}
             </Text>
-          ) : null}
-        </Texto>
-        <View style={[estilos.trilho, { backgroundColor: t.trilho }]}>
-          {nota !== null ? (
-            <View
-              style={[
-                estilos.trilho,
-                { width: `${Math.min(100, nota * 10)}%`, backgroundColor: cor }
-              ]}
-            />
-          ) : null}
-          {minima !== null ? (
-            <View
-              style={[
-                estilos.marcaDaMinima,
-                { left: `${Math.min(100, minima * 10)}%`, backgroundColor: t.texto }
-              ]}
-            />
-          ) : null}
-        </View>
-        <Numero tom="fraco" style={{ fontSize: 11 }}>
-          {nota === null
-            ? `${medidas} de ${total} matérias medidas · responda mais para ver a nota`
-            : medidas < total
-              ? `${medidas} de ${total} matérias medidas · faltam ${total - medidas}`
-              : 'todas as matérias medidas'}
-        </Numero>
+            <Text numberOfLines={1} style={[estilos.subPrincipal, { color: t.acaoTexto }]}>
+              {treino.nome}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[estilos.subPrincipal, { color: t.acaoTexto, opacity: 0.8 }]}
+            >
+              {valeEscrito(treino)}
+            </Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Gerar questões com a sua IA"
+          onPress={() => gerarDe(materia ?? treino?.nome ?? edital?.materias[0]?.nome ?? '')}
+          style={({ pressed }) => [
+            estilos.gerarTopo,
+            {
+              borderColor: t.bordaForte,
+              backgroundColor: t.destaqueFundo,
+              opacity: pressed ? 0.8 : 1
+            }
+          ]}
+        >
+          <Icone nome="faisca" cor={t.destaque} tamanho={20} />
+          <Texto style={{ fontFamily: FONTES.textoMedio, fontSize: 15 }}>Gerar questões</Texto>
+          <Numero tom="fraco" numberOfLines={1} style={{ fontSize: 11 }}>
+            com a sua IA
+          </Numero>
+        </Pressable>
       </View>
-    </View>
+      {treino ? null : (
+        <Texto tom="medio">
+          Você respondeu todas as questões que temos. Gere mais com a sua IA; novas também chegam
+          toda semana.
+        </Texto>
+      )}
+
+      {recentes.length ? (
+        <View style={{ gap: 6 }}>
+          <View style={estilos.cabecalho}>
+            <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+              Chegaram · novas primeiro
+            </Rotulo>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => router.push('/sets' as Href)}
+            >
+              <Rotulo tom="destaque" style={{ fontSize: 12 }}>
+                Todos os sets ›
+              </Rotulo>
+            </Pressable>
+          </View>
+          {recentes.map((s) => (
+            <LinhaDoSet key={s.id} s={s} ult={ult} aoTocar={() => abrirSet(s)} />
+          ))}
+        </View>
+      ) : null}
+
+      <View style={[estilos.filtro, { borderColor: t.borda, backgroundColor: t.painel }]}>
+        <Rotulo style={{ fontSize: 13 }}>Montar um treino</Rotulo>
+        <View style={estilos.dupla}>
+          <Seletor
+            rotulo="Matéria"
+            valor={materia ?? 'Todas'}
+            aoTocar={() => setEscolher('materia')}
+          />
+          <Seletor
+            rotulo="Assunto"
+            valor={assunto ?? 'Todos'}
+            aoTocar={() => setEscolher('assunto')}
+            desligado={!assuntos.length}
+          />
+        </View>
+        <View style={estilos.chips}>
+          {SITUACOES.map((x) => (
+            <Chip key={x.s} titulo={x.nome} ligado={sit === x.s} aoTocar={() => setSituacao(x.s)} />
+          ))}
+        </View>
+        <View style={estilos.linha}>
+          <Texto tom="medio" style={{ flex: 1, fontSize: 14 }}>
+            {achadas.length === 1 ? '1 questão' : `${achadas.length} questões`}
+          </Texto>
+          {QUANTAS_DO_FILTRO.map((q) => (
+            <Chip key={q} titulo={String(q)} ligado={quantas === q} aoTocar={() => setQuantas(q)} />
+          ))}
+        </View>
+        <Botao
+          titulo={n ? `Treinar ${n} ${n === 1 ? 'dessa' : 'dessas'}` : 'Nenhuma com esse filtro'}
+          aoTocar={treinarFiltro}
+          desligado={!n}
+        />
+      </View>
+
+      {naProva ? (
+        <View style={{ gap: 6 }}>
+          <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+            Simulados
+          </Rotulo>
+          <View style={estilos.dupla}>
+            <CartaoDeSimulado
+              rotulo="Mini-simulado"
+              titulo={`${mini} questões`}
+              meta={
+                edital?.duracaoMin
+                  ? `${duracaoEscrita(Math.round((edital.duracaoMin * mini) / naProva))} · proporção da prova`
+                  : 'proporção da prova'
+              }
+              aoTocar={() => abrirSimulado(MINI_SIMULADO)}
+            />
+            <CartaoDeSimulado
+              rotulo={edital?.banca ? `Simulado ${edital.banca}` : 'Simulado completo'}
+              titulo={`${naProva} questões`}
+              meta={
+                edital?.duracaoMin
+                  ? `${duracaoEscrita(edital.duracaoMin)} · como no dia`
+                  : 'a prova inteira'
+              }
+              aoTocar={() => abrirSimulado(naProva)}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      <Modal
+        visible={!!escolher}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEscolher(null)}
+      >
+        <View style={estilos.veu}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fechar"
+            style={{ flex: 1 }}
+            onPress={() => setEscolher(null)}
+          />
+          <View style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.borda }]}>
+            <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
+            <Rotulo style={{ fontSize: 13 }}>
+              {escolher === 'materia' ? 'Matéria' : 'Assunto'}
+            </Rotulo>
+            <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 6 }}>
+              {escolher === 'materia' ? (
+                <>
+                  <Opcao
+                    titulo="Todas as matérias"
+                    ligada={!materia}
+                    aoTocar={() => {
+                      setMateria(null)
+                      setAssunto(null)
+                      setEscolher(null)
+                    }}
+                  />
+                  {materias.map((m) => (
+                    <Opcao
+                      key={m.nome}
+                      titulo={m.nome}
+                      meta={`${valeEscrito(m)} · ${m.acerto === null ? 'sem medida' : `acerto ${pct(m.acerto)}`}`}
+                      ligada={materia === m.nome}
+                      aoTocar={() => {
+                        setMateria(m.nome)
+                        setAssunto(null)
+                        setEscolher(null)
+                      }}
+                    />
+                  ))}
+                </>
+              ) : (
+                <>
+                  <Opcao
+                    titulo="Todos os assuntos"
+                    ligada={!assunto}
+                    aoTocar={() => {
+                      setAssunto(null)
+                      setEscolher(null)
+                    }}
+                  />
+                  {assuntos.map((a) => (
+                    <Opcao
+                      key={a}
+                      titulo={a}
+                      ligada={assunto === a}
+                      aoTocar={() => {
+                        setAssunto(a)
+                        setEscolher(null)
+                      }}
+                    />
+                  ))}
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </>
+  )
+}
+
+function Seletor({
+  rotulo,
+  valor,
+  aoTocar,
+  desligado
+}: {
+  rotulo: string
+  valor: string
+  aoTocar: () => void
+  desligado?: boolean
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${rotulo}: ${valor}. Trocar`}
+      accessibilityState={{ disabled: !!desligado }}
+      disabled={desligado}
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.seletor,
+        { borderColor: t.borda, opacity: desligado ? 0.5 : pressed ? 0.8 : 1 }
+      ]}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Numero tom="fraco" style={{ fontSize: 10 }}>
+          {rotulo.toUpperCase()}
+        </Numero>
+        <Texto numberOfLines={1} style={{ fontSize: 14, lineHeight: 19 }}>
+          {valor}
+        </Texto>
+      </View>
+      <Icone nome="abaixo" cor={t.fraco} tamanho={14} />
+    </Pressable>
+  )
+}
+
+function Opcao({
+  titulo,
+  meta,
+  ligada,
+  aoTocar
+}: {
+  titulo: string
+  meta?: string
+  ligada: boolean
+  aoTocar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: ligada }}
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.linhaDeToque,
+        {
+          borderColor: ligada ? t.bordaForte : t.borda,
+          backgroundColor: ligada ? t.destaqueFundo : t.painel,
+          opacity: pressed ? 0.8 : 1
+        }
+      ]}
+    >
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Texto tom={ligada ? 'destaque' : 'texto'} style={{ fontSize: 15, lineHeight: 20 }}>
+          {titulo}
+        </Texto>
+        {meta ? (
+          <Numero tom="fraco" style={{ fontSize: 11 }}>
+            {meta}
+          </Numero>
+        ) : null}
+      </View>
+      {ligada ? <Icone nome="feito" cor={t.destaque} tamanho={16} /> : null}
+    </Pressable>
   )
 }
 
@@ -698,9 +985,7 @@ const estilos = StyleSheet.create({
   },
   marca: { fontFamily: FONTES.titulo, fontSize: 20, letterSpacing: 3 },
   carregando: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54 },
-  nota: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   trilho: { height: 6, borderRadius: 3 },
-  marcaDaMinima: { position: 'absolute', top: -4, width: 2, height: 14, marginLeft: -1 },
   heroi: { borderRadius: 22, borderWidth: 1.5, padding: 16, gap: 10 },
   sombraEscura: {
     shadowColor: '#000',
@@ -780,5 +1065,41 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  textoGerar: { fontFamily: FONTES.titulo, fontSize: 16, letterSpacing: 2 }
+  textoGerar: { fontFamily: FONTES.titulo, fontSize: 16, letterSpacing: 2 },
+  principal: {
+    flex: 1.35,
+    minHeight: 92,
+    borderRadius: RAIO.medio,
+    overflow: 'hidden',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    justifyContent: 'center',
+    gap: 2
+  },
+  subPrincipal: { fontFamily: FONTES.textoMedio, fontSize: 12 },
+  gerarTopo: {
+    flex: 1,
+    minHeight: 92,
+    borderRadius: RAIO.medio,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4
+  },
+  filtro: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  seletor: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  }
 })
