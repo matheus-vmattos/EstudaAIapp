@@ -708,3 +708,32 @@ Três camadas, da mais barata à mais ambiciosa:
 
 Cuidado: reconhecimento errado que substitui o traço destrói a conta do
 aluno; começar mostrando o reconhecido sem apagar o original.
+
+### Proposta — como testar o que só existe no celular
+
+Pergunta do Matheus após os três defeitos de 18/12: como Muse ou Claude
+podem testar isso? Mapa honesto: Muse testa a versão web (fluxo, telas,
+lógica) e não controla apps no celular dele; Claude tem o emulador
+Android do CI, que automatiza fluxo mas não reproduz microfone/
+reconhecimento de voz reais nem sensação de toque no hardware dele
+(moto g24 power). Combinação proposta, em três camadas:
+
+1. **Automatizado no emulador (Maestro) para fluxo**: compartilhar
+   questão com a IA e exigir estado final (concluiu ou erro visível —
+   nunca "gerando" eterno, que foi a falha de 18/12); abrir o quadro e
+   desenhar traços simulados medindo acompanhamento; ligar responder
+   falando e verificar pedido de permissão/estado do microfone.
+2. **Diagnóstico dentro do app para hardware**: tela escondida de
+   "testar microfone / voz / geração / quadro" mostrando passo a passo o
+   que aconteceu (permissão, módulo nativo, condição de ativação, tempo
+   de cada etapa) e gerando relatório compartilhável. Sem isso, defeito
+   de aparelho vira adivinhação para todo mundo — foi o caso da voz em
+   18/12 (habilitou, não pediu permissão, nada aconteceu).
+3. **Roteiro curto de aparelho real a cada APK**: 5 verificações de
+   ~1 minuto para o Matheus (falar a letra com fone, compartilhar
+   questão, desenhar no quadro, abrir convite, conferir atualização),
+   porque sensação de toque e voz só validam no hardware real.
+
+Regra derivada: recurso nativo novo só é dado como pronto com as três
+camadas — fluxo automatizado, diagnóstico no app e roteiro de aparelho
+executado uma vez.
