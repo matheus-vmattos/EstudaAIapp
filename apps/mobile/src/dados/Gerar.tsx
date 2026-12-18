@@ -42,6 +42,7 @@ import {
   useState,
   type ReactNode
 } from 'react'
+import { esquecerChegada } from './chegadaGuardada'
 import { useEstudo } from './Estudo'
 import { useSessao } from './Sessao'
 import { supabase } from './supabase'
@@ -115,6 +116,7 @@ interface ValorDoGerar {
 const Contexto = createContext<ValorDoGerar | null>(null)
 
 const MAX_PENDENTES = 6
+const MAX_RESPONDIDOS = 6
 /** ao voltar da IA, o app lê a resposta copiada sozinho por este tempo */
 const LER_SOZINHO_MS = 30 * 60 * 1000
 /** quanto "Conferindo…" espera antes de dizer que não deu */
@@ -142,6 +144,9 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   const objetivoId = objetivo?.id
   const usuario = sessao?.user.id
   const [pendentes, setPendentes] = useState<PedidoParaIa[]>([])
+  // os últimos já respondidos: se o app reabrir no meio, a mesma resposta
+  // volta a ser lida e ainda acha o seu pedido
+  const [respondidos, setRespondidos] = useState<PedidoParaIa[]>([])
   const [minhas, setMinhas] = useState<string[]>([])
   const [recebido, setRecebido] = useState<Recebido | null>(null)
   const setRecebidoDeVez = setRecebido
@@ -162,13 +167,15 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     setLacuna(null)
     void (async () => {
       try {
-        const [p, m, l] = await Promise.all([
+        const [p, m, l, r] = await Promise.all([
           AsyncStorage.getItem(`pedidos:${objetivoId}`),
           AsyncStorage.getItem(`minhas:${objetivoId}`),
-          AsyncStorage.getItem(`lacuna:${objetivoId}`)
+          AsyncStorage.getItem(`lacuna:${objetivoId}`),
+          AsyncStorage.getItem(`respondidos:${objetivoId}`)
         ])
         if (!vale) return
         setPendentes(p ? (JSON.parse(p) as PedidoParaIa[]) : [])
+        setRespondidos(r ? (JSON.parse(r) as PedidoParaIa[]) : [])
         setMinhas(m ? (JSON.parse(m) as string[]) : [])
         setLacuna(lerLacunaGuardada(l))
       } catch {
@@ -203,6 +210,19 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
       void AsyncStorage.setItem(chavePendentes, JSON.stringify(lista)).catch(() => undefined)
     },
     [chavePendentes]
+  )
+
+  /** tira o pedido dos pendentes, guardando-o antes entre os respondidos */
+  const responder = useCallback(
+    (pedido: PedidoParaIa) => {
+      const r = [pedido, ...respondidos.filter((x) => x.id !== pedido.id)].slice(0, MAX_RESPONDIDOS)
+      setRespondidos(r)
+      void AsyncStorage.setItem(`respondidos:${objetivoId}`, JSON.stringify(r)).catch(
+        () => undefined
+      )
+      guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
+    },
+    [respondidos, objetivoId, guardarPendentes, pendentes]
   )
 
   const pedir = useCallback(
@@ -243,7 +263,10 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
           setRecebido({ estado: 'erro', erro: lido.erro })
           return
         }
-        const pedido = pedidoDaChegada(lido.chegada, pendentes)
+        const idDaChegada = lido.chegada.pedidoId
+        const pedido =
+          (idDaChegada && [...pendentes, ...respondidos].find((p) => p.id === idDaChegada)) ||
+          pedidoDaChegada(lido.chegada, pendentes)
         if (!pedido) {
           setRecebido({
             estado: 'erro',
@@ -405,7 +428,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
           void AsyncStorage.setItem(`lacuna:${objetivo.id}`, JSON.stringify(nova)).catch(
             () => undefined
           )
-          guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
+          responder(pedido)
           setRecebido({
             estado: 'pronto',
             pedido,
@@ -430,7 +453,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
         const resto = pedidoDasQueFaltam(pedido, depois, idDoPedido())
         // as que faltaram já não pedem a trilha (ela chegou)
         const faltam = resto && trilhaNova ? semPedirTrilha(resto, trilhaNova) : resto
-        guardarPendentes(pendentes.filter((p) => p.id !== pedido.id))
+        responder(pedido)
         setRecebido({
           estado: 'pronto',
           pedido,
@@ -448,14 +471,25 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     [
       objetivo,
       pendentes,
+      respondidos,
+      responder,
       estudo,
       minhas,
       chaveMinhas,
-      guardarPendentes,
       recarregar,
       setRecebidoDeVez
     ]
   )
+
+  // a leitura terminou (com as questões ou com um aviso): a resposta
+  // guardada para o caso de o app reabrir no meio já não precisa ficar
+  // Com as questões prontas, fica até a pessoa fechar a folha: se o app
+  // reabrir antes, a mesma resposta volta (o banco devolve as que já guardou)
+  const terminou =
+    recebido?.estado === 'erro' || (recebido?.estado === 'pronto' && !!recebido.pedido.lacuna)
+  useEffect(() => {
+    if (terminou) void esquecerChegada()
+  }, [terminou])
 
   // rede presa (o pedido não volta nem dá erro) ou a conta sem o que
   // estudar: "Conferindo…" não espera para sempre
@@ -595,6 +629,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     colar,
     recebido,
     fecharRecebido: () => {
+      void esquecerChegada()
       encerrarLeitura()
       setRecebido(null)
       setArquivoApagado(false)

@@ -17,7 +17,9 @@ const ehTexto = (f: ShareIntentFile): boolean =>
 export type LidoDoArquivo = { texto: string; apagado: boolean } | { erro: string }
 
 export async function lerEApagar(
-  arquivos: ShareIntentFile[] | null
+  arquivos: ShareIntentFile[] | null,
+  /** guarda o que foi lido antes de a cópia sumir (o app pode reabrir no meio) */
+  antesDeApagar?: (texto: string) => Promise<void>
 ): Promise<LidoDoArquivo | null> {
   const f = (arquivos ?? []).find(ehTexto)
   if (!f?.path) return null
@@ -28,6 +30,7 @@ export async function lerEApagar(
   } catch {
     // ilegível: cai no aviso abaixo
   }
+  if (texto !== null && antesDeApagar) await antesDeApagar(texto).catch(() => undefined)
   let apagado = false
   if (eCopiaDoApp(arquivo.uri, Paths.cache.uri)) {
     try {
