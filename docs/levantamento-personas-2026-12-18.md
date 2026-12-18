@@ -145,4 +145,4 @@ questão a um toque.
 - CPU 4× mais lenta, rede 3G (750 kbit/s, 300 ms) ou 4G.
 - Contas de teste. Dados de professor e turma vêm do simulador de turmas.
 - A pessoa D rodou contra o site real (GitHub Pages, com gzip e cache), porque o servidor local não comprime e inflava o tempo.
-- A falha do teste antigo pr12 (Fernanda fazendo a atividade) era textos de tela que mudaram na reforma das turmas, não defeito do app: os mesmos passos passam nos testes novos (q7, q8, q12).
+- A falha do teste antigo pr12 (Fernanda fazendo a atividade) veio de textos de tela que mudaram na reforma das turmas, não defeito do app: os mesmos passos passam nos testes novos (q7, q8, q12).
