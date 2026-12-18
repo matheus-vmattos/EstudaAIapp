@@ -221,6 +221,8 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   // cada leitura tem a sua vez: a que passou do tempo (ou foi fechada) não
   // grava mais nada quando a rede enfim responde, para não pisar na nova
   const vezDaLeitura = useRef(0)
+  // muda a cada leitura que começa: o relógio dos 60 s recomeça com ela
+  const [leituraAtual, setLeituraAtual] = useState(0)
   const encerrarLeitura = useCallback(() => {
     vezDaLeitura.current += 1
   }, [])
@@ -229,6 +231,7 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
     async (texto: string) => {
       if (!objetivo) return
       const minhaVez = ++vezDaLeitura.current
+      setLeituraAtual(minhaVez)
       const vale = () => vezDaLeitura.current === minhaVez
       const setRecebido = (r: Recebido) => {
         if (vale()) setRecebidoDeVez(r)
@@ -459,12 +462,16 @@ export function GerarProvider({ children }: { children: ReactNode }): React.JSX.
   const lendo = recebido?.estado === 'lendo'
   useEffect(() => {
     if (!lendo) return
+    // cada leitura ganha os seus 60 s: uma nova no meio recomeça o relógio,
+    // e o relógio de uma leitura que já deu lugar a outra não corta a nova
+    const daVez = vezDaLeitura.current
     const vez = setTimeout(() => {
+      if (vezDaLeitura.current !== daVez) return
       encerrarLeitura()
       setRecebido((r) => (r?.estado === 'lendo' ? { estado: 'erro', erro: ERRO_DEMOROU } : r))
     }, ESPERA_MAXIMA_MS)
     return () => clearTimeout(vez)
-  }, [lendo, encerrarLeitura])
+  }, [lendo, leituraAtual, encerrarLeitura])
 
   const receber = useCallback(
     async (texto: string, opcoes?: { arquivoApagado?: boolean }) => {
