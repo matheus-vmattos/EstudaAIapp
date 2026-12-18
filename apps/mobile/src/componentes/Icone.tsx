@@ -51,6 +51,7 @@ export type NomeDoIcone =
   | 'guardado'
   | 'tesoura'
   | 'letra'
+  | 'olho'
 
 // ícone é enfeite: leitor de tela pula (cada plataforma tem o seu jeito)
 const ESCONDIDO =
@@ -260,6 +261,12 @@ export function Icone({
           <Circle cx="6" cy="6" r="3" {...p} />
           <Circle cx="6" cy="18" r="3" {...p} />
           <Path d="M8.1 8.1L20 20M8.1 15.9L20 4" {...p} />
+        </>
+      )}
+      {nome === 'olho' && (
+        <>
+          <Path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" {...p} />
+          <Circle cx="12" cy="12" r="3" {...p} />
         </>
       )}
       {nome === 'letra' && <Path d="M3 18l5-12 5 12M5 14h6M15 18l3-8 3 8M16 16h4" {...p} />}

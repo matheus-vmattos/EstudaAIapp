@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
+import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Turmas'
 import { useEstudo } from '../../dados/Estudo'
 import { abrirAtividade, type AtividadeAberta } from '../../dados/Turmas'
@@ -17,7 +18,7 @@ export default function Fazer(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { abrirAtividade: abrirNoEstudo } = useEstudo()
+  const { abrirAtividade: abrirNoEstudo, abrirTreino } = useEstudo()
   const [a, setA] = useState<AtividadeAberta | null>(null)
   const [falhou, setFalhou] = useState(false)
   // nas certas, a explicação fica fechada: abre com um toque
@@ -66,6 +67,12 @@ export default function Fazer(): React.JSX.Element {
 
   // ---- a correção ----
   const acertos = a.minhas.filter((m) => m.certa).length
+  // refazer é treino: a nota que vale é a da entrega
+  const erradas = a.questoes.filter((_, n) => !a.minhas.find((m) => m.n === n)?.certa)
+  const refazer = (qs: typeof a.questoes): void => {
+    abrirTreino({ chave: `refazer-${a.id}`, titulo: a.nome, questoes: qs, embaralhar: true })
+    router.push('/estudar' as Href)
+  }
   return (
     <Tela abas={false}>
       <Topo titulo={a.nome} />
@@ -79,7 +86,42 @@ export default function Fazer(): React.JSX.Element {
             /{a.questoes.length}
           </Numero>
         </Numero>
+        <Texto tom="fraco" style={{ fontSize: 13 }}>
+          Essa é a nota que o professor vê
+        </Texto>
       </View>
+      {erradas.length ? (
+        <Painel style={{ gap: 10, borderColor: t.destaque }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            <Icone nome="desfazer" cor={t.destaque} />
+            <View style={{ flex: 1 }}>
+              <Texto style={{ fontSize: 15, lineHeight: 21 }}>
+                {erradas.length === 1
+                  ? 'Refazer a que você errou'
+                  : `Refazer as ${erradas.length} que você errou`}
+              </Texto>
+              <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                É treino: não muda a nota nem o que o professor vê
+              </Texto>
+            </View>
+          </View>
+          <Botao
+            titulo={erradas.length === 1 ? 'Refazer a questão' : `Refazer as ${erradas.length}`}
+            aoTocar={() => refazer(erradas)}
+          />
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={() => refazer(a.questoes)}>
+            <Texto tom="destaque" style={{ fontSize: 14, textAlign: 'center' }}>
+              Refazer todas
+            </Texto>
+          </Pressable>
+        </Painel>
+      ) : (
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => refazer(a.questoes)}>
+          <Texto tom="destaque" style={{ fontSize: 14, textAlign: 'center' }}>
+            Refazer todas (é treino: a nota não muda)
+          </Texto>
+        </Pressable>
+      )}
       {a.questoes.map((q, n) => {
         const minha = a.minhas.find((m) => m.n === n)
         const certa = !!minha?.certa

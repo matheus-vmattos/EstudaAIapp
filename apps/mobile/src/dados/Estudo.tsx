@@ -56,6 +56,9 @@ export interface SessaoDeEstudo {
   /** Treino da turma (questões que os alunos criaram): estuda como sempre,
    *  mas nada vai para as suas respostas (não são do seu banco) */
   treino?: true
+  /** o professor vendo a atividade como o aluno vai ver: sem gabarito até
+   *  entregar e nada gravado (só existe com `treino`) */
+  previa?: true
 }
 
 /** A sessão que acabou, para a tela de Resultado */
@@ -99,8 +102,16 @@ interface ValorDoEstudo {
   abrir: (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => void
   /** abre a atividade da turma na mesma tela do estudo (na ordem do professor) */
   abrirAtividade: (a: { id: string; turmaId: string; nome: string; questoes: Questao[] }) => void
-  /** o Treino da turma: `chave` deixa o id de cada questão estável */
-  abrirTreino: (a: { chave: string; titulo: string; questoes: Questao[] }) => void
+  /** o Treino da turma: `chave` deixa o id de cada questão estável.
+   *  `previa`: o professor vê a atividade como o aluno (correção na entrega);
+   *  `embaralhar`: ordem e alternativas novas (refazer as que errou) */
+  abrirTreino: (a: {
+    chave: string
+    titulo: string
+    questoes: Questao[]
+    previa?: boolean
+    embaralhar?: boolean
+  }) => void
   /** a última sessão que terminou (só na memória) */
   fim: FimDaSessao | null
   terminar: (f: FimDaSessao) => void
@@ -459,10 +470,15 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     []
   )
 
-  const abrirTreino = useCallback((a: { chave: string; titulo: string; questoes: Questao[] }) => {
-    setSessao({
-      titulo: a.titulo,
-      questoes: a.questoes.map((q, n) => {
+  const abrirTreino = useCallback(
+    (a: {
+      chave: string
+      titulo: string
+      questoes: Questao[]
+      previa?: boolean
+      embaralhar?: boolean
+    }) => {
+      const questoes: QuestaoDoBanco[] = a.questoes.map((q, n) => {
         // refazer uma do treino: a questão já tem o id dela
         const ja = (q as Questao & { id?: string }).id
         return {
@@ -471,11 +487,18 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
           materia: q.materia || a.titulo,
           resolucao: q.resolucao ?? ''
         }
-      }),
-      ouvir: false,
-      treino: true
-    })
-  }, [])
+      })
+      setSessao({
+        titulo: a.titulo,
+        questoes: a.embaralhar ? embaralharSessao(questoes, { emBlocos: false }) : questoes,
+        ouvir: false,
+        treino: true,
+        // a prévia é como a atividade do aluno: a correção vem na entrega
+        ...(a.previa ? { previa: true as const, prova: { minutos: null } } : {})
+      })
+    },
+    []
+  )
 
   const valor: ValorDoEstudo = {
     banco,
