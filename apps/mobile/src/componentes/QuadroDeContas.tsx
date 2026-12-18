@@ -19,7 +19,16 @@ import {
   type LinhaDeConta,
   type Quadro
 } from '@estudaai/core/quadro'
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  forwardRef,
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import {
   PanResponder,
   Platform,
@@ -92,22 +101,38 @@ export function useQuadros(): EstadoDosQuadros {
       ),
     []
   )
-  return {
-    quadroDe,
-    mudar,
-    rascunhoDe,
-    mudarRascunho,
-    ferramenta,
-    setFerramenta,
-    modo,
-    setModo,
-    cor,
-    setCor,
-    fracao: tamanho.fracao,
-    setFracao,
-    noMaximo: tamanho.antes !== null,
-    alternarMaximo
-  }
+  // o mesmo objeto enquanto nada do quadro muda: o relógio da questão
+  // redesenha a tela a cada segundo, e o quadro não precisa ir junto
+  return useMemo(
+    () => ({
+      quadroDe,
+      mudar,
+      rascunhoDe,
+      mudarRascunho,
+      ferramenta,
+      setFerramenta,
+      modo,
+      setModo,
+      cor,
+      setCor,
+      fracao: tamanho.fracao,
+      setFracao,
+      noMaximo: tamanho.antes !== null,
+      alternarMaximo
+    }),
+    [
+      quadroDe,
+      mudar,
+      rascunhoDe,
+      mudarRascunho,
+      ferramenta,
+      modo,
+      cor,
+      tamanho,
+      setFracao,
+      alternarMaximo
+    ]
+  )
 }
 
 /** teclas que o teclado do celular esconde; o = só escreve, não calcula */
@@ -123,7 +148,7 @@ const nomeDoTamanho = (f: number): string => {
 /** Rascunho por baixo da questão: desenhar à mão ou digitar, como o papel
  *  da prova (nada é calculado). A alça do topo muda o tamanho; a "área" é o
  *  espaço que o quadro divide com a questão. */
-export function QuadroDeContas({
+export const QuadroDeContas = memo(function QuadroDeContas({
   id,
   estado,
   area
@@ -173,11 +198,14 @@ export function QuadroDeContas({
     })
   ).current
 
-  const cores: Record<CorDoQuadro, string> = {
-    tinta: escuro ? '#E8F0F6' : '#14161A',
-    destaque: t.destaque,
-    vermelho: t.vermelho
-  }
+  const cores = useMemo<Record<CorDoQuadro, string>>(
+    () => ({
+      tinta: escuro ? '#E8F0F6' : '#14161A',
+      destaque: t.destaque,
+      vermelho: t.vermelho
+    }),
+    [escuro, t.destaque, t.vermelho]
+  )
   const nomeDaCor: Record<CorDoQuadro, string> = {
     tinta: 'tinta',
     destaque: 'destaque',
@@ -361,7 +389,7 @@ export function QuadroDeContas({
       )}
     </View>
   )
-}
+})
 
 function AMao({
   quadro,
@@ -385,6 +413,22 @@ function AMao({
   agora.current = { apagando, cor, mudar }
   const traco = useRef<number[]>([])
   const origem = useRef({ x: 0, y: 0 })
+  // um desenho por quadro da tela: o dedo manda mais pontos do que a tela
+  // mostra, e cada desenho a mais pesa no celular de entrada
+  const pedido = useRef<number | null>(null)
+  const desenharNoProximoQuadro = (): void => {
+    if (pedido.current !== null) return
+    pedido.current = requestAnimationFrame(() => {
+      pedido.current = null
+      if (traco.current.length) setVivo([...traco.current])
+    })
+  }
+  useEffect(
+    () => () => {
+      if (pedido.current !== null) cancelAnimationFrame(pedido.current)
+    },
+    []
+  )
 
   const ponto = (e: GestureResponderEvent): [number, number] => [
     e.nativeEvent.pageX - origem.current.x,
@@ -418,7 +462,7 @@ function AMao({
         const dy = y - p[p.length - 1]
         if (dx * dx + dy * dy < 4) return
         p.push(x, y)
-        setVivo([...p])
+        desenharNoProximoQuadro()
       },
       onPanResponderRelease: () => fechar(),
       onPanResponderTerminate: () => fechar()
@@ -428,6 +472,8 @@ function AMao({
   function fechar(): void {
     const p = traco.current
     traco.current = []
+    if (pedido.current !== null) cancelAnimationFrame(pedido.current)
+    pedido.current = null
     setVivo(null)
     if (p.length >= 2) {
       const { cor: c, mudar: m } = agora.current
@@ -443,23 +489,7 @@ function AMao({
       {...toque.panHandlers}
     >
       <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <Pattern id="pontos" width={22} height={22} patternUnits="userSpaceOnUse">
-            <Circle cx={11} cy={11} r={1} fill={pontos} />
-          </Pattern>
-        </Defs>
-        <Rect x={0} y={0} width="100%" height="100%" fill="url(#pontos)" />
-        {quadro.tracos.map((tr, k) => (
-          <Path
-            key={k}
-            d={caminhoDoTraco(tr.pontos)}
-            stroke={cores[tr.cor]}
-            strokeWidth={2.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        ))}
+        <PapelETracos tracos={quadro.tracos} cores={cores} pontos={pontos} />
         {vivo ? (
           <Path
             d={caminhoDoTraco(vivo)}
@@ -481,6 +511,41 @@ function AMao({
     </View>
   )
 }
+
+/** o papel e os traços já feitos: só redesenham quando o quadro muda, não a
+ *  cada movimento do dedo (quem acompanha o dedo é só o traço vivo) */
+const PapelETracos = memo(function PapelETracos({
+  tracos,
+  cores,
+  pontos
+}: {
+  tracos: Quadro['tracos']
+  cores: Record<CorDoQuadro, string>
+  pontos: string
+}): React.JSX.Element {
+  const caminhos = useMemo(() => tracos.map((tr) => caminhoDoTraco(tr.pontos)), [tracos])
+  return (
+    <>
+      <Defs>
+        <Pattern id="pontos" width={22} height={22} patternUnits="userSpaceOnUse">
+          <Circle cx={11} cy={11} r={1} fill={pontos} />
+        </Pattern>
+      </Defs>
+      <Rect x={0} y={0} width="100%" height="100%" fill="url(#pontos)" />
+      {tracos.map((tr, k) => (
+        <Path
+          key={k}
+          d={caminhos[k]}
+          stroke={cores[tr.cor]}
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      ))}
+    </>
+  )
+})
 
 /** um campo de uma linha do rascunho; as teclas de sinais escrevem onde
  *  está o cursor */
