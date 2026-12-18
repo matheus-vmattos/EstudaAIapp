@@ -630,3 +630,39 @@ discutidos: tempo de resposta e chute declarado contam (acerto lento ou
 chutado não fecha degrau); posicionamento é hipótese e a trilha valida —
 nó "dominado" que falha na prática reabre; domínio ao longo do tempo é
 medido pela revisão espaçada (FSRS), não pelo teste de entrada.
+
+---
+
+# Relato de uso real no celular — Matheus, 18/12 de manhã (APK novo)
+
+Teste do Matheus no aparelho dele, após o APK com os PRs #37–#42.
+Relato curto dele, registrado fielmente; detalhes ainda a confirmar
+estão marcados como pendentes — não inventar causa.
+
+1. **Colocar questão compartilhando com a IA: não funcionou.** Ele
+   compartilhou a questão com a IA, chegou a aparecer "gerando questão",
+   mas não foi — o fluxo começou, mostrou estado de geração e não
+   concluiu (sem questão gerada ao final). Pendente confirmar: em qual
+   tela começou, quanto tempo esperou, se houve mensagem de erro ou
+   silêncio, e se a questão apareceu depois em algum lugar. Relacionar
+   com o item 23 (importação só pela área de transferência, sem colar
+   manual) e com o achado do PR #29 (prompt de saída na área de
+   transferência consumindo o pedido): pode ser a mesma família de
+   defeito no caminho de ida/volta com a IA externa.
+2. **Responder falando: não funcionou no aparelho.** É o primeiro teste
+   real do PR #38 fora do navegador — justamente o que faltava validar
+   (foco de áudio, bipe do microfone, reconhecimento). Pendente
+   confirmar: ligou em Perfil → Voz, permissão de microfone pedida ou
+   não, houve bipe/sinal, falou a letra e nada aconteceu ou reconheceu
+   errado, estava de fone ou no alto-falante.
+3. **Quadro de contas: o toque precisa de apoio/melhoria.** Relato dele:
+   "o touch screen do quadro precisa de apoio". Pendente detalhar:
+   atraso do traço em relação ao dedo, linha tremendo/quebrando,
+   borracha difícil, palma marcando, ou área de desenho pequena.
+   Relacionar com o achado do PR #31 (borracha com edição pendente
+   deslocando índice).
+
+Prioridade sugerida: os três são justamente os recursos que só existem
+no celular (IA por compartilhamento, voz, desenho com o dedo) — ou
+seja, o diferencial mobile do MVP. Reproduzir no aparelho antes de
+qualquer outra coisa; a versão web não cobre nenhum dos três.
