@@ -834,3 +834,52 @@ porta parou. Se avisar "não achei o pedido", a causa é a hipótese 2 e o
 conserto é permitir importar resposta sem pedido pendente (criar pedido
 implícito pela matéria do JSON), porque o aluno não tem como saber que
 o pedido sumiu do aparelho.
+
+---
+
+# Teste 4 — regressão após PRs #45 a #51 (18/12, tarde)
+
+Versão web atualizada, conta de teste. APK publicado mais recente na
+hora do teste: build 147 (15h17), já com #50 e #51.
+
+## Corrigido / melhorou
+
+- **Aba Questões nova (#51) funciona**: "Chegaram · novas primeiro" com
+  selo, origem, data, nº de questões e progresso; "Montar um treino"
+  com matéria/assunto/filtro (Novas/Errei/Nunca vi/Todas), quantidade
+  10/20/30, contagem viva e estado vazio exemplar. Treino de 10 montado
+  e aberto sem problema.
+- **Chegada da IA nunca calada (#46)**: colar sem resposta mostra folha
+  de erro clara na hora, com "Colar de novo" e "Fechar". Sem silêncio,
+  sem "conferindo" eterno.
+- **Quadro fluido (#47)**: 36 traços em sequência sem atraso perceptível;
+  borracha apaga o traço; limpar funciona.
+- **Voz (#48)**: ligar "Responder falando" liga "Ler a questão em voz
+  alta" junto, com texto explicando; sem microfone, mensagem clara em
+  vez de silêncio.
+- **Deep link de turma corrigido**: `/turmas/<id>` abre a turma certa;
+  convite continua sobrevivendo ao login.
+- **Explicação nas certas da turma**: "Ver a explicação" existe e abre.
+
+## Parcial / não corrigido
+
+- **ALTA — quadro clipa no desktop**: em janela larga, grade e traços só
+  ocupam o canto superior esquerdo (~40% do painel); traço na metade
+  direita/inferior some sem aviso. De 36 traços, ~9 visíveis. Perda
+  silenciosa de rascunho para quem faz conta no computador.
+- **ALTA — Gerar com a IA continua sem campo de colagem manual**: só
+  área de transferência. Com leitura de clipboard negada na web, vira
+  beco sem saída e a mensagem culpa o usuário ("está vazia") quando a
+  leitura foi bloqueada; "Colar de novo" repete o erro. JSON quebrado
+  não foi testável por isso.
+- **MÉDIA — branco sem indicador** continua na troca de abas, abertura
+  de treino e de turma.
+- **MÉDIA — selo NOVA diluído**: parece significar "nunca feito", não
+  "chegou agora" (sets de novembro marcados NOVA); filtro Novas = 350
+  sem dizer a janela de novidade.
+- **BAIXA**: letra do gabarito ausente nas certas da correção de turma
+  (explicação abre, letra não); mensagem de microfone falando em
+  "celular" na web; títulos truncados no celular; "(20 questões)"
+  duplicado; desktop com espaço morto.
+- **Não testável na web**: aviso de versão nova com "Depois" (#45) e
+  aviso de lacuna não apareceram; compartilhar arquivo (#50) é nativo.
