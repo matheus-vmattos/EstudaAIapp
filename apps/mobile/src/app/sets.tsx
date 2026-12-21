@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router'
 import type { OrigemDoSet } from '@estudaai/core/sets'
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
@@ -23,7 +24,11 @@ export default function Sets(): React.JSX.Element {
   const abrirSeu = useAbrirSetSeu()
   const [origem, setOrigem] = useState<OrigemDoSet | 'seu' | null>(null)
   const [novo, setNovo] = useState(false)
-  const [materia, setMateria] = useState<string | null>(null)
+  // vindo da faixa da aba Questões, já abre na matéria dela
+  const params = useLocalSearchParams<{ materia?: string }>()
+  const [materia, setMateria] = useState<string | null>(
+    typeof params.materia === 'string' && params.materia ? params.materia : null
+  )
 
   const materias = useMemo(
     () => [...new Set((sets ?? []).map((s) => s.materia).filter((m): m is string => !!m))].sort(),

@@ -268,3 +268,30 @@ export function duracaoEscrita(min: number): string {
   if (!h) return `${m} min`
   return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`
 }
+
+/** o nome curto da matéria, para a faixa da aba Questões: "Conhecimentos
+ *  Bancários" → "Bancários", "Vendas, Negociação e Atendimento" → "Vendas",
+ *  "Língua Portuguesa" → "Português". Nome curto já fica como está. */
+export function apelidoDaMateria(nome: string): string {
+  const limpo = nome.trim()
+  const lingua = /^l[íi]ngua\s+(portuguesa|inglesa|espanhola)$/i.exec(limpo)
+  if (lingua) {
+    const l = lingua[1].toLowerCase()
+    return l === 'portuguesa' ? 'Português' : l === 'inglesa' ? 'Inglês' : 'Espanhol'
+  }
+  const sem = limpo.replace(/^(conhecimentos|no[çc][õo]es)\s+(de\s+|d[aeo]s?\s+)?/i, '')
+  const corte = sem.split(/,|\/|\s+e\s+|\s+d[aeo]s?\s+/)[0].trim()
+  const curto = corte || sem
+  return curto.charAt(0).toUpperCase() + curto.slice(1)
+}
+
+/** a ordem da faixa: a que mais vale na nota primeiro (empate: a do edital) */
+export function materiasPorPeso(materias: MateriaDaAba[]): MateriaDaAba[] {
+  return materias
+    .map((m, k) => ({ m, k }))
+    .sort((a, b) => b.m.fracao - a.m.fracao || a.k - b.k)
+    .map((x) => x.m)
+}
+
+/** a matéria do set é esta? (sem acento e sem caixa) */
+export const mesmaMateria = (a: string | null, b: string): boolean => !!a && mesmo(a, b)
