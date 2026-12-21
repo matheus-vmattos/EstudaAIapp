@@ -94,7 +94,7 @@ export function entenderComando(
   if (!primeira) return null
   // eco: o que a voz do app está dizendo agora
   const lendo = ctx.lendoAgora ? ` ${normalizarFala(ctx.lendoAgora)} ` : ''
-  if (primeira.split(' ').length > MAX_PALAVRAS) return comandoNaMistura(primeira, lendo, ctx)
+  if (primeira.split(' ').length > MAX_PALAVRAS) return comandoNaMistura(frases, lendo, ctx)
   if (lendo && lendo.includes(` ${primeira} `)) return null
 
   const letra = letraDe(primeira)
@@ -123,7 +123,12 @@ export function entenderComando(
  *  sobra. Letra, só dita com "letra X" ou "opção X" (a letra solta, numa
  *  mistura, pode ser o artigo "a" ou o "e" da frase). Sem a voz lendo,
  *  frase longa é conversa e não vira nada. */
-function comandoNaMistura(frase: string, lendo: string, ctx: ContextoDaVoz): ComandoDeVoz | null {
+function comandoNaMistura(
+  frases: readonly string[],
+  lendo: string,
+  ctx: ContextoDaVoz
+): ComandoDeVoz | null {
+  const frase = frases[0]
   if (!lendo) return null
   const ditas = new Set(lendo.trim().split(' '))
   const sobra = frase
@@ -131,15 +136,41 @@ function comandoNaMistura(frase: string, lendo: string, ctx: ContextoDaVoz): Com
     .filter((p) => !ditas.has(p))
     .join(' ')
   if (!sobra || sobra.split(' ').length > MAX_NA_MISTURA) return null
+  const letra = letraNaMistura(frase, lendo, ctx)
+  if (letra) {
+    if (!letra.explicita) {
+      // as outras transcrições apontam outra letra: pergunta
+      const outra = frases
+        .slice(1)
+        .map((f) => letraNaMistura(f, lendo, ctx)?.letra)
+        .find((l) => l && l !== letra.letra)
+      if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: frase }
+    }
+    return { tipo: 'letra', letra: letra.letra }
+  }
+  // o comando inteiro ("de novo", "volta a ler") vale se não é a voz lendo,
+  // mesmo que uma palavra dele ("de", "a") esteja na leitura
+  for (const [tipo, re] of PALAVRAS) {
+    const m = re.exec(frase)
+    if (m && !lendo.includes(` ${m[0]} `)) return { tipo }
+  }
+  return null
+}
+
+/** "letra X" ou "opção X" numa frase misturada com a leitura */
+function letraNaMistura(
+  frase: string,
+  lendo: string,
+  ctx: ContextoDaVoz
+): { letra: string; explicita: boolean } | null {
   for (const m of frase.matchAll(/\b(letra|alternativa|opcao|resposta)\s+([a-z]{1,2})\b/g)) {
     if (lendo.includes(` ${m[0]} `)) continue
     const l = NOME_DA_LETRA[m[2]]
     if (!l || !ctx.letras.includes(l)) continue
     const explicita = m[1] === 'opcao' || m[1] === 'resposta'
     if (!explicita && ctx.letrasLidas?.includes(l)) continue
-    return { tipo: 'letra', letra: l }
+    return { letra: l, explicita }
   }
-  for (const [tipo, re] of PALAVRAS) if (re.test(sobra)) return { tipo }
   return null
 }
 

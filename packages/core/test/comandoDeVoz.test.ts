@@ -107,6 +107,33 @@ describe('normalizarFala', () => {
       expect(entenderComando(['a taxa selic é definida pelo copom d'], c)).toBeNull()
     })
 
+    it('comando de duas palavras com palavra que a voz lê', () => {
+      const j = { letras: LETRAS, lendoAgora: 'A taxa de juros é definida pelo Copom.' }
+      expect(entenderComando(['a taxa de juros é definida pelo copom de novo'], j)).toEqual({
+        tipo: 'repetir'
+      })
+      expect(entenderComando(['a taxa de juros é definida pelo copom volta a ler'], j)).toEqual({
+        tipo: 'continuar'
+      })
+    })
+
+    it('duas letras possíveis na mistura: pergunta', () => {
+      const j = { letras: LETRAS, lendoAgora: 'A taxa de juros é definida pelo Copom.' }
+      expect(
+        entenderComando(
+          [
+            'a taxa de juros é definida pelo copom letra c',
+            'a taxa de juros é definida pelo copom letra d'
+          ],
+          j
+        )
+      ).toEqual({
+        tipo: 'duvida',
+        letras: ['C', 'D'],
+        ouvido: 'a taxa de juros e definida pelo copom letra c'
+      })
+    })
+
     it('eco puro, ou com muita sobra, não vira nada', () => {
       expect(entenderComando(['a taxa selic é definida pelo copom a cada reunião'], c)).toBeNull()
       expect(entenderComando(['a taxa selic é definida vou descer no próximo ponto'], c)).toBeNull()
