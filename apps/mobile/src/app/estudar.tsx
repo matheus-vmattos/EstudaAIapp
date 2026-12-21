@@ -18,7 +18,12 @@ import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
 import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
-import { mudarResponderFalando, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
+import {
+  mudarResponderFalando,
+  textoDaEscuta,
+  useEscuta,
+  usePreferenciasDeVoz
+} from '../dados/escuta'
 import { useLeitor } from '../dados/voz'
 import { entregarAtividade, useTurmas } from '../dados/Turmas'
 import { useTema } from '../tema/TemaProvider'
@@ -230,6 +235,8 @@ function Sessao(): React.JSX.Element {
           .filter((l): l is string => !!l)
       })
       if (cmd) executarComando(cmd)
+      // a voz do app lendo (ou acabou de ler): é eco, não mostra
+      return !!cmd || rec.length > 0
     }
   )
   const cancelarConferir = (): void => {
@@ -960,20 +967,24 @@ function Sessao(): React.JSX.Element {
                   accessibilityRole="switch"
                   accessibilityState={{ checked: voz.responderFalando }}
                   accessibilityLabel="Responder falando"
-                  onPress={() => mudarResponderFalando(!voz.responderFalando)}
+                  onPress={() =>
+                    escuta.estado === 'falhou'
+                      ? escuta.tentarDeNovo()
+                      : mudarResponderFalando(!voz.responderFalando)
+                  }
                   style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                 >
                   <View
                     style={[
                       estilos.microfone,
-                      escuta === 'ouvindo'
+                      escuta.estado === 'ouvindo'
                         ? { borderColor: t.verde, backgroundColor: t.verdeFundo }
                         : { borderColor: t.borda }
                     ]}
                   >
                     <Icone
                       nome="microfone"
-                      cor={escuta === 'ouvindo' ? t.verde : t.fraco}
+                      cor={escuta.estado === 'ouvindo' ? t.verde : t.fraco}
                       tamanho={15}
                     />
                   </View>
@@ -1190,12 +1201,9 @@ function textoDoMicrofone(
   conferida: boolean
 ): string {
   if (!ligado) return 'Responder falando · toque para ligar'
-  if (escuta === 'sem-permissao') return 'Sem o microfone · libere nas configurações do celular'
-  if (escuta === 'indisponivel') return 'Este aparelho não reconhece voz · responda tocando'
-  if (escuta !== 'ouvindo') return 'Ligando o microfone…'
-  if (confirmando) return 'Ouvindo · diga “desfazer” ou “conferir”'
-  if (conferida) return 'Ouvindo · “repetir”, “próxima” ou “terminar”'
-  return 'Ouvindo · diga “repetir”, a letra ou “pausar”'
+  if (confirmando) return textoDaEscuta(escuta, 'diga “desfazer” ou “conferir”')
+  if (conferida) return textoDaEscuta(escuta, '“repetir”, “próxima” ou “terminar”')
+  return textoDaEscuta(escuta, 'diga “repetir”, a letra ou “pausar”')
 }
 
 function BotaoDoAviso({
