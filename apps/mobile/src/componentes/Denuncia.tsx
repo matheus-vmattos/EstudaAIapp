@@ -20,7 +20,8 @@ export function SeloDaQuestao({
 }: {
   q: QuestaoDoBanco
   denunciada: boolean
-  aoDenunciar: () => void
+  /** sem isso, sem a bandeira: a denúncia fica no menu ⋯ da questão */
+  aoDenunciar?: () => void
 }): React.JSX.Element | null {
   const { t } = useTema()
   const { eMinha, compartilha } = useGerar()
@@ -51,6 +52,8 @@ export function SeloDaQuestao({
               cor: t.ambar
             }
           : null
+  // sem selo, sem nota e sem bandeira: nada a mostrar, nem a linha
+  if (!selo && !denunciada && !aoDenunciar) return null
   return (
     <View style={estilos.linha}>
       {selo ? (
@@ -61,19 +64,21 @@ export function SeloDaQuestao({
       <Numero tom="fraco" numberOfLines={1} style={{ flex: 1, fontSize: 11 }}>
         {denunciada ? 'denunciada' : (selo?.meta ?? '')}
       </Numero>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Denunciar a questão"
-        accessibilityState={{ disabled: denunciada }}
-        disabled={denunciada}
-        onPress={aoDenunciar}
-        style={[
-          estilos.bandeira,
-          { borderColor: t.borda, backgroundColor: t.painel, opacity: denunciada ? 0.4 : 1 }
-        ]}
-      >
-        <Icone nome="bandeira" cor={t.medio} tamanho={18} />
-      </Pressable>
+      {aoDenunciar ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Denunciar a questão"
+          accessibilityState={{ disabled: denunciada }}
+          disabled={denunciada}
+          onPress={aoDenunciar}
+          style={[
+            estilos.bandeira,
+            { borderColor: t.borda, backgroundColor: t.painel, opacity: denunciada ? 0.4 : 1 }
+          ]}
+        >
+          <Icone nome="bandeira" cor={t.medio} tamanho={18} />
+        </Pressable>
+      ) : null}
     </View>
   )
 }
