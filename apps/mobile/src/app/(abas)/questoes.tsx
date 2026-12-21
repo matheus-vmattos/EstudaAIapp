@@ -3,6 +3,9 @@ import {
   QUANTAS,
   duracaoEscrita,
   materiasDaAba,
+  materiasPorPeso,
+  mesmaMateria,
+  apelidoDaMateria,
   porqueDoTreino,
   prontasDaMateria,
   sessaoDaMateria,
@@ -18,7 +21,8 @@ import { assuntosDe, filtrarQuestoes, type Situacao } from '@estudaai/core/sets'
 import type { Passo } from '@estudaai/core/proximoPasso'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter, type Href } from 'expo-router'
-import { useMemo, useState } from 'react'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
   Modal,
@@ -392,6 +396,14 @@ const SITUACOES: { s: Situacao; nome: string }[] = [
   { s: 'todas', nome: 'Todas' }
 ]
 const QUANTAS_DO_FILTRO = [10, 20, 30] as const
+/** a última escolha do "Montar do seu jeito", por matéria da faixa ('' = Tudo),
+ *  guardada por objetivo em `montar:<objetivo>` (sai do aparelho com a conta) */
+interface Escolha {
+  materia?: string | null
+  assunto?: string | null
+  situacao?: Situacao | null
+  quantas?: number
+}
 
 /** a aba de quem tem edital: o treino que mais rende e gerar no topo, os sets
  *  que chegaram (novos primeiro), montar um treino pelo filtro, os simulados */
@@ -417,13 +429,47 @@ function TreinoDoEdital({
   const { banco, respostas } = useEstudo()
   const { sets, ult } = useSets()
   const abrirSet = useAbrirSet()
-  const [materia, setMateria] = useState<string | null>(null)
-  const [assunto, setAssunto] = useState<string | null>(null)
-  const [situacao, setSituacao] = useState<Situacao | null>(null)
-  const [quantas, setQuantas] = useState<number>(10)
+  // a faixa de matérias: null = Tudo; com uma matéria, a aba inteira vira dela
+  const [faixa, setFaixa] = useState<string | null>(null)
+  const [montar, setMontar] = useState(false)
+  const { objetivo } = useSessao()
+  const chaveDoMontar = objetivo?.id ? `montar:${objetivo.id}` : null
+  const [lembradas, setLembradas] = useState<Record<string, Escolha>>({})
+  useEffect(() => {
+    setLembradas({})
+    if (!chaveDoMontar) return
+    let vivo = true
+    void AsyncStorage.getItem(chaveDoMontar)
+      .then((v) => {
+        if (v && vivo) setLembradas(JSON.parse(v) as Record<string, Escolha>)
+      })
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [chaveDoMontar])
+  const chave = faixa ?? ''
+  const escolha = lembradas[chave] ?? {}
+  const mudar = (e: Escolha): void =>
+    setLembradas((l) => {
+      const novo = { ...l, [chave]: { ...l[chave], ...e } }
+      if (chaveDoMontar)
+        void AsyncStorage.setItem(chaveDoMontar, JSON.stringify(novo)).catch(() => undefined)
+      return novo
+    })
+  // a matéria lembrada que não está no edital de agora não filtra
+  const materia =
+    faixa ??
+    (escolha.materia && materias.some((m) => m.nome === escolha.materia) ? escolha.materia : null)
+  const quantas = escolha.quantas ?? 10
+  const situacao = escolha.situacao ?? null
   const [escolher, setEscolher] = useState<'materia' | 'assunto' | null>(null)
+  const porPeso = useMemo(() => materiasPorPeso(materias), [materias])
+  const daFaixa = faixa ? (materias.find((m) => m.nome === faixa) ?? null) : null
 
   const assuntos = useMemo(() => (banco ? assuntosDe(banco, materia) : []), [banco, materia])
+  // o assunto lembrado que não existe mais (ou de outra matéria) não filtra
+  const assunto = escolha.assunto && assuntos.includes(escolha.assunto) ? escolha.assunto : null
   const novas = useMemo(
     () =>
       banco && respostas
@@ -445,7 +491,22 @@ function TreinoDoEdital({
   const n = Math.min(quantas, achadas.length)
   const naProva = edital?.materias.reduce((a, m) => a + m.questoes, 0) ?? 0
   const mini = Math.min(MINI_SIMULADO, naProva)
-  const recentes = sets?.slice(0, 3) ?? []
+  const daMateria = useMemo(
+    () => (faixa ? (sets ?? []).filter((x) => mesmaMateria(x.materia, faixa)) : (sets ?? [])),
+    [sets, faixa]
+  )
+  const recentes = daMateria.slice(0, 3)
+  // o botão principal: em Tudo, a matéria que mais rende; na faixa, a dela
+  const heroi = daFaixa ?? treino
+  const sessaoDoHeroi = daFaixa ? sessaoDaMateria(daFaixa, 10) : sessaoDoTreino
+  const resumo = [
+    faixa ? null : materia ? apelidoDaMateria(materia) : 'Todas',
+    assunto,
+    SITUACOES.find((x) => x.s === (situacao ?? (novas.length ? 'novas' : 'nunca')))!.nome,
+    String(quantas)
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const nomeDaSituacao = SITUACOES.find((x) => x.s === sit)!.nome
 
   const treinarFiltro = (): void =>
@@ -458,114 +519,195 @@ function TreinoDoEdital({
 
   return (
     <>
-      <View style={estilos.dupla}>
-        {treino && sessaoDoTreino ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Treinar ${sessaoDoTreino.questoes.length}: ${treino.nome}, ${valeEscrito(treino)}`}
-            onPress={() => ir(sessaoDoTreino)}
-            style={({ pressed }) => [estilos.principal, { opacity: pressed ? 0.85 : 1 }]}
-          >
-            <LinearGradient colors={t.acao} style={StyleSheet.absoluteFill} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -18, flexGrow: 0 }}
+        contentContainerStyle={estilos.faixa}
+      >
+        {[null, ...porPeso].map((m) => {
+          const nome = m?.nome ?? null
+          const ligado = faixa === nome
+          return (
+            <Pressable
+              key={nome ?? ''}
+              accessibilityRole="button"
+              accessibilityState={{ selected: ligado }}
+              aria-pressed={ligado}
+              accessibilityLabel={
+                m ? `${m.nome}, ${m.questoes} questões na prova` : 'Tudo: todas as matérias'
+              }
+              onPress={() => {
+                setFaixa(nome)
+                setMontar(false)
+              }}
+              style={[
+                estilos.daFaixa,
+                ligado
+                  ? {
+                      borderWidth: 1.5,
+                      borderColor: t.bordaForte,
+                      backgroundColor: t.destaqueFundo
+                    }
+                  : { borderColor: t.borda, backgroundColor: t.painel }
+              ]}
+            >
+              <Texto
+                tom={ligado ? 'destaque' : 'texto'}
+                style={{ fontSize: 14, fontFamily: ligado ? FONTES.textoMedio : undefined }}
+              >
+                {m ? apelidoDaMateria(m.nome) : 'Tudo'}
+              </Texto>
+              {m ? (
+                <Numero tom="fraco" style={{ fontSize: 11 }}>
+                  {m.questoes}
+                </Numero>
+              ) : null}
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+
+      {heroi && sessaoDoHeroi?.questoes.length ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Treinar ${sessaoDoHeroi.questoes.length}: ${heroi.nome}, ${valeEscrito(heroi)}`}
+          onPress={() => ir(sessaoDoHeroi)}
+          style={({ pressed }) => [estilos.principal, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <LinearGradient
+            colors={t.acao}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={{ flex: 1, gap: 2 }}>
             <Text style={[estilos.textoGerar, { color: t.acaoTexto }]}>
-              TREINAR {sessaoDoTreino.questoes.length}
+              TREINAR {sessaoDoHeroi.questoes.length}
             </Text>
             <Text numberOfLines={1} style={[estilos.subPrincipal, { color: t.acaoTexto }]}>
-              {treino.nome}
+              {heroi.nome} · {valeEscrito(heroi)}
             </Text>
             <Text
               numberOfLines={1}
-              style={[estilos.subPrincipal, { color: t.acaoTexto, opacity: 0.8 }]}
+              style={[estilos.subPrincipal, { color: t.acaoTexto, opacity: 0.75, fontSize: 12 }]}
             >
-              {valeEscrito(treino)}
+              {daFaixa
+                ? daFaixa.acerto === null
+                  ? 'ainda não medida: comece por aqui'
+                  : `você acerta ${pct(daFaixa.acerto)}`
+                : 'a que mais rende na sua nota agora'}
             </Text>
-          </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Gerar questões com a sua IA"
-          onPress={() => gerarDe(materia ?? treino?.nome ?? edital?.materias[0]?.nome ?? '')}
-          style={({ pressed }) => [
-            estilos.gerarTopo,
-            {
-              borderColor: t.bordaForte,
-              backgroundColor: t.destaqueFundo,
-              opacity: pressed ? 0.8 : 1
-            }
-          ]}
-        >
-          <Icone nome="faisca" cor={t.destaque} tamanho={20} />
-          <Texto style={{ fontFamily: FONTES.textoMedio, fontSize: 15 }}>Gerar questões</Texto>
-          <Numero tom="fraco" numberOfLines={1} style={{ fontSize: 11 }}>
-            com a sua IA
-          </Numero>
+          </View>
+          <Icone nome="seguir" cor={t.acaoTexto} tamanho={22} />
         </Pressable>
-      </View>
-      {treino ? null : (
+      ) : (
         <Texto tom="medio">
-          Você respondeu todas as questões que temos. Gere mais com a sua IA; novas também chegam
-          toda semana.
+          {daFaixa
+            ? `Você respondeu todas de ${daFaixa.nome} que temos. Gere mais com a sua IA aí embaixo.`
+            : 'Você respondeu todas as questões que temos. Gere mais com a sua IA; novas também chegam toda semana.'}
         </Texto>
       )}
 
-      {recentes.length ? (
-        <View style={{ gap: 6 }}>
-          <View style={estilos.cabecalho}>
-            <Rotulo tom="fraco" style={{ fontSize: 12 }}>
-              Chegaram · novas primeiro
-            </Rotulo>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={() => router.push('/sets' as Href)}
-            >
-              <Rotulo tom="destaque" style={{ fontSize: 12 }}>
-                Todos os sets ›
-              </Rotulo>
-            </Pressable>
-          </View>
-          {recentes.map((s) => (
-            <LinhaDoSet key={s.id} s={s} ult={ult} aoTocar={() => abrirSet(s)} />
-          ))}
+      {daFaixa ? (
+        <View style={estilos.dupla}>
+          <Numeral rotulo="Acerto" valor={daFaixa.acerto === null ? '—' : pct(daFaixa.acerto)} />
+          <Numeral rotulo="Respondidas" valor={String(daFaixa.feitas)} />
+          <Numeral
+            rotulo="Errei"
+            valor={String(daFaixa.erros.length)}
+            aoTocar={daFaixa.erros.length ? () => ir(sessaoDeErros([daFaixa])) : undefined}
+          />
         </View>
       ) : null}
 
-      <View style={[estilos.filtro, { borderColor: t.borda, backgroundColor: t.painel }]}>
-        <Rotulo style={{ fontSize: 13 }}>Montar um treino</Rotulo>
-        <View style={estilos.dupla}>
-          <Seletor
-            rotulo="Matéria"
-            valor={materia ?? 'Todas'}
-            aoTocar={() => setEscolher('materia')}
+      {montar ? (
+        <View style={[estilos.filtro, { borderColor: t.bordaForte, backgroundColor: t.painel }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: true }}
+            accessibilityLabel="Montar do seu jeito: fechar"
+            onPress={() => setMontar(false)}
+            style={estilos.linha}
+          >
+            <Icone nome="grade" cor={t.destaque} tamanho={18} />
+            <Texto style={{ flex: 1, fontFamily: FONTES.textoMedio }}>
+              Montar do seu jeito{daFaixa ? ` · ${apelidoDaMateria(daFaixa.nome)}` : ''}
+            </Texto>
+            <View style={{ transform: [{ rotate: '180deg' }] }}>
+              <Icone nome="abaixo" cor={t.fraco} tamanho={16} />
+            </View>
+          </Pressable>
+          <View style={estilos.dupla}>
+            {faixa ? null : (
+              <Seletor
+                rotulo="Matéria"
+                valor={materia ?? 'Todas'}
+                aoTocar={() => setEscolher('materia')}
+              />
+            )}
+            <Seletor
+              rotulo="Assunto"
+              valor={assunto ?? 'Todos'}
+              aoTocar={() => setEscolher('assunto')}
+              desligado={!assuntos.length}
+            />
+          </View>
+          <View style={estilos.chips}>
+            {SITUACOES.map((x) => (
+              <Chip
+                key={x.s}
+                titulo={x.nome}
+                ligado={sit === x.s}
+                aoTocar={() => mudar({ situacao: x.s })}
+              />
+            ))}
+          </View>
+          <View style={estilos.linha}>
+            <Texto tom="medio" style={{ flex: 1, fontSize: 14 }}>
+              {achadas.length === 1 ? '1 questão' : `${achadas.length} questões`}
+            </Texto>
+            {QUANTAS_DO_FILTRO.map((q) => (
+              <Chip
+                key={q}
+                titulo={String(q)}
+                ligado={quantas === q}
+                aoTocar={() => mudar({ quantas: q })}
+              />
+            ))}
+          </View>
+          <Botao
+            titulo={n ? `Treinar ${n} ${n === 1 ? 'dessa' : 'dessas'}` : 'Nenhuma com esse filtro'}
+            aoTocar={treinarFiltro}
+            desligado={!n}
           />
-          <Seletor
-            rotulo="Assunto"
-            valor={assunto ?? 'Todos'}
-            aoTocar={() => setEscolher('assunto')}
-            desligado={!assuntos.length}
-          />
+          <Numero tom="fraco" style={{ fontSize: 11, textAlign: 'center' }}>
+            {faixa ? 'guarda a última escolha desta matéria' : 'guarda a última escolha'}
+          </Numero>
         </View>
-        <View style={estilos.chips}>
-          {SITUACOES.map((x) => (
-            <Chip key={x.s} titulo={x.nome} ligado={sit === x.s} aoTocar={() => setSituacao(x.s)} />
-          ))}
-        </View>
-        <View style={estilos.linha}>
-          <Texto tom="medio" style={{ flex: 1, fontSize: 14 }}>
-            {achadas.length === 1 ? '1 questão' : `${achadas.length} questões`}
-          </Texto>
-          {QUANTAS_DO_FILTRO.map((q) => (
-            <Chip key={q} titulo={String(q)} ligado={quantas === q} aoTocar={() => setQuantas(q)} />
-          ))}
-        </View>
-        <Botao
-          titulo={n ? `Treinar ${n} ${n === 1 ? 'dessa' : 'dessas'}` : 'Nenhuma com esse filtro'}
-          aoTocar={treinarFiltro}
-          desligado={!n}
-        />
-      </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: false }}
+          accessibilityLabel={`Montar do seu jeito: ${resumo}`}
+          onPress={() => setMontar(true)}
+          style={({ pressed }) => [
+            estilos.linhaDeToque,
+            { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+          ]}
+        >
+          <Icone nome="grade" cor={t.destaque} tamanho={18} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <Texto style={{ fontSize: 15 }}>Montar do seu jeito</Texto>
+            <Numero tom="fraco" numberOfLines={1} style={{ fontSize: 11 }}>
+              {resumo}
+            </Numero>
+          </View>
+          <Icone nome="abaixo" cor={t.fraco} tamanho={16} />
+        </Pressable>
+      )}
 
-      {naProva ? (
+      {naProva && !faixa ? (
         <View style={{ gap: 6 }}>
           <Rotulo tom="fraco" style={{ fontSize: 12 }}>
             Simulados
@@ -595,6 +737,51 @@ function TreinoDoEdital({
         </View>
       ) : null}
 
+      {recentes.length ? (
+        <View style={{ gap: 6 }}>
+          <View style={estilos.cabecalho}>
+            <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+              {daFaixa ? `Sets de ${apelidoDaMateria(daFaixa.nome)}` : 'Chegaram · novas primeiro'}
+            </Rotulo>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() =>
+                router.push({
+                  pathname: '/sets',
+                  params: faixa && recentes[0].materia ? { materia: recentes[0].materia } : {}
+                } as unknown as Href)
+              }
+            >
+              <Rotulo tom="destaque" style={{ fontSize: 12 }}>
+                {daMateria.length > recentes.length ? `Todos os ${daMateria.length} ›` : 'Todos ›'}
+              </Rotulo>
+            </Pressable>
+          </View>
+          {recentes.map((x) => (
+            <LinhaDoSet key={x.id} s={x} ult={ult} aoTocar={() => abrirSet(x)} />
+          ))}
+        </View>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Falta um assunto? Gerar questões com a sua IA"
+        onPress={() => gerarDe(faixa ?? materia ?? treino?.nome ?? edital?.materias[0]?.nome ?? '')}
+        style={({ pressed }) => [
+          estilos.linhaDeToque,
+          estilos.tracejada,
+          { borderColor: t.bordaForte, opacity: pressed ? 0.8 : 1 }
+        ]}
+      >
+        <Icone nome="faisca" cor={t.destaque} tamanho={18} />
+        <Texto tom="medio" style={{ flex: 1, fontSize: 14 }}>
+          Falta um assunto?{' '}
+          <Text style={{ color: t.texto, fontFamily: FONTES.textoMedio }}>Gerar com a sua IA</Text>
+        </Texto>
+        <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+      </Pressable>
+
       <Modal
         visible={!!escolher}
         transparent
@@ -620,8 +807,7 @@ function TreinoDoEdital({
                     titulo="Todas as matérias"
                     ligada={!materia}
                     aoTocar={() => {
-                      setMateria(null)
-                      setAssunto(null)
+                      mudar({ materia: null, assunto: null })
                       setEscolher(null)
                     }}
                   />
@@ -632,8 +818,7 @@ function TreinoDoEdital({
                       meta={`${valeEscrito(m)} · ${m.acerto === null ? 'sem medida' : `acerto ${pct(m.acerto)}`}`}
                       ligada={materia === m.nome}
                       aoTocar={() => {
-                        setMateria(m.nome)
-                        setAssunto(null)
+                        mudar({ materia: m.nome, assunto: null })
                         setEscolher(null)
                       }}
                     />
@@ -645,7 +830,7 @@ function TreinoDoEdital({
                     titulo="Todos os assuntos"
                     ligada={!assunto}
                     aoTocar={() => {
-                      setAssunto(null)
+                      mudar({ assunto: null })
                       setEscolher(null)
                     }}
                   />
@@ -655,7 +840,7 @@ function TreinoDoEdital({
                       titulo={a}
                       ligada={assunto === a}
                       aoTocar={() => {
-                        setAssunto(a)
+                        mudar({ assunto: a })
                         setEscolher(null)
                       }}
                     />
@@ -667,6 +852,43 @@ function TreinoDoEdital({
         </View>
       </Modal>
     </>
+  )
+}
+
+/** um número da matéria escolhida na faixa (acerto, respondidas, errei) */
+function Numeral({
+  rotulo,
+  valor,
+  aoTocar
+}: {
+  rotulo: string
+  valor: string
+  aoTocar?: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole={aoTocar ? 'button' : undefined}
+      accessibilityLabel={
+        aoTocar ? `${rotulo}: ${valor}. Refazer as que errei` : `${rotulo}: ${valor}`
+      }
+      disabled={!aoTocar}
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.numeral,
+        {
+          borderColor: aoTocar ? t.ambarBorda : t.borda,
+          backgroundColor: aoTocar ? t.ambarFundo : t.painel,
+          opacity: pressed ? 0.8 : 1
+        }
+      ]}
+    >
+      <Rotulo tom="fraco" style={{ fontSize: 11 }}>
+        {rotulo}
+        {aoTocar ? ' · refazer' : ''}
+      </Rotulo>
+      <Texto style={{ fontSize: 17, fontFamily: FONTES.textoMedio }}>{valor}</Texto>
+    </Pressable>
   )
 }
 
@@ -1066,15 +1288,36 @@ const estilos = StyleSheet.create({
     justifyContent: 'center'
   },
   textoGerar: { fontFamily: FONTES.titulo, fontSize: 16, letterSpacing: 2 },
+  faixa: { gap: 6, paddingHorizontal: 18, paddingVertical: 2 },
+  daFaixa: {
+    minHeight: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6
+  },
+  numeral: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 2
+  },
+  tracejada: { borderStyle: 'dashed' },
   principal: {
-    flex: 1.35,
-    minHeight: 92,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 84,
     borderRadius: RAIO.medio,
     overflow: 'hidden',
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    justifyContent: 'center',
-    gap: 2
+    paddingVertical: 12
   },
   subPrincipal: { fontFamily: FONTES.textoMedio, fontSize: 12 },
   gerarTopo: {

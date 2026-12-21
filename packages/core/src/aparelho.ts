@@ -15,7 +15,9 @@ export const DA_CONTA = [
   'fila:',
   'exercicios:',
   'lacuna:',
-  'turmas:'
+  'turmas:',
+  // a última escolha do "Montar do seu jeito", por objetivo
+  'montar:'
 ] as const
 /** só existem no aparelho: saem apenas quando a conta é apagada, e só os
  *  dos objetivos dela (outra conta no mesmo aparelho guarda os seus) */

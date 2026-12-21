@@ -229,3 +229,45 @@ describe('treinosEmOrdem e prontasDaMateria', () => {
     expect(prontasDaMateria(comIa)).toEqual({ n: m.livres.length + 1, conferidas: false })
   })
 })
+
+describe('faixa de matérias', () => {
+  it('encurta os nomes do edital do Banestes', async () => {
+    const { apelidoDaMateria } = await import('../src/abaQuestoes')
+    expect(
+      [
+        'Português',
+        'Matemática e Raciocínio Lógico',
+        'Atualidades do Mercado Financeiro',
+        'Ética, Compliance e ESG',
+        'Conhecimentos Bancários',
+        'Matemática Financeira',
+        'Probabilidade e Estatística',
+        'Informática e Comportamentos Digitais',
+        'Vendas, Negociação e Atendimento',
+        'Língua Portuguesa',
+        'Noções de Direito Administrativo'
+      ].map(apelidoDaMateria)
+    ).toEqual([
+      'Português',
+      'Matemática',
+      'Atualidades',
+      'Ética',
+      'Bancários',
+      'Matemática Financeira',
+      'Probabilidade',
+      'Informática',
+      'Vendas',
+      'Português',
+      'Direito Administrativo'
+    ])
+  })
+  it('ordena pela parte da nota, empate na ordem do edital', async () => {
+    const { materiasPorPeso } = await import('../src/abaQuestoes')
+    const m = (nome: string, fracao: number) => ({ nome, fracao }) as never
+    expect(
+      materiasPorPeso([m('A', 0.1), m('B', 0.25), m('C', 0.1), m('D', 0.16)]).map(
+        (x: { nome: string }) => x.nome
+      )
+    ).toEqual(['B', 'D', 'A', 'C'])
+  })
+})
