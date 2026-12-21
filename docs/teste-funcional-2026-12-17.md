@@ -963,3 +963,56 @@ Com o APK do #53, o Matheus viu só "Ligando o microfone…" e nada acontecia.
   achar a causa exata se ainda falhar no celular.
 - **Ainda não confirmado no aparelho.** Próximo passo: o Matheus testa o
   APK e, se travar, manda o registro.
+
+# Rodada de design da tela de questões (21/12, Claude no lugar do Codex)
+
+O Codex não respondeu aos pedidos de teste e design (#53, #54): aqui ele só
+faz revisão de código. Rodada feita no site, conta nova (objetivo Banestes),
+celular normal (390×844) e pequeno (360×640), com a voz ligada e desligada.
+
+## Medidas
+
+| Estado | Botões na tela | Onde começa a 1ª alternativa |
+| --- | --- | --- |
+| Questão aberta | 14 (5 são tesouras) | 191 px |
+| Conferida | 10 | 191 px |
+| Com a voz e o microfone | 18 | 191 px; no 360×640 a D fica cortada e a E escondida atrás do player |
+
+Nenhum texto abaixo de 13 px. Conferir fica sempre à vista na barra de baixo.
+
+## O que já funciona (não mexer)
+
+- **Conferida** está limpa: certa em verde, a sua em vermelho, resposta com
+  o porquê e "Você marcou B: …" logo abaixo; Conferir vira "Mapa · 1/10".
+- Questão sem voz é legível: enunciado grande, alternativas de 56 px de
+  altura, nada pequeno demais.
+
+## O que polui de verdade (priorizado por "acertar mais questões por minuto")
+
+1. **Com a voz, o player esconde as alternativas** (alto). No celular
+   pequeno a E some e a D fica cortada; o player tem 2 linhas (~170 px).
+   Quem estuda ouvindo precisa ver as alternativas que a voz lê. Proposta:
+   player de **uma linha** (tocar/pausar, "Lendo · Alternativa C", 1×) e o
+   microfone vira um **ponto** dentro dele (verde = ouvindo); a frase de
+   ajuda aparece só nos primeiros usos ou com "Ouvi “…”".
+2. **A bandeira de denunciar ocupa uma linha só para ela** (alto, custo
+   baixo). Empurra o enunciado ~90 px para baixo em toda questão. Proposta:
+   bandeira, quadro e Aa num botão **"⋯"** na barra de cima.
+3. **Título cortado sem serventia** (médio). "1/10 · Comec…" e, no pequeno,
+   "2/10 · C…". Proposta: só **"1/10"**; o nome do treino já está na tela
+   anterior e no resultado.
+4. **Tesoura em todas as alternativas** (médio). Discordo da minha proposta
+   anterior de esconder no "segurar": cortar alternativa é técnica de prova
+   da FCC e ninguém descobre um gesto escondido (a Dona Elaine não acharia).
+   Proposta: manter visível, mas **mais apagada** (fica forte só ao tocar),
+   e continuar sumindo depois de conferir.
+5. **Cronômetro em destaque no treino** (baixo). Na prova são ~3,4 min por
+   questão (4 h, 70 questões), então o tempo ajuda, mas em ciano forte no
+   treino vira pressão. Proposta: no treino, discreto (cinza); no simulado,
+   como hoje.
+
+Barra de cima proposta: **✕ · 1/10 · fone · ⋯ · tempo** (de 6 para 5 itens,
+e a linha da bandeira some). Com voz: de 18 para 13 botões na tela, e as
+5 alternativas à vista no 360×640.
+
+**Precisa de mockup aprovado antes de programar.**
