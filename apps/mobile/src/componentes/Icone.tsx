@@ -23,6 +23,7 @@ export type NomeDoIcone =
   | 'bussola'
   | 'relogio'
   | 'opcoes'
+  | 'reticencias'
   | 'abrir'
   | 'faisca'
   | 'bandeira'
@@ -203,6 +204,13 @@ export function Icone({
           <Rect x={14} y={4} width={6} height={6} {...p} />
           <Rect x={4} y={14} width={6} height={6} {...p} />
           <Rect x={14} y={14} width={6} height={6} {...p} />
+        </>
+      )}
+      {nome === 'reticencias' && (
+        <>
+          <Circle cx={5} cy={12} r={1.8} fill={cor} />
+          <Circle cx={12} cy={12} r={1.8} fill={cor} />
+          <Circle cx={19} cy={12} r={1.8} fill={cor} />
         </>
       )}
       {nome === 'opcoes' && (

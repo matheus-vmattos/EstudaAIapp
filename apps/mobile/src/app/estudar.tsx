@@ -8,7 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
+import { doBancoCompartilhado, FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
+import { FolhaModal, OpcaoDaFolha } from '../componentes/FolhaSimples'
 import { Fundo } from '../componentes/Fundo'
 import { PilulaDaFila } from '../componentes/AvisoDaFila'
 import { Icone } from '../componentes/Icone'
@@ -93,9 +94,9 @@ function Sessao(): React.JSX.Element {
       })
       .catch(() => undefined)
   }, [])
-  const trocarLetra = (): void => {
+  const mudarLetra = (passo: 1 | -1): void => {
     const k = TAMANHOS.indexOf(letra as (typeof TAMANHOS)[number])
-    const nova = TAMANHOS[(k + 1) % TAMANHOS.length]
+    const nova = TAMANHOS[Math.min(TAMANHOS.length - 1, Math.max(0, k + passo))]
     setLetra(nova)
     void AsyncStorage.setItem(CHAVE_DA_LETRA, String(nova)).catch(() => undefined)
   }
@@ -141,6 +142,8 @@ function Sessao(): React.JSX.Element {
   const [denunciadas, setDenunciadas] = useState<string[]>([])
   // quadro de contas: um por questão, só nesta sessão
   const [quadroAberto, setQuadroAberto] = useState(false)
+  // o menu ⋯ do topo: quadro, tamanho da letra e denunciar
+  const [menu, setMenu] = useState(false)
   const quadros = useQuadros()
   const teclado = useTecladoDoCelular()
   // o espaço que a questão e o quadro dividem (encolhe com o teclado aberto)
@@ -594,44 +597,13 @@ function Sessao(): React.JSX.Element {
             >
               <Icone nome="fechar" cor={t.texto} />
             </Pressable>
-            <Text numberOfLines={1} style={[estilos.titulo, { color: t.medio }]}>
-              {i + 1}/{questoes.length} · {sessao!.titulo}
+            <Text
+              numberOfLines={1}
+              accessibilityLabel={`Questão ${i + 1} de ${questoes.length} · ${sessao!.titulo}`}
+              style={[estilos.titulo, { color: t.texto }]}
+            >
+              {i + 1}/{questoes.length}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Quadro de contas"
-              accessibilityState={{ selected: quadroAberto }}
-              onPress={() => setQuadroAberto((a) => !a)}
-              style={[
-                estilos.redondo,
-                quadroAberto
-                  ? {
-                      borderWidth: 1.5,
-                      borderColor: t.bordaForte,
-                      backgroundColor: t.destaqueFundo
-                    }
-                  : { borderColor: t.borda, backgroundColor: t.painel }
-              ]}
-            >
-              <Icone nome="quadro" cor={quadroAberto ? t.destaque : t.texto} tamanho={20} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Tamanho da letra: ${Math.round(letra * 100)}%`}
-              onPress={trocarLetra}
-              style={[
-                estilos.redondo,
-                letra > 1
-                  ? {
-                      borderWidth: 1.5,
-                      borderColor: t.bordaForte,
-                      backgroundColor: t.destaqueFundo
-                    }
-                  : { borderColor: t.borda, backgroundColor: t.painel }
-              ]}
-            >
-              <Icone nome="letra" cor={letra > 1 ? t.destaque : t.texto} tamanho={20} />
-            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Ouvir a questão"
@@ -652,11 +624,33 @@ function Sessao(): React.JSX.Element {
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Mais opções: quadro, tamanho da letra, denunciar"
+              accessibilityState={{ selected: quadroAberto || letra > 1 }}
+              onPress={() => setMenu(true)}
+              style={[
+                estilos.redondo,
+                quadroAberto
+                  ? {
+                      borderWidth: 1.5,
+                      borderColor: t.bordaForte,
+                      backgroundColor: t.destaqueFundo
+                    }
+                  : { borderColor: t.borda, backgroundColor: t.painel }
+              ]}
+            >
+              <Icone nome="reticencias" cor={quadroAberto ? t.destaque : t.texto} tamanho={20} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel={parado ? 'Continuar o cronômetro' : 'Pausar o cronômetro'}
               onPress={parado ? continuar : pausar}
               style={estilos.cronometro}
             >
-              <Numero tom={parado ? 'fraco' : 'destaque'} brilha={!parado} style={{ fontSize: 15 }}>
+              <Numero
+                tom={parado ? 'fraco' : limite !== null ? 'destaque' : 'medio'}
+                brilha={!parado && limite !== null}
+                style={{ fontSize: 15 }}
+              >
                 {limite !== null && !entregue
                   ? relogio(Math.max(0, limite - decorrido))
                   : relogio(limite !== null ? Math.min(decorrido, limite) : decorrido)}
@@ -672,11 +666,7 @@ function Sessao(): React.JSX.Element {
             />
           </View>
           <PilulaDaFila />
-          <SeloDaQuestao
-            q={q}
-            denunciada={denunciadas.includes(q.id)}
-            aoDenunciar={() => setDenunciando(true)}
-          />
+          <SeloDaQuestao q={q} denunciada={denunciadas.includes(q.id)} />
         </View>
 
         <View
@@ -822,7 +812,9 @@ function Sessao(): React.JSX.Element {
                             onPress={() => cortar(a.letra)}
                             style={estilos.tesoura}
                           >
-                            <Icone nome="tesoura" cor={t.fraco} tamanho={17} />
+                            <View style={{ opacity: 0.55 }}>
+                              <Icone nome="tesoura" cor={t.fraco} tamanho={17} />
+                            </View>
                           </Pressable>
                         )
                       ) : null}
@@ -939,7 +931,7 @@ function Sessao(): React.JSX.Element {
                   </Pressable>
                   <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
                     <Texto numberOfLines={1} style={{ fontSize: 14, lineHeight: 18 }}>
-                      {leitor.falando ? 'Lendo · ' : 'Pausado · '}
+                      {leitor.falando ? '' : 'Pausado · '}
                       {rotuloDaFala(lendo, leitor.atual, primeiraAlternativa, q.alternativas)}
                     </Texto>
                     <View style={estilos.pontos}>
@@ -954,6 +946,41 @@ function Sessao(): React.JSX.Element {
                       ))}
                     </View>
                   </View>
+                  <Pressable
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: voz.responderFalando }}
+                    accessibilityLabel={`Responder falando · ${textoDoMicrofone(escuta, voz.responderFalando, !!conferirEm.current, conferida)}`}
+                    onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
+                    style={estilos.microfone}
+                  >
+                    <Icone
+                      nome="microfone"
+                      cor={
+                        escuta.estado === 'ouvindo'
+                          ? t.verde
+                          : voz.responderFalando
+                            ? t.medio
+                            : t.fraco
+                      }
+                      tamanho={18}
+                    />
+                    {voz.responderFalando ? (
+                      <View
+                        style={[
+                          estilos.pontoDoMicrofone,
+                          {
+                            borderColor: t.folha,
+                            backgroundColor:
+                              escuta.estado === 'ouvindo'
+                                ? t.verde
+                                : escuta.estado === 'ligando'
+                                  ? t.ambar
+                                  : t.vermelho
+                          }
+                        ]}
+                      />
+                    ) : null}
+                  </Pressable>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Pular para a próxima parte"
@@ -971,36 +998,26 @@ function Sessao(): React.JSX.Element {
                     <Numero tom="medio">{velocidadeEscrita(leitor.velocidade)}</Numero>
                   </Pressable>
                 </View>
-                <Pressable
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: voz.responderFalando }}
-                  accessibilityLabel="Responder falando"
-                  onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
-                  style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
-                >
-                  <View
-                    style={[
-                      estilos.microfone,
-                      escuta.estado === 'ouvindo'
-                        ? { borderColor: t.verde, backgroundColor: t.verdeFundo }
-                        : { borderColor: t.borda }
-                    ]}
+                {/* a frase do microfone: nas 3 primeiras, quando ouviu algo que
+                    não virou comando e quando ele não está ouvindo (ligando,
+                    sem permissão, não abriu) — o resto do tempo, só o ponto */}
+                {voz.responderFalando && (i < 3 || escuta.ouvido || escuta.estado !== 'ouvindo') ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Microfone"
+                    onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
+                    style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                   >
-                    <Icone
-                      nome="microfone"
-                      cor={escuta.estado === 'ouvindo' ? t.verde : t.fraco}
-                      tamanho={15}
-                    />
-                  </View>
-                  <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
-                    {textoDoMicrofone(
-                      escuta,
-                      voz.responderFalando,
-                      !!conferirEm.current,
-                      conferida
-                    )}
-                  </Texto>
-                </Pressable>
+                    <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
+                      {textoDoMicrofone(
+                        escuta,
+                        voz.responderFalando,
+                        !!conferirEm.current,
+                        conferida
+                      )}
+                    </Texto>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
           ) : null}
@@ -1071,6 +1088,63 @@ function Sessao(): React.JSX.Element {
         denunciada={() => setDenunciadas((d) => [...d, q.id])}
         proxima={() => ir(i + 1)}
       />
+
+      <FolhaModal visivel={menu} fechar={() => setMenu(false)}>
+        <OpcaoDaFolha
+          icone="quadro"
+          rotulo={quadroAberto ? 'Fechar o quadro de rascunho' : 'Quadro de rascunho'}
+          aoTocar={() => {
+            setMenu(false)
+            setQuadroAberto((a) => !a)
+          }}
+        />
+        <View style={[estilos.linhaDaLetra, { borderBottomColor: t.borda }]}>
+          <Icone nome="letra" cor={t.medio} tamanho={18} />
+          <View style={{ flex: 1 }}>
+            <Texto style={{ fontSize: 16 }}>Tamanho da letra</Texto>
+            <Numero tom="fraco" style={{ fontSize: 11 }}>
+              {Math.round(letra * 100)}% · vale para todas
+            </Numero>
+          </View>
+          {([-1, 1] as const).map((passo) => {
+            const fim = passo < 0 ? letra <= TAMANHOS[0] : letra >= TAMANHOS[TAMANHOS.length - 1]
+            return (
+              <Pressable
+                key={passo}
+                accessibilityRole="button"
+                accessibilityLabel={passo < 0 ? 'Diminuir a letra' : 'Aumentar a letra'}
+                accessibilityState={{ disabled: fim }}
+                disabled={fim}
+                onPress={() => mudarLetra(passo)}
+                style={[estilos.redondo, { borderColor: t.borda, opacity: fim ? 0.4 : 1 }]}
+              >
+                <Numero tom="texto" style={{ fontSize: 14 }}>
+                  {passo < 0 ? 'A−' : 'A+'}
+                </Numero>
+              </Pressable>
+            )
+          })}
+        </View>
+        {doBancoCompartilhado(q) ? (
+          denunciadas.includes(q.id) ? (
+            <View style={[estilos.linhaDaLetra, { borderBottomColor: t.borda, opacity: 0.6 }]}>
+              <Icone nome="bandeira" cor={t.fraco} tamanho={18} />
+              <Texto tom="fraco" style={{ fontSize: 16 }}>
+                Questão denunciada
+              </Texto>
+            </View>
+          ) : (
+            <OpcaoDaFolha
+              icone="bandeira"
+              rotulo="Denunciar erro na questão"
+              aoTocar={() => {
+                setMenu(false)
+                setDenunciando(true)
+              }}
+            />
+          )
+        ) : null}
+      </FolhaModal>
 
       <Modal visible={mapa} transparent animationType="fade" onRequestClose={() => setMapa(false)}>
         <View style={estilos.veu}>
@@ -1307,7 +1381,7 @@ const estilos = StyleSheet.create({
   player: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
     paddingVertical: 10,
     paddingHorizontal: 12
   },
@@ -1330,13 +1404,22 @@ const estilos = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 44
   },
-  microfone: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1,
+  microfone: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pontoDoMicrofone: {
+    position: 'absolute',
+    top: 9,
+    right: 7,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.5
+  },
+  linhaDaLetra: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center'
+    gap: 12,
+    minHeight: 56,
+    borderBottomWidth: 1
   },
   play: {
     width: 44,
@@ -1350,9 +1433,9 @@ const estilos = StyleSheet.create({
   sobre: { position: 'relative', zIndex: 1 },
   pontos: { flexDirection: 'row', gap: 4 },
   ponto: { flex: 1, height: 3, borderRadius: 2 },
-  pular: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pular: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   velocidade: {
-    minWidth: 52,
+    minWidth: 44,
     height: 32,
     borderRadius: 10,
     borderWidth: 1,
