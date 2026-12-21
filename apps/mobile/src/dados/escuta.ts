@@ -84,9 +84,20 @@ export function escutaDisponivel(): boolean {
 }
 
 /** pede o microfone (e, no iPhone, o reconhecimento). true = liberado */
+/** já tem o microfone: não pede de novo. No Android, pedir (mesmo já tendo)
+ *  abre por um instante a tela de permissão do sistema; o app vai para o
+ *  fundo e volta, e a escuta desligava e religava sem parar (pisca). */
+let microfoneLiberado = false
 export async function pedirMicrofone(): Promise<boolean> {
+  if (microfoneLiberado) return true
   try {
+    const ja = await ExpoSpeechRecognitionModule.getPermissionsAsync()
+    if (ja.granted) {
+      microfoneLiberado = true
+      return true
+    }
     const r = await ExpoSpeechRecognitionModule.requestPermissionsAsync()
+    microfoneLiberado = r.granted
     return r.granted
   } catch {
     return false
@@ -413,12 +424,12 @@ export function textoDaEscuta(e: Escuta, dica: string): string {
   }
 }
 
-/** Tocar na linha do microfone: ligado e funcionando, desliga; preso
- *  ("Ligando…" ou "não abriu"), mostra o que fazer e deixa mandar o
- *  registro do que aconteceu no celular. */
+/** Tocar no microfone: desligado, liga; ouvindo, desliga; em qualquer outro
+ *  estado (ligando, não abriu, sem permissão), mostra o que fazer e deixa
+ *  mandar o registro do que aconteceu no celular. */
 export function tocarNaEscuta(e: Escuta, ligado: boolean): void {
   if (!ligado) return mudarResponderFalando(true)
-  if (e.estado !== 'ligando' && e.estado !== 'falhou') return mudarResponderFalando(false)
+  if (e.estado === 'ouvindo') return mudarResponderFalando(false)
   const enviar = (): void => {
     void Share.share({ message: `EstudaAI · microfone\n${registroDaEscuta()}` }).catch(
       () => undefined

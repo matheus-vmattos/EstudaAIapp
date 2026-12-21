@@ -222,8 +222,19 @@ function Sessao(): React.JSX.Element {
 
   // a escuta: só com o fone ligado, na questão, com o app aberto
   useEffect(() => {
-    const s = AppState.addEventListener('change', (e) => setAtivo(e === 'active'))
-    return () => s.remove()
+    // um piscar do app (a tela de permissão do sistema, a cortina de
+    // notificações) não desliga a escuta: só conta como fundo depois de 1,5 s
+    let fundo: ReturnType<typeof setTimeout> | null = null
+    const s = AppState.addEventListener('change', (e) => {
+      if (fundo) clearTimeout(fundo)
+      fundo = null
+      if (e === 'active') setAtivo(true)
+      else fundo = setTimeout(() => setAtivo(false), 1500)
+    })
+    return () => {
+      if (fundo) clearTimeout(fundo)
+      s.remove()
+    }
   }, [])
   // no registro do microfone: por que a escuta está ligada ou não
   useEffect(() => {
@@ -973,7 +984,7 @@ function Sessao(): React.JSX.Element {
                             backgroundColor:
                               escuta.estado === 'ouvindo'
                                 ? t.verde
-                                : escuta.estado === 'ligando'
+                                : escuta.estado === 'ligando' || escuta.estado === 'desligada'
                                   ? t.ambar
                                   : t.vermelho
                           }
