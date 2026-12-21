@@ -6,7 +6,7 @@ import {
   type ExpoSpeechRecognitionResultEvent
 } from 'expo-speech-recognition'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Platform } from 'react-native'
+import { Alert, Platform, Share } from 'react-native'
 
 /** Responder falando: as escolhas (do aparelho, como o tema e a velocidade)
  *  e a escuta com o reconhecimento de voz do próprio celular. Nada é gravado
@@ -111,7 +111,20 @@ export interface Escuta {
   tentarDeNovo: () => void
 }
 
-/** sem o 'start' do reconhecedor nesse tempo, ele travou: troca de modo */
+/** Registro do que a escuta fez (os últimos 60 passos), para a pessoa ver
+ *  e mandar quando o microfone não funciona no celular dela. */
+const registro: string[] = []
+export function anotarEscuta(msg: string): void {
+  const d = new Date()
+  const h = `${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}.${String(Math.floor(d.getMilliseconds() / 100))}`
+  registro.push(`${h} ${msg}`)
+  if (registro.length > 60) registro.shift()
+}
+export function registroDaEscuta(): string {
+  return [`${Platform.OS} ${String(Platform.Version)}`, ...registro].join('\n')
+}
+
+/** sem sinal de vida do reconhecedor nesse tempo, ele travou: troca de modo */
 const VIGIA_MS = 5000
 /** erros seguidos (fora silêncio) antes de trocar de modo ou de serviço */
 const ERROS_PARA_TROCAR = 3
@@ -166,11 +179,13 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
   }, [ouvido])
 
   useEffect(() => {
+    anotarEscuta(`escuta ${ligada ? 'ligada' : 'desligada'} (tentativa ${tentativa})`)
     if (!ligada) {
       setEstado('desligada')
       return
     }
     if (!escutaDisponivel()) {
+      anotarEscuta('isRecognitionAvailable = false')
       setEstado('indisponivel')
       return
     }
@@ -181,7 +196,8 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
     let vigia: ReturnType<typeof setTimeout> | null = null
     let atraso = 150
     let errosSeguidos = 0
-    const servicos = servicosDoAparelho()
+    const servicos = servicosDoAparelho().slice(0, 2)
+    anotarEscuta(`serviços: ${servicos.map((x) => x ?? 'padrão').join(', ')}`)
     let servico = 0
     let continua = CONTINUA_NO_ANDROID
     setEstado('ligando')
@@ -192,6 +208,7 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       espera = vigia = null
     }
     const desistir = (e: EstadoDaEscuta): void => {
+      anotarEscuta(`desistiu: ${e}`)
       vale = false
       limpar()
       setEstado(e)
@@ -209,6 +226,9 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
         servico++
         continua = CONTINUA_NO_ANDROID
       } else return desistir('falhou')
+      anotarEscuta(
+        `troca para ${continua ? 'contínua' : 'frase a frase'} · ${servicos[servico] ?? 'padrão'}`
+      )
       setEstado('ligando')
     }
     const comecar = (): void => {
@@ -216,6 +236,9 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       if (!vale || rodando) return
       rodando = true
       abriu = false
+      anotarEscuta(
+        `start ${continua ? 'contínua' : 'frase a frase'} · ${servicos[servico] ?? 'padrão'}`
+      )
       try {
         ExpoSpeechRecognitionModule.start({
           lang: 'pt-BR',
@@ -224,6 +247,9 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
           continuous: continua,
           contextualStrings: VOCABULARIO_DA_VOZ,
           androidRecognitionServicePackage: servicos[servico],
+          // o volume só chega com o reconhecedor ouvindo de verdade: é o sinal
+          // de vida que não depende do 'start' (nem todo serviço manda)
+          volumeChangeEventOptions: { enabled: true, intervalMillis: 500 },
           // iPhone: grava e toca junto, com o cancelamento de eco da chamada
           iosCategory: {
             category: 'playAndRecord',
@@ -238,7 +264,8 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
                 EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 700
               }
         })
-      } catch {
+      } catch (e) {
+        anotarEscuta(`start lançou: ${String(e)}`)
         rodando = false
         trocar()
         if (vale) espera = setTimeout(comecar, 300)
@@ -247,6 +274,7 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       vigia = setTimeout(() => {
         vigia = null
         if (!vale || abriu) return
+        anotarEscuta('vigia: sem sinal de vida em 5 s')
         // não abriu: o 'end' do abort reabre no modo seguinte
         trocar()
         try {
@@ -258,27 +286,46 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       }, VIGIA_MS)
     }
 
+    // o pedido de permissão ainda aberto (a pessoa pode demorar a aprovar)
+    let respondeu = false
+    let esperandoPermissao = false
+    /** o reconhecedor deu sinal de vida: está ouvindo */
+    const vivo = (de: string): void => {
+      if (!vale || abriu) return
+      anotarEscuta(`abriu (${de})`)
+      abriu = true
+      if (vigia) clearTimeout(vigia)
+      vigia = null
+      setEstado('ouvindo')
+    }
     const ouvintes = [
-      ExpoSpeechRecognitionModule.addListener('start', () => {
-        if (!vale) return
-        abriu = true
-        if (vigia) clearTimeout(vigia)
-        vigia = null
-        setEstado('ouvindo')
-      }),
+      ExpoSpeechRecognitionModule.addListener('start', () => vivo('start')),
+      ExpoSpeechRecognitionModule.addListener('speechstart', () => vivo('fala')),
+      ExpoSpeechRecognitionModule.addListener('volumechange', () => vivo('volume')),
+      ExpoSpeechRecognitionModule.addListener('audiostart', () => anotarEscuta('audiostart')),
       ExpoSpeechRecognitionModule.addListener('result', (e: ExpoSpeechRecognitionResultEvent) => {
         if (!vale || !e.isFinal) return
+        vivo('resultado')
         errosSeguidos = 0
         const frases = e.results.map((x) => x.transcript.trim()).filter(Boolean)
+        anotarEscuta(`ouviu: ${frases[0] ?? ''}`)
         if (frases.length && !callback.current(frases)) setOuvido(frases[0])
       }),
       ExpoSpeechRecognitionModule.addListener('error', (e: ExpoSpeechRecognitionErrorEvent) => {
+        anotarEscuta(`erro ${e.error}: ${e.message}`)
         if (!vale) return
         switch (e.error) {
           case 'aborted':
             return
           case 'not-allowed':
           case 'service-not-allowed':
+            // começou antes da resposta: espera a pessoa aprovar
+            if (!respondeu) {
+              esperandoPermissao = true
+              if (vigia) clearTimeout(vigia)
+              vigia = null
+              return
+            }
             return desistir('sem-permissao')
           // silêncio ou nada entendido: normal, reabre logo
           case 'no-speech':
@@ -301,23 +348,37 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
         }
       }),
       ExpoSpeechRecognitionModule.addListener('end', () => {
+        anotarEscuta('end')
         rodando = false
         if (vigia) clearTimeout(vigia)
         vigia = null
-        if (!vale) return
+        if (!vale || esperandoPermissao) return
         if (espera) clearTimeout(espera)
         espera = setTimeout(comecar, atraso)
         atraso = 150
       })
     ]
 
+    // a permissão pode não responder (pedido preso no sistema): em 3 s começa
+    // mesmo assim; sem permissão, o próprio start avisa 'not-allowed'
+    anotarEscuta('pedindo o microfone')
+    const semResposta = setTimeout(() => {
+      if (respondeu || !vale) return
+      anotarEscuta('permissão sem resposta em 3 s: começa assim mesmo')
+      comecar()
+    }, 3000)
     void pedirMicrofone().then((ok) => {
+      respondeu = true
+      esperandoPermissao = false
+      clearTimeout(semResposta)
+      anotarEscuta(`permissão: ${ok ? 'sim' : 'não'}`)
       if (!vale) return
       if (ok) comecar()
       else desistir('sem-permissao')
     })
     return () => {
       vale = false
+      clearTimeout(semResposta)
       limpar()
       for (const o of ouvintes) o.remove()
       try {
@@ -348,6 +409,34 @@ export function textoDaEscuta(e: Escuta, dica: string): string {
       return `Ouvi “${o}” · ${dica}`
     }
     default:
-      return 'Ligando o microfone…'
+      return 'Ligando o microfone… · toque se demorar'
   }
+}
+
+/** Tocar na linha do microfone: ligado e funcionando, desliga; preso
+ *  ("Ligando…" ou "não abriu"), mostra o que fazer e deixa mandar o
+ *  registro do que aconteceu no celular. */
+export function tocarNaEscuta(e: Escuta, ligado: boolean): void {
+  if (!ligado) return mudarResponderFalando(true)
+  if (e.estado !== 'ligando' && e.estado !== 'falhou') return mudarResponderFalando(false)
+  const enviar = (): void => {
+    void Share.share({ message: `EstudaAI · microfone\n${registroDaEscuta()}` }).catch(
+      () => undefined
+    )
+  }
+  if (Platform.OS === 'web') {
+    const tentar = window.confirm(
+      `O microfone não abriu.\n\nOK: tentar de novo · Cancelar: desligar o responder falando\n\n${registroDaEscuta()}`
+    )
+    return tentar ? e.tentarDeNovo() : mudarResponderFalando(false)
+  }
+  Alert.alert(
+    'O microfone não abriu',
+    'Tente de novo. Se continuar, envie os detalhes para a gente ver o que o celular respondeu.',
+    [
+      { text: 'Desligar', style: 'destructive', onPress: () => mudarResponderFalando(false) },
+      { text: 'Enviar detalhes', onPress: enviar },
+      { text: 'Tentar de novo', onPress: e.tentarDeNovo }
+    ]
+  )
 }
