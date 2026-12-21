@@ -8,6 +8,7 @@ const GUARDADO = [
   'estudo:obj1',
   'revisoes:obj1',
   'fila:u1',
+  'montar:obj1',
   'notas:abertos:mat1',
   'estudaai:tema',
   'voz:velocidade',
@@ -33,6 +34,7 @@ describe('o que sai do aparelho ao sair da conta', () => {
       'estudo:obj1',
       'revisoes:obj1',
       'fila:u1',
+      'montar:obj1',
       'pedidos:obj1',
       'revisoes-locais:u1',
       'minhas:obj1'
@@ -46,7 +48,8 @@ describe('o que sai do aparelho ao sair da conta', () => {
       'objetivo:u1',
       'estudo:obj1',
       'revisoes:obj1',
-      'fila:u1'
+      'fila:u1',
+      'montar:obj1'
     ])
   })
 

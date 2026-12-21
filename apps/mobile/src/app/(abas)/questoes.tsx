@@ -396,8 +396,8 @@ const SITUACOES: { s: Situacao; nome: string }[] = [
   { s: 'todas', nome: 'Todas' }
 ]
 const QUANTAS_DO_FILTRO = [10, 20, 30] as const
-/** a última escolha do "Montar do seu jeito", por matéria da faixa ('' = Tudo) */
-const CHAVE_DO_MONTAR = 'estudaai.montar.v1'
+/** a última escolha do "Montar do seu jeito", por matéria da faixa ('' = Tudo),
+ *  guardada por objetivo em `montar:<objetivo>` (sai do aparelho com a conta) */
 interface Escolha {
   materia?: string | null
   assunto?: string | null
@@ -432,23 +432,35 @@ function TreinoDoEdital({
   // a faixa de matérias: null = Tudo; com uma matéria, a aba inteira vira dela
   const [faixa, setFaixa] = useState<string | null>(null)
   const [montar, setMontar] = useState(false)
+  const { objetivo } = useSessao()
+  const chaveDoMontar = objetivo?.id ? `montar:${objetivo.id}` : null
   const [lembradas, setLembradas] = useState<Record<string, Escolha>>({})
   useEffect(() => {
-    void AsyncStorage.getItem(CHAVE_DO_MONTAR)
+    setLembradas({})
+    if (!chaveDoMontar) return
+    let vivo = true
+    void AsyncStorage.getItem(chaveDoMontar)
       .then((v) => {
-        if (v) setLembradas(JSON.parse(v) as Record<string, Escolha>)
+        if (v && vivo) setLembradas(JSON.parse(v) as Record<string, Escolha>)
       })
       .catch(() => undefined)
-  }, [])
+    return () => {
+      vivo = false
+    }
+  }, [chaveDoMontar])
   const chave = faixa ?? ''
   const escolha = lembradas[chave] ?? {}
   const mudar = (e: Escolha): void =>
     setLembradas((l) => {
       const novo = { ...l, [chave]: { ...l[chave], ...e } }
-      void AsyncStorage.setItem(CHAVE_DO_MONTAR, JSON.stringify(novo)).catch(() => undefined)
+      if (chaveDoMontar)
+        void AsyncStorage.setItem(chaveDoMontar, JSON.stringify(novo)).catch(() => undefined)
       return novo
     })
-  const materia = faixa ?? escolha.materia ?? null
+  // a matéria lembrada que não está no edital de agora não filtra
+  const materia =
+    faixa ??
+    (escolha.materia && materias.some((m) => m.nome === escolha.materia) ? escolha.materia : null)
   const quantas = escolha.quantas ?? 10
   const situacao = escolha.situacao ?? null
   const [escolher, setEscolher] = useState<'materia' | 'assunto' | null>(null)
