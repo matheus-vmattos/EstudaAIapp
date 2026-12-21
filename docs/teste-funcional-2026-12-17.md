@@ -941,3 +941,25 @@ barra de baixo.
    ouviu algo que não entendeu.
 4. **Resolução fechada até conferir**, como hoje, mas sem repetir o
    enunciado.
+
+## Rodada 2 do conserto da voz (21/12, tarde)
+
+Com o APK do #53, o Matheus viu só "Ligando o microfone…" e nada acontecia.
+
+- **Causa provável (introduzida no #53):** "Ouvindo" passou a esperar o
+  evento `start` do reconhecedor. Nem todo serviço de voz manda esse evento
+  (no modo contínuo do Android 13+, com o microfone entregue pelo app, ele
+  pode não vir), então a escuta ficava presa em "Ligando". Somava-se o
+  vigia trocando de modo e de serviço por até ~40 s antes de avisar.
+- **Conserto (#54):** conta como "abriu" também o primeiro sinal de volume
+  (só chega com o reconhecedor ouvindo de verdade), o começo de fala ou um
+  resultado; a permissão que não responde em 3 s não trava mais (e se a
+  pessoa aprovar devagar, a escuta espera); no máximo 2 serviços tentados.
+- **Diagnóstico no próprio app:** com o microfone preso, tocar na linha
+  "Ligando o microfone… · toque se demorar" abre **Tentar de novo /
+  Enviar detalhes / Desligar**. "Enviar detalhes" compartilha o registro
+  dos últimos 60 passos da escuta (versão do Android, serviços de voz,
+  permissão, início, eventos, erros e estado da tela). É o que falta para
+  achar a causa exata se ainda falhar no celular.
+- **Ainda não confirmado no aparelho.** Próximo passo: o Matheus testa o
+  APK e, se travar, manda o registro.
