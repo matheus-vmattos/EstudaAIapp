@@ -34,6 +34,8 @@ export interface ContextoDaVoz {
 
 /** frase longa é conversa ou eco, não comando */
 const MAX_PALAVRAS = 4
+/** na mistura com a voz do app, o que sobra tirando o eco */
+const MAX_NA_MISTURA = 3
 
 export const normalizarFala = (s: string): string =>
   s
@@ -89,9 +91,10 @@ export function entenderComando(
 ): ComandoDeVoz | null {
   const frases = transcricoes.map(normalizarFala).filter(Boolean)
   const primeira = frases[0]
-  if (!primeira || primeira.split(' ').length > MAX_PALAVRAS) return null
+  if (!primeira) return null
   // eco: o que a voz do app está dizendo agora
   const lendo = ctx.lendoAgora ? ` ${normalizarFala(ctx.lendoAgora)} ` : ''
+  if (primeira.split(' ').length > MAX_PALAVRAS) return comandoNaMistura(frases, lendo, ctx)
   if (lendo && lendo.includes(` ${primeira} `)) return null
 
   const letra = letraDe(primeira)
@@ -111,6 +114,63 @@ export function entenderComando(
     return { tipo: 'letra', letra: letra.letra }
   }
   for (const [tipo, re] of PALAVRAS) if (re.test(primeira)) return { tipo }
+  return null
+}
+
+/** Enquanto a voz lê, o microfone ouve a voz e a pessoa juntas: a frase
+ *  chega longa ("a taxa selic é definida pelo copom repetir"). Tira as
+ *  palavras que a voz está lendo; se sobra pouco, procura o comando na
+ *  sobra. Letra, só dita com "letra X" ou "opção X" (a letra solta, numa
+ *  mistura, pode ser o artigo "a" ou o "e" da frase). Sem a voz lendo,
+ *  frase longa é conversa e não vira nada. */
+function comandoNaMistura(
+  frases: readonly string[],
+  lendo: string,
+  ctx: ContextoDaVoz
+): ComandoDeVoz | null {
+  const frase = frases[0]
+  if (!lendo) return null
+  const ditas = new Set(lendo.trim().split(' '))
+  const sobra = frase
+    .split(' ')
+    .filter((p) => !ditas.has(p))
+    .join(' ')
+  if (!sobra || sobra.split(' ').length > MAX_NA_MISTURA) return null
+  const letra = letraNaMistura(frase, lendo, ctx)
+  if (letra) {
+    if (!letra.explicita) {
+      // as outras transcrições apontam outra letra: pergunta
+      const outra = frases
+        .slice(1)
+        .map((f) => letraNaMistura(f, lendo, ctx)?.letra)
+        .find((l) => l && l !== letra.letra)
+      if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: frase }
+    }
+    return { tipo: 'letra', letra: letra.letra }
+  }
+  // o comando inteiro ("de novo", "volta a ler") vale se não é a voz lendo,
+  // mesmo que uma palavra dele ("de", "a") esteja na leitura
+  for (const [tipo, re] of PALAVRAS) {
+    const m = re.exec(frase)
+    if (m && !lendo.includes(` ${m[0]} `)) return { tipo }
+  }
+  return null
+}
+
+/** "letra X" ou "opção X" numa frase misturada com a leitura */
+function letraNaMistura(
+  frase: string,
+  lendo: string,
+  ctx: ContextoDaVoz
+): { letra: string; explicita: boolean } | null {
+  for (const m of frase.matchAll(/\b(letra|alternativa|opcao|resposta)\s+([a-z]{1,2})\b/g)) {
+    if (lendo.includes(` ${m[0]} `)) continue
+    const l = NOME_DA_LETRA[m[2]]
+    if (!l || !ctx.letras.includes(l)) continue
+    const explicita = m[1] === 'opcao' || m[1] === 'resposta'
+    if (!explicita && ctx.letrasLidas?.includes(l)) continue
+    return { letra: l, explicita }
+  }
   return null
 }
 

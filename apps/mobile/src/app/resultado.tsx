@@ -17,7 +17,12 @@ import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
-import { mudarResponderFalando, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
+import {
+  mudarResponderFalando,
+  textoDaEscuta,
+  useEscuta,
+  usePreferenciasDeVoz
+} from '../dados/escuta'
 import { idDoPedido, useGerar } from '../dados/Gerar'
 import { useSessao } from '../dados/Sessao'
 import { useLeitor } from '../dados/voz'
@@ -79,12 +84,13 @@ function Placar(): React.JSX.Element {
   )
   const escuta = useEscuta(!!fim.ouvir && voz.responderFalando && !pedido && focada, (frases) => {
     const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
-    if (!cmd) return
+    if (!cmd) return leitor.falando
     setPorVoz(false)
     if (cmd.tipo === 'repetir') leitor.falar(falas)
     else if (cmd.tipo === 'terminar') sair()
     else if (cmd.tipo === 'pausar') leitor.parar()
     else if (cmd.tipo === 'continuar') leitor.continuar()
+    return true
   })
 
   const sair = (): void => {
@@ -305,20 +311,22 @@ function Placar(): React.JSX.Element {
             accessibilityRole="switch"
             accessibilityState={{ checked: voz.responderFalando }}
             accessibilityLabel="Responder falando"
-            onPress={() => mudarResponderFalando(!voz.responderFalando)}
+            onPress={() =>
+              escuta.estado === 'falhou'
+                ? escuta.tentarDeNovo()
+                : mudarResponderFalando(!voz.responderFalando)
+            }
             style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
           >
-            <Icone nome="microfone" cor={escuta === 'ouvindo' ? t.verde : t.fraco} tamanho={15} />
+            <Icone
+              nome="microfone"
+              cor={escuta.estado === 'ouvindo' ? t.verde : t.fraco}
+              tamanho={15}
+            />
             <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
               {!voz.responderFalando
                 ? 'Responder falando · toque para ligar'
-                : escuta === 'ouvindo'
-                  ? 'Ouvindo · diga “repetir” ou “concluir”'
-                  : escuta === 'sem-permissao'
-                    ? 'Sem o microfone · libere nas configurações do celular'
-                    : escuta === 'indisponivel'
-                      ? 'Este aparelho não reconhece voz'
-                      : 'Ligando o microfone…'}
+                : textoDaEscuta(escuta, 'diga “repetir” ou “concluir”')}
             </Texto>
           </Pressable>
         </View>

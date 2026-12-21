@@ -883,3 +883,61 @@ hora do teste: build 147 (15h17), já com #50 e #51.
   duplicado; desktop com espaço morto.
 - **Não testável na web**: aviso de versão nova com "Depois" (#45) e
   aviso de lacuna não apareceram; compartilhar arquivo (#50) é nativo.
+
+---
+
+# Conserto do "Responder falando" (21/12, Claude)
+
+Relato do Matheus: o microfone fica "Ligando…", e na questão seguinte
+aparece "Ouvindo", mas nada do que ele fala muda nada.
+
+## Causas (lendo o código nativo do expo-speech-recognition)
+
+1. **"Ouvindo" falso.** O app dizia "Ouvindo" logo depois de pedir o
+   microfone, sem esperar o reconhecedor do Android confirmar que abriu
+   (`start`). Se o serviço de voz do celular trava ou está desligado
+   (comum com "Reconhecimento e síntese de fala" do Google), ficava
+   "Ouvindo" mudo para sempre.
+2. **Falar por cima da leitura não valia nada.** Com a voz lendo, o
+   microfone ouve a voz do app e a pessoa juntas: chega uma frase longa
+   ("…definida pelo Copom repetir") e o app descartava toda frase com
+   mais de 4 palavras.
+3. **Microfone fecha e reabre a cada frase** (bipe e buraco em que nada
+   é ouvido), e o erro e o fim reabriam ao mesmo tempo, em corrida.
+
+## O que mudou
+
+- "Ouvindo" só depois do `start`. Sem ele em 5 s: troca de modo (sai da
+  escuta contínua), depois tenta os outros serviços de voz do aparelho;
+  sem nenhum, avisa "O reconhecimento de voz do celular não abriu · toque
+  para tentar de novo".
+- Android 13+: escuta contínua (sem bipe e sem buraco entre frases).
+- Reabre só no fim da sessão, com espera maior para rede e erro repetido.
+- Na mistura com a leitura, tira as palavras que a voz está lendo e
+  procura o comando no que sobra ("repetir", "pausa", "letra D",
+  "opção B"). Letra solta na mistura não vale (pode ser o artigo "a").
+- A linha do microfone mostra **"Ouvi “…”"** quando a frase não virou
+  comando: dá para saber que o microfone funciona e o que o celular
+  entendeu.
+- Testado no site com reconhecedor falso: "repetir" por cima da leitura
+  volta ao começo; eco puro não aparece; "Ouvi “oi tudo bem”"; "letra B"
+  marca; reconhecedor travado avisa em 5 s e tenta de novo ao tocar.
+  Falta o teste no celular de verdade (APK).
+
+# Proposta: tela de questões menos poluída (só proposta, precisa de mockup)
+
+Hoje, com a voz ligada, a tela mostra ao mesmo tempo: 6 itens na barra de
+cima (fechar, título cortado, quadro, Aa, fone, tempo), uma tesoura em
+cada alternativa, o player com 4 controles e a linha do microfone, e a
+barra de baixo.
+
+1. **Uma tesoura só.** Sai a tesoura de cada alternativa; cortar vira
+   segurar a alternativa (ou um botão tesoura que liga o modo cortar).
+2. **Barra de cima com 3 coisas:** fechar, "1/10" e o fone. Quadro, Aa e
+   tempo vão para um botão "⋯" (o tempo fica à vista só no simulado).
+3. **Player de uma linha:** tocar/pausar, o que está lendo e a
+   velocidade; o microfone vira um ponto no próprio player (verde =
+   ouvindo) e a frase de ajuda aparece só nos primeiros usos ou quando
+   ouviu algo que não entendeu.
+4. **Resolução fechada até conferir**, como hoje, mas sem repetir o
+   enunciado.

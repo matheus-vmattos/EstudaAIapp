@@ -79,4 +79,68 @@ describe('normalizarFala', () => {
   it('sem acento, pontuação e caixa', () => {
     expect(normalizarFala('  Próxima, por favor! ')).toBe('proxima por favor')
   })
+
+  describe('falando por cima da voz do app', () => {
+    const lendo = 'A taxa Selic é definida pelo Copom a cada reunião. Letra B. O Banco Central'
+    const c = { letras: LETRAS, lendoAgora: lendo, letrasLidas: ['B'] }
+
+    it('acha o comando no meio do eco', () => {
+      expect(entenderComando(['a taxa selic é definida pelo copom repetir'], c)).toEqual({
+        tipo: 'repetir'
+      })
+      expect(entenderComando(['definida pelo copom a cada reunião pausa'], c)).toEqual({
+        tipo: 'pausar'
+      })
+    })
+
+    it('letra só com "letra X" ou "opção X", e não a que a voz leu', () => {
+      expect(entenderComando(['selic é definida pelo copom letra d'], c)).toEqual({
+        tipo: 'letra',
+        letra: 'D'
+      })
+      expect(entenderComando(['selic é definida pelo copom letra b'], c)).toBeNull()
+      expect(entenderComando(['selic é definida pelo copom opção b'], c)).toEqual({
+        tipo: 'letra',
+        letra: 'B'
+      })
+      // letra solta na mistura pode ser o artigo
+      expect(entenderComando(['a taxa selic é definida pelo copom d'], c)).toBeNull()
+    })
+
+    it('comando de duas palavras com palavra que a voz lê', () => {
+      const j = { letras: LETRAS, lendoAgora: 'A taxa de juros é definida pelo Copom.' }
+      expect(entenderComando(['a taxa de juros é definida pelo copom de novo'], j)).toEqual({
+        tipo: 'repetir'
+      })
+      expect(entenderComando(['a taxa de juros é definida pelo copom volta a ler'], j)).toEqual({
+        tipo: 'continuar'
+      })
+    })
+
+    it('duas letras possíveis na mistura: pergunta', () => {
+      const j = { letras: LETRAS, lendoAgora: 'A taxa de juros é definida pelo Copom.' }
+      expect(
+        entenderComando(
+          [
+            'a taxa de juros é definida pelo copom letra c',
+            'a taxa de juros é definida pelo copom letra d'
+          ],
+          j
+        )
+      ).toEqual({
+        tipo: 'duvida',
+        letras: ['C', 'D'],
+        ouvido: 'a taxa de juros e definida pelo copom letra c'
+      })
+    })
+
+    it('eco puro, ou com muita sobra, não vira nada', () => {
+      expect(entenderComando(['a taxa selic é definida pelo copom a cada reunião'], c)).toBeNull()
+      expect(entenderComando(['a taxa selic é definida vou descer no próximo ponto'], c)).toBeNull()
+    })
+
+    it('sem a voz lendo, frase longa continua sendo conversa', () => {
+      expect(entenderComando(['acho que vou repetir o prato hoje'], ctx)).toBeNull()
+    })
+  })
 })
