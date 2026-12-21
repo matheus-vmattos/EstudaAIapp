@@ -286,6 +286,9 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       }, VIGIA_MS)
     }
 
+    // o pedido de permissão ainda aberto (a pessoa pode demorar a aprovar)
+    let respondeu = false
+    let esperandoPermissao = false
     /** o reconhecedor deu sinal de vida: está ouvindo */
     const vivo = (de: string): void => {
       if (!vale || abriu) return
@@ -316,6 +319,13 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
             return
           case 'not-allowed':
           case 'service-not-allowed':
+            // começou antes da resposta: espera a pessoa aprovar
+            if (!respondeu) {
+              esperandoPermissao = true
+              if (vigia) clearTimeout(vigia)
+              vigia = null
+              return
+            }
             return desistir('sem-permissao')
           // silêncio ou nada entendido: normal, reabre logo
           case 'no-speech':
@@ -342,7 +352,7 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
         rodando = false
         if (vigia) clearTimeout(vigia)
         vigia = null
-        if (!vale) return
+        if (!vale || esperandoPermissao) return
         if (espera) clearTimeout(espera)
         espera = setTimeout(comecar, atraso)
         atraso = 150
@@ -352,7 +362,6 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
     // a permissão pode não responder (pedido preso no sistema): em 3 s começa
     // mesmo assim; sem permissão, o próprio start avisa 'not-allowed'
     anotarEscuta('pedindo o microfone')
-    let respondeu = false
     const semResposta = setTimeout(() => {
       if (respondeu || !vale) return
       anotarEscuta('permissão sem resposta em 3 s: começa assim mesmo')
@@ -360,6 +369,7 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
     }, 3000)
     void pedirMicrofone().then((ok) => {
       respondeu = true
+      esperandoPermissao = false
       clearTimeout(semResposta)
       anotarEscuta(`permissão: ${ok ? 'sim' : 'não'}`)
       if (!vale) return
@@ -415,8 +425,10 @@ export function tocarNaEscuta(e: Escuta, ligado: boolean): void {
     )
   }
   if (Platform.OS === 'web') {
-    window.alert(`O microfone não abriu.\n\n${registroDaEscuta()}`)
-    return e.tentarDeNovo()
+    const tentar = window.confirm(
+      `O microfone não abriu.\n\nOK: tentar de novo · Cancelar: desligar o responder falando\n\n${registroDaEscuta()}`
+    )
+    return tentar ? e.tentarDeNovo() : mudarResponderFalando(false)
   }
   Alert.alert(
     'O microfone não abriu',
