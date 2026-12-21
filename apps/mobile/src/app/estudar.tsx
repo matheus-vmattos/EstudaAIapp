@@ -19,8 +19,9 @@ import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
 import {
-  mudarResponderFalando,
+  anotarEscuta,
   textoDaEscuta,
+  tocarNaEscuta,
   useEscuta,
   usePreferenciasDeVoz
 } from '../dados/escuta'
@@ -221,6 +222,13 @@ function Sessao(): React.JSX.Element {
     const s = AppState.addEventListener('change', (e) => setAtivo(e === 'active'))
     return () => s.remove()
   }, [])
+  // no registro do microfone: por que a escuta está ligada ou não
+  useEffect(() => {
+    if (voz.responderFalando)
+      anotarEscuta(
+        `tela: fone ${ouvindo ? 'sim' : 'não'} · app ${ativo ? 'aberto' : 'fundo'} · mapa ${mapa ? 'sim' : 'não'} · denúncia ${denunciando ? 'sim' : 'não'}`
+      )
+  }, [ouvindo, voz.responderFalando, ativo, mapa, denunciando])
   const escuta = useEscuta(
     ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
     (frases) => {
@@ -967,11 +975,7 @@ function Sessao(): React.JSX.Element {
                   accessibilityRole="switch"
                   accessibilityState={{ checked: voz.responderFalando }}
                   accessibilityLabel="Responder falando"
-                  onPress={() =>
-                    escuta.estado === 'falhou'
-                      ? escuta.tentarDeNovo()
-                      : mudarResponderFalando(!voz.responderFalando)
-                  }
+                  onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
                   style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                 >
                   <View
