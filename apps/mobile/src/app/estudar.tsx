@@ -63,6 +63,8 @@ type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: 
 /** quanto tempo o que a voz leu ainda conta como eco: o reconhecedor
  *  entrega o texto com atraso */
 const ECO_MS = 4000
+/** a letra anunciada ("Bê.") volta pelo microfone logo: só nesse tempo é eco */
+const LETRA_ECO_MS = 2000
 /** parciais e a final de uma mesma fala chegam dentro deste tempo */
 const MESMA_FALA_MS = 3000
 /** na mesma fala (sem final no meio), o mesmo comando não se repete por este tempo */
@@ -235,7 +237,7 @@ function Sessao(): React.JSX.Element {
   }, [lida, primeiraAlternativa])
 
   // o que a voz leu nos últimos segundos (para não ouvir a si mesma). A
-  // letra é anunciada no começo da alternativa ("Letra B."): o eco dela vale
+  // letra é anunciada no começo da alternativa ("Bê."): o eco dela vale
   // a partir de quando começou, não até o fim do texto da alternativa.
   const recentes = useRef<{ texto: string; letra: string | null; ate: number; letraAte: number }[]>(
     []
@@ -246,10 +248,14 @@ function Sessao(): React.JSX.Element {
     if (leitor.falando) {
       const k = leitor.atual - primeiraAlternativa
       recentes.current.push({
-        texto: falas[leitor.atual] ?? '',
+        // como a voz diz: "Alternativa B. texto" sai "Bê. texto"
+        texto: (falas[leitor.atual] ?? '').replace(
+          /^Alternativa ([A-E])\.\s*/,
+          (_, l: string) => `${letraFalada(l)}. `
+        ),
         letra: lendo === 'questao' && k >= 0 ? (q.alternativas[k]?.letra ?? null) : null,
         ate: Infinity,
-        letraAte: agora + ECO_MS
+        letraAte: agora + LETRA_ECO_MS
       })
     }
     recentes.current = recentes.current.filter((r) => r.ate > agora - ECO_MS)
@@ -428,7 +434,7 @@ function Sessao(): React.JSX.Element {
       if (minha !== vezDoAvanco.current) return
       avancarEm.current = setTimeout(() => {
         avancarEm.current = null
-        irAgora.current(k + 1)
+        irPelaVoz.current(k + 1)
       }, ANTES_DE_AVANCAR_MS)
     })
     jaDeuDica.current = true
@@ -529,7 +535,7 @@ function Sessao(): React.JSX.Element {
         return
       case 'proxima':
         cancelarConferir()
-        ir(i + 1)
+        irPelaVoz.current(i + 1)
         return
       case 'pausar':
         cancelarConferir()
@@ -641,8 +647,21 @@ function Sessao(): React.JSX.Element {
     setI(k)
   }
   // o avanço sozinho (depois do resultado) usa o ir de quando acontece
-  const irAgora = useRef(ir)
-  irAgora.current = ir
+  // pela voz, passar da última não abre o mapa (ele desliga o microfone e
+  // quem não olha a tela fica sem saída): a voz diz o que fazer
+  const irPelaVoz = useRef(ir)
+  irPelaVoz.current = (k: number): void => {
+    if (k < questoes.length) return ir(k)
+    const texto = emProva
+      ? 'Acabou. Diga “terminar” para entregar.'
+      : 'Acabou. Diga “terminar” para ver o resultado.'
+    leitor.avisar(texto)
+    // a própria voz diz "terminar" logo no começo: ouvido de volta nesse
+    // tempo, é eco; depois dela, é a pessoa
+    recentes.current.push({ texto, letra: null, ate: Date.now() + 2500, letraAte: 0 })
+    // fica à vista (o "info" some em 2,5 s)
+    setAvisoDeVoz({ texto: 'Fim das questões · diga “terminar”', tipo: 'marcou' })
+  }
   // a tela mudou embaixo do dedo (questão nova, Conferir virou Mapa, o mapa
   // abriu): conta de quando já está desenhada, não de quando tocou
   useEffect(() => {
@@ -1413,7 +1432,7 @@ function textoDoMicrofone(
   if (!ligado) return 'Responder falando · toque para ligar'
   if (confirmando) return textoDaEscuta(escuta, 'diga “desfazer” ou “conferir”')
   if (conferida) return textoDaEscuta(escuta, '“explicar”, “repetir” ou “próxima”')
-  return textoDaEscuta(escuta, 'diga “repetir”, a letra ou “pausar”')
+  return textoDaEscuta(escuta, 'diga “letra B”, “repetir” ou “pausar”')
 }
 
 function BotaoDoAviso({

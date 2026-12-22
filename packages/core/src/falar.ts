@@ -523,7 +523,7 @@ export function falasCurtasDaResolucao(
   dica = false
 ): string[] {
   const falas = [veredito(q, marcada), primeiraFrase(paraFala(q.resolucao))]
-  if (dica) falas.push('Diga “explicar” para ouvir tudo, ou espere a próxima.')
+  if (dica) falas.push('Para ouvir tudo, diga “explicar”.')
   return falas.filter((f) => f.trim())
 }
 
