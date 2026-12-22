@@ -81,7 +81,8 @@ function letraDe(frase: string): { letra: string; explicita: boolean } | null {
   const ex = /\b(letra|alternativa|opcao|resposta)\s+([a-z]{1,2})\b/.exec(frase)
   if (ex) {
     const l = NOME_DA_LETRA[ex[2]]
-    return l ? { letra: l, explicita: ex[1] === 'opcao' || ex[1] === 'resposta' } : null
+    // a voz do app diz só "Bê.": "letra B" (ou "opção B") é sempre a pessoa
+    return l ? { letra: l, explicita: true } : null
   }
   const so = NOME_DA_LETRA[frase]
   return so ? { letra: so, explicita: false } : null
@@ -98,22 +99,22 @@ export function entenderComando(
   // eco: o que a voz do app está dizendo agora
   const lendo = ctx.lendoAgora ? ` ${normalizarFala(ctx.lendoAgora)} ` : ''
   if (primeira.split(' ').length > MAX_PALAVRAS) return comandoNaMistura(frases, lendo, ctx)
-  if (lendo && lendo.includes(` ${primeira} `)) return null
+  // a letra sozinha só é eco logo depois de a voz anunciá-la (letrasLidas);
+  // o resto da leitura não conta ("de", "e" no meio do texto)
+  if (lendo && !NOME_DA_LETRA[primeira] && lendo.includes(` ${primeira} `)) return null
 
   const letra = letraDe(primeira)
   if (letra) {
     if (!ctx.letras.includes(letra.letra)) return null
-    // a letra que a voz acabou de anunciar ("Letra D.") é a própria voz;
-    // "opção D" a voz não diz, então vale
+    // a letra que a voz acabou de anunciar ("Dê.") é a própria voz;
+    // "letra D" ou "opção D" a voz não diz, então vale
     if (!letra.explicita && ctx.letrasLidas?.includes(letra.letra)) return null
-    if (!letra.explicita) {
-      // as outras transcrições apontam outra letra: pergunta
-      const outra = frases
-        .slice(1)
-        .map((f) => letraDe(f)?.letra)
-        .find((l) => l && l !== letra.letra && ctx.letras.includes(l))
-      if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: primeira }
-    }
+    // as outras transcrições apontam outra letra: pergunta
+    const outra = frases
+      .slice(1)
+      .map((f) => letraDe(f)?.letra)
+      .find((l) => l && l !== letra.letra && ctx.letras.includes(l))
+    if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: primeira }
     return { tipo: 'letra', letra: letra.letra }
   }
   for (const [tipo, re] of PALAVRAS) if (re.test(primeira)) return { tipo }
@@ -141,14 +142,12 @@ function comandoNaMistura(
   if (!sobra || sobra.split(' ').length > MAX_NA_MISTURA) return null
   const letra = letraNaMistura(frase, lendo, ctx)
   if (letra) {
-    if (!letra.explicita) {
-      // as outras transcrições apontam outra letra: pergunta
-      const outra = frases
-        .slice(1)
-        .map((f) => letraNaMistura(f, lendo, ctx)?.letra)
-        .find((l) => l && l !== letra.letra)
-      if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: frase }
-    }
+    // as outras transcrições apontam outra letra: pergunta
+    const outra = frases
+      .slice(1)
+      .map((f) => letraNaMistura(f, lendo, ctx)?.letra)
+      .find((l) => l && l !== letra.letra)
+    if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: frase }
     return { tipo: 'letra', letra: letra.letra }
   }
   // o comando inteiro ("de novo", "volta a ler") vale se não é a voz lendo,
@@ -170,7 +169,7 @@ function letraNaMistura(
     if (lendo.includes(` ${m[0]} `)) continue
     const l = NOME_DA_LETRA[m[2]]
     if (!l || !ctx.letras.includes(l)) continue
-    const explicita = m[1] === 'opcao' || m[1] === 'resposta'
+    const explicita = true
     if (!explicita && ctx.letrasLidas?.includes(l)) continue
     return { letra: l, explicita }
   }

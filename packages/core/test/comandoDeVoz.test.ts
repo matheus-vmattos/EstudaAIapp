@@ -53,10 +53,10 @@ describe('entenderComando', () => {
       tipo: 'letra',
       letra: 'D'
     })
-    // "letra B" a voz diz ("Letra B."): logo depois de anunciar a B, é eco
-    expect(
-      entenderComando(['letra b'], { ...ctx, letrasLidas: ['B'], lendoAgora: lendo })
-    ).toBeNull()
+    // a voz diz só "Bê.": "letra B" é a pessoa, mesmo com a B sendo lida
+    expect(entenderComando(['letra b'], { ...ctx, letrasLidas: ['B'], lendoAgora: lendo })).toEqual(
+      { tipo: 'letra', letra: 'B' }
+    )
     expect(entenderComando(['letra b'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
     // "opção B" a voz não diz: vale mesmo com a B sendo lida
     expect(entenderComando(['opção b'], { ...ctx, letrasLidas: ['B'], lendoAgora: lendo })).toEqual(
@@ -70,8 +70,13 @@ describe('entenderComando', () => {
       letras: ['B', 'D'],
       ouvido: 'be'
     })
-    // explícita não tem dúvida
-    expect(entenderComando(['opção b', 'opção d'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
+    // dita com "opção"/"letra" também: o celular ficou em dúvida, pergunta
+    expect(entenderComando(['opção b', 'opção d'], ctx)).toEqual({
+      tipo: 'duvida',
+      letras: ['B', 'D'],
+      ouvido: 'opcao b'
+    })
+    expect(entenderComando(['letra b'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
   })
 })
 

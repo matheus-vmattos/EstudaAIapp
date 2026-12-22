@@ -1,4 +1,9 @@
-import { comandoNoParcial, entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
+import {
+  comandoNoParcial,
+  entenderComando,
+  normalizarFala,
+  type ComandoDeVoz
+} from '@estudaai/core/comandoDeVoz'
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
 import {
   falasCurtasDaResolucao,
@@ -26,6 +31,7 @@ import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
 import {
   anotarEscuta,
+  enviarRegistroDaEscuta,
   textoDaEscuta,
   tocarNaEscuta,
   useEscuta,
@@ -57,6 +63,12 @@ type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: 
 /** quanto tempo o que a voz leu ainda conta como eco: o reconhecedor
  *  entrega o texto com atraso */
 const ECO_MS = 4000
+/** a letra anunciada ("Bê.") volta pelo microfone logo: só nesse tempo é eco */
+const LETRA_ECO_MS = 2000
+/** parciais e a final de uma mesma fala chegam dentro deste tempo */
+const MESMA_FALA_MS = 3000
+/** na mesma fala (sem final no meio), o mesmo comando não se repete por este tempo */
+const NA_MESMA_FALA_MS = 8000
 /** respondeu falando: confere sozinho depois de dizer a letra */
 const CONFERIR_SOZINHO_MS = 1000
 /** e, lido o resultado, a próxima questão vem depois deste silêncio */
@@ -115,6 +127,14 @@ function Sessao(): React.JSX.Element {
   const conferirEm = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** respondeu falando: depois do resultado, vai sozinho para a próxima */
   const avancarEm = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** o último comando feito num parcial (para a final dele não repetir) */
+  const jaFeito = useRef<{
+    chave: string
+    ate: number
+    fala: number
+    em: number
+    texto: string
+  } | null>(null)
   /** a resolução lida é a curta (respondeu falando) até pedir "explicar" */
   const [resolucaoCurta, setResolucaoCurta] = useState(false)
   /** a dica do "explicar" sai só na primeira resolução curta da sessão */
@@ -217,7 +237,7 @@ function Sessao(): React.JSX.Element {
   }, [lida, primeiraAlternativa])
 
   // o que a voz leu nos últimos segundos (para não ouvir a si mesma). A
-  // letra é anunciada no começo da alternativa ("Letra B."): o eco dela vale
+  // letra é anunciada no começo da alternativa ("Bê."): o eco dela vale
   // a partir de quando começou, não até o fim do texto da alternativa.
   const recentes = useRef<{ texto: string; letra: string | null; ate: number; letraAte: number }[]>(
     []
@@ -228,10 +248,14 @@ function Sessao(): React.JSX.Element {
     if (leitor.falando) {
       const k = leitor.atual - primeiraAlternativa
       recentes.current.push({
-        texto: falas[leitor.atual] ?? '',
+        // como a voz diz: "Alternativa B. texto" sai "Bê. texto"
+        texto: (falas[leitor.atual] ?? '').replace(
+          /^Alternativa ([A-E])\.\s*/,
+          (_, l: string) => `${letraFalada(l)}. `
+        ),
         letra: lendo === 'questao' && k >= 0 ? (q.alternativas[k]?.letra ?? null) : null,
         ate: Infinity,
-        letraAte: agora + ECO_MS
+        letraAte: agora + LETRA_ECO_MS
       })
     }
     recentes.current = recentes.current.filter((r) => r.ate > agora - ECO_MS)
@@ -263,7 +287,7 @@ function Sessao(): React.JSX.Element {
   }, [ouvindo, voz.responderFalando, ativo, mapa, denunciando])
   const escuta = useEscuta(
     ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
-    (frases, parcial) => {
+    (frases, parcial, fala) => {
       const agora = Date.now()
       const rec = recentes.current.filter((r) => r.ate > agora - ECO_MS)
       const ctx = {
@@ -274,21 +298,36 @@ function Sessao(): React.JSX.Element {
           .map((r) => r.letra)
           .filter((l): l is string => !!l)
       }
-      if (parcial) {
-        // ainda falando: age já no comando claro; a letra solta espera um instante
-        const p = comandoNoParcial(frases, ctx)
-        if (!p) return 'nada'
-        if (p.esperar) return 'esperar'
-        executarComando(p.comando)
-        return 'comando'
-      }
-      const cmd = entenderComando(frases, ctx)
-      if (cmd) {
-        executarComando(cmd)
-        return 'comando'
-      }
+      // ainda falando: age já no comando claro; a letra solta ("bê", "de")
+      // espera a frase final (pode ser o começo de "de novo")
+      const p = parcial ? comandoNoParcial(frases, ctx) : null
+      const cmd = parcial ? (p && !p.esperar ? p.comando : null) : entenderComando(frases, ctx)
       // a voz do app lendo (ou acabou de ler): é eco, não mostra
-      return rec.length > 0 ? 'eco' : 'nada'
+      if (!cmd) return parcial ? 'nada' : rec.length > 0 ? 'eco' : 'nada'
+      // o mesmo comando logo depois é a mesma fala (outro parcial dela ou a
+      // final): não faz de novo. A final fecha a fala; o próximo vale.
+      const chave = cmd.tipo === 'letra' ? `letra ${cmd.letra}` : cmd.tipo
+      // A final pode chegar atrasada: se é a mesma fala (nenhuma final no
+      // meio) e começa pelo que o parcial já fez, também não repete
+      const feito = jaFeito.current
+      const texto = normalizarFala(frases[0])
+      const repetido =
+        !!feito &&
+        feito.chave === chave &&
+        (feito.ate > agora ||
+          (!parcial &&
+            feito.fala === fala &&
+            agora - feito.em < NA_MESMA_FALA_MS &&
+            texto.startsWith(feito.texto)))
+      if (repetido) {
+        jaFeito.current = parcial ? { ...feito, ate: agora + MESMA_FALA_MS } : null
+        return 'comando'
+      }
+      jaFeito.current = parcial
+        ? { chave, ate: agora + MESMA_FALA_MS, fala, em: agora, texto }
+        : null
+      executarComando(cmd)
+      return 'comando'
     }
   )
   /** cada resultado curto ganha uma vez; cancelar troca a vez e o fim da
@@ -395,7 +434,7 @@ function Sessao(): React.JSX.Element {
       if (minha !== vezDoAvanco.current) return
       avancarEm.current = setTimeout(() => {
         avancarEm.current = null
-        irAgora.current(k + 1)
+        irPelaVoz.current(k + 1)
       }, ANTES_DE_AVANCAR_MS)
     })
     jaDeuDica.current = true
@@ -496,7 +535,7 @@ function Sessao(): React.JSX.Element {
         return
       case 'proxima':
         cancelarConferir()
-        ir(i + 1)
+        irPelaVoz.current(i + 1)
         return
       case 'pausar':
         cancelarConferir()
@@ -608,8 +647,21 @@ function Sessao(): React.JSX.Element {
     setI(k)
   }
   // o avanço sozinho (depois do resultado) usa o ir de quando acontece
-  const irAgora = useRef(ir)
-  irAgora.current = ir
+  // pela voz, passar da última não abre o mapa (ele desliga o microfone e
+  // quem não olha a tela fica sem saída): a voz diz o que fazer
+  const irPelaVoz = useRef(ir)
+  irPelaVoz.current = (k: number): void => {
+    if (k < questoes.length) return ir(k)
+    const texto = emProva
+      ? 'Acabou. Diga “terminar” para entregar.'
+      : 'Acabou. Diga “terminar” para ver o resultado.'
+    leitor.avisar(texto)
+    // a própria voz diz "terminar" logo no começo: ouvido de volta nesse
+    // tempo, é eco; depois dela, é a pessoa
+    recentes.current.push({ texto, letra: null, ate: Date.now() + 2500, letraAte: 0 })
+    // fica à vista (o "info" some em 2,5 s)
+    setAvisoDeVoz({ texto: 'Fim das questões · diga “terminar”', tipo: 'marcou' })
+  }
   // a tela mudou embaixo do dedo (questão nova, Conferir virou Mapa, o mapa
   // abriu): conta de quando já está desenhada, não de quando tocou
   useEffect(() => {
@@ -1046,6 +1098,8 @@ function Sessao(): React.JSX.Element {
                     accessibilityState={{ checked: voz.responderFalando }}
                     accessibilityLabel={`Responder falando · ${textoDoMicrofone(escuta, voz.responderFalando, !!conferirEm.current, conferida)}`}
                     onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
+                    // segurar: manda o registro do microfone (em qualquer estado)
+                    onLongPress={enviarRegistroDaEscuta}
                     style={estilos.microfone}
                   >
                     <Icone
@@ -1101,6 +1155,8 @@ function Sessao(): React.JSX.Element {
                     accessibilityRole="button"
                     accessibilityLabel="Microfone"
                     onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
+                    // segurar: manda o registro do microfone (em qualquer estado)
+                    onLongPress={enviarRegistroDaEscuta}
                     style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                   >
                     <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
@@ -1376,7 +1432,7 @@ function textoDoMicrofone(
   if (!ligado) return 'Responder falando · toque para ligar'
   if (confirmando) return textoDaEscuta(escuta, 'diga “desfazer” ou “conferir”')
   if (conferida) return textoDaEscuta(escuta, '“explicar”, “repetir” ou “próxima”')
-  return textoDaEscuta(escuta, 'diga “repetir”, a letra ou “pausar”')
+  return textoDaEscuta(escuta, 'diga “letra B”, “repetir” ou “pausar”')
 }
 
 function BotaoDoAviso({
