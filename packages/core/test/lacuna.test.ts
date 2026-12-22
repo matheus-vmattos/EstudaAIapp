@@ -6,6 +6,7 @@ import { HABILIDADES } from '../src/questoes'
 import { conferirChegada, lerChegada, pareceChegada, textoDoPedido } from '../src/gerarComIa'
 import {
   chaveDoEngano,
+  ANTES_DAS_ERRADAS,
   falasDoResultado,
   descricaoDaLacuna,
   enganosDoAssunto,
@@ -404,8 +405,27 @@ describe('Resultado em voz alta', () => {
       ],
       padrao: null
     } as unknown as Parameters<typeof falasDoResultado>[0])
-    expect(falas[0]).toBe('sete certas de dez.')
+    expect(falas[0]).toBe('Acertou sete de dez.')
     expect(falas.some((x) => x.startsWith('SFN') && x.includes('três de três'))).toBe(true)
     expect(falas[falas.length - 1]).toMatch(/repetir.*concluir/)
+  })
+  it('com as erradas: depois do placar, avisa e lê cada uma; os assuntos no fim', () => {
+    const r = {
+      certas: 1,
+      total: 2,
+      resumo: '',
+      assuntos: [{ nome: 'SFN', certas: 1, total: 2, erros: [] }],
+      padrao: null
+    } as unknown as Parameters<typeof falasDoResultado>[0]
+    const falas = falasDoResultado(r, ['Questão 2. X.', 'Você marcou letra Á.'])
+    expect(falas.slice(0, 4)).toEqual([
+      'Acertou um de dois.',
+      ANTES_DAS_ERRADAS,
+      'Questão 2. X.',
+      'Você marcou letra Á.'
+    ])
+    expect(falas[4]).toMatch(/^SFN/)
+    expect(falasDoResultado(r)).not.toContain(ANTES_DAS_ERRADAS)
+    expect(falasDoResultado({ ...r, certas: 0 })[0]).toBe('Nenhuma certa de dois.')
   })
 })

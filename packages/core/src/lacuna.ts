@@ -482,14 +482,22 @@ export function lerLacunaGuardada(t: string | null): LacunaGuardada | null {
   }
 }
 
-/** o Resultado em voz alta: o placar, o resumo, cada assunto e o padrão */
-export function falasDoResultado(r: ResultadoDaSessao): string[] {
-  const falas = [
-    `${r.certas} ${r.certas === 1 ? 'certa' : 'certas'} de ${r.total}.`,
-    r.resumo,
+export const ANTES_DAS_ERRADAS = 'Agora, as que você errou. Diga “próxima” para pular uma.'
+
+/** o Resultado em voz alta: o placar, o resumo, as erradas (já em fala,
+ *  de falasDasErradas), cada assunto e o padrão */
+export function falasDoResultado(r: ResultadoDaSessao, erradas: readonly string[] = []): string[] {
+  // "acertou" não tem gênero: "um certa", "dois certas" soavam errado
+  const placar = r.certas ? `Acertou ${r.certas} de ${r.total}.` : `Nenhuma certa de ${r.total}.`
+  const comeco = [placar, r.resumo]
+  const fim = [
     ...r.assuntos.map((a) => `${a.nome}: ${a.certas} de ${a.total}.`),
     ...(r.padrao ? [fraseDoPadrao(r.padrao)] : []),
     'Diga "repetir" para ouvir de novo, ou "concluir".'
   ]
-  return falas.filter(Boolean).map(paraFala)
+  return [
+    ...comeco.filter(Boolean).map(paraFala),
+    ...(erradas.length ? [ANTES_DAS_ERRADAS, ...erradas] : []),
+    ...fim.filter(Boolean).map(paraFala)
+  ]
 }

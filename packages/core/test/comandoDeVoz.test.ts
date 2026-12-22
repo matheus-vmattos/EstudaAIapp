@@ -4,6 +4,47 @@ import { comandoNoParcial, entenderComando, normalizarFala } from '../src/comand
 const LETRAS = ['A', 'B', 'C', 'D', 'E']
 const ctx = { letras: LETRAS }
 
+describe('certo ou errado', () => {
+  const ce = { letras: ['C', 'E'] }
+  it('"certo" e "errado" (e jeitos de dizer) marcam C e E', () => {
+    for (const f of ['certo', 'Certa', 'é certo', 'está errado', 'falso', 'verdadeiro'])
+      expect(entenderComando([f], ce)).toEqual({
+        tipo: 'letra',
+        letra: /err|fals/.test(f.toLowerCase()) ? 'E' : 'C'
+      })
+    // "cê" e "é" continuam valendo
+    expect(entenderComando(['é'], ce)).toEqual({ tipo: 'letra', letra: 'E' })
+  })
+  it('na múltipla escolha, "certo" não é a letra C', () => {
+    expect(entenderComando(['certo'], ctx)).toBeNull()
+  })
+  it('logo depois da voz perguntar "Certo ou errado?", o eco não marca', () => {
+    expect(entenderComando(['certo'], { ...ce, letrasLidas: ['C', 'E'] })).toBeNull()
+  })
+  it('por cima da leitura: a palavra que a voz não está dizendo vale', () => {
+    expect(
+      entenderComando(['o copom define a meta errado'], {
+        ...ce,
+        lendoAgora: 'O Copom define a meta da taxa Selic.'
+      })
+    ).toEqual({ tipo: 'letra', letra: 'E' })
+  })
+  it('respondeu colado na pergunta: "certo ou errado certo" é a pessoa', () => {
+    const logo = { ...ce, letrasLidas: ['C', 'E'] }
+    expect(entenderComando(['certo ou errado certo'], logo)).toEqual({ tipo: 'letra', letra: 'C' })
+    expect(entenderComando(['certo ou errado errado'], logo)).toEqual({ tipo: 'letra', letra: 'E' })
+    // só a pergunta: eco, mesmo com "certo" como outra transcrição
+    expect(entenderComando(['certo ou errado'], logo)).toBeNull()
+    expect(entenderComando(['certo ou errado', 'certo'], logo)).toBeNull()
+  })
+  it('no parcial, age na hora (não espera como a letra solta)', () => {
+    expect(comandoNoParcial(['certo'], ce)).toEqual({
+      comando: { tipo: 'letra', letra: 'C' },
+      esperar: false
+    })
+  })
+})
+
 describe('entenderComando', () => {
   it('repetir em várias formas', () => {
     for (const f of ['repetir', 'Repete', 'repita por favor', 'de novo', 'outra vez'])

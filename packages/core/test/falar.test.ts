@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   falasDaQuestao,
+  falasDasErradas,
+  alternativasFaladas,
   PAUSAS,
   ritmo,
   falasCurtasDaResolucao,
@@ -178,19 +180,65 @@ describe('falas da questão', () => {
   })
   it('resolução com o engano de quem errou', () => {
     expect(falasDaResolucao(q, 'A')).toEqual([
-      'Errou. Resposta certa: Bê.',
+      'Errou. Resposta certa: letra Bê. um e dois.',
       'A taxa de dois por cento é mensal.',
       'Você marcou Á. O item dois também está certo.',
       'Taxa mensal e anual.'
     ])
   })
   it('resolução começa pelo resultado', () => {
-    expect(falasDaResolucao(q, 'B')[0]).toBe('Certo!')
-    expect(falasDaResolucao(q, null)[0]).toBe('Resposta certa: Bê.')
+    expect(falasDaResolucao(q, 'B')[0]).toBe('Acertou!')
+    expect(falasDaResolucao(q, null)[0]).toBe('Resposta certa: letra Bê. um e dois.')
   })
   it('respondendo falando: resultado e a primeira frase; a dica só quando pedida', () => {
-    expect(falasCurtasDaResolucao(q, 'B')).toEqual(['Certo!', 'A taxa de dois por cento é mensal.'])
+    expect(falasCurtasDaResolucao(q, 'B')).toEqual([
+      'Acertou!',
+      'A taxa de dois por cento é mensal.'
+    ])
     expect(falasCurtasDaResolucao(q, 'A', true).at(-1)).toMatch(/explicar/)
+    // a dica não diz comandos que a pessoa usaria logo depois (viraria eco)
+    expect(falasCurtasDaResolucao(q, 'A', true).at(-1)).not.toMatch(/próxima|repetir/)
+  })
+
+  const ce = {
+    enunciado: 'O Copom define a meta da taxa Selic.',
+    alternativas: [
+      { letra: 'C', texto: 'Certo' },
+      { letra: 'E', texto: 'Errado' }
+    ],
+    gabarito: 'C',
+    resolucao: 'O Copom define a meta. Ela vale até a reunião seguinte.'
+  }
+  it('certo ou errado: pergunta uma vez, sem "Alternativa C. Certo."', () => {
+    expect(falasDaQuestao(ce)).toEqual(['O Copom define a meta da taxa Selic.', 'Certo ou errado?'])
+    expect(alternativasFaladas(ce)).toBe(0)
+    expect(alternativasFaladas(q)).toBe(2)
+  })
+  it('certo ou errado: o resultado diz se a afirmação está certa', () => {
+    expect(falasCurtasDaResolucao(ce, 'C')[0]).toBe('Acertou!')
+    expect(falasCurtasDaResolucao(ce, 'E')[0]).toBe('Errou. A afirmação está certa.')
+    expect(falasCurtasDaResolucao({ ...ce, gabarito: 'E' }, 'C')[0]).toBe(
+      'Errou. A afirmação está errada.'
+    )
+  })
+
+  it('no fim: só as erradas, com o que marcou, a certa e a explicação', () => {
+    const r = falasDasErradas([q, q, ce, ce], ['B', 'A', 'E', null])
+    expect(r.inicios).toEqual([0, 4])
+    expect(r.falas).toEqual([
+      'Questão 2. Sobre o texto, considere:',
+      'Você marcou letra Á. Resposta certa: letra Bê. um e dois.',
+      'A taxa de dois por cento é mensal.',
+      'O item dois também está certo.',
+      'Questão 3. O Copom define a meta da taxa Selic.',
+      'Você marcou errado. A afirmação está certa.',
+      'O Copom define a meta. Ela vale até a reunião seguinte.'
+    ])
+    // em branco só conta no simulado
+    expect(falasDasErradas([ce], [null], true).falas[1]).toBe(
+      'Ficou em branco. A afirmação está certa.'
+    )
+    expect(falasDasErradas([q], ['B']).falas).toEqual([])
   })
 })
 

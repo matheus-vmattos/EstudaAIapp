@@ -2,12 +2,14 @@ import { formatoDaBanca } from '@estudaai/core/bancoCompartilhado'
 import { textoDoPedido, type PedidoParaIa } from '@estudaai/core/gerarComIa'
 import { entenderComando } from '@estudaai/core/comandoDeVoz'
 import {
+  ANTES_DAS_ERRADAS,
   falasDoResultado,
   fraseDoPadrao,
   linhaDoErro,
   novoPedidoDaLacuna,
   resultadoDaSessao
 } from '@estudaai/core/lacuna'
+import { falasDasErradas } from '@estudaai/core/falar'
 import { Redirect, useFocusEffect, useRouter, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -55,8 +57,32 @@ function Placar(): React.JSX.Element {
   // acabou com o fone ligado: lê o Resultado; com "Responder falando",
   // ouve "repetir" e "concluir"
   const leitor = useLeitor()
+  const acabouHaPouco = useRef<{ texto: string; ate: number }[]>([])
+  const falaAnterior = useRef<string | null>(null)
   const voz = usePreferenciasDeVoz()
-  const falas = useMemo(() => falasDoResultado(r), [r])
+  // com o fone, depois do placar vêm as erradas, cada uma com a certa e a
+  // explicação ("próxima" pula para a seguinte)
+  const erradas = useMemo(
+    () => (fim.ouvir ? falasDasErradas(fim.questoes, fim.marcadas, fim.brancoConta) : null),
+    [fim]
+  )
+  const falas = useMemo(() => falasDoResultado(r, erradas?.falas), [r, erradas])
+  // a fala que acabou vale como eco por 3 s (o reconhecedor entrega atrasado)
+  useEffect(() => {
+    const agora = Date.now()
+    if (falaAnterior.current)
+      acabouHaPouco.current = [
+        ...acabouHaPouco.current.filter((r) => r.ate > agora),
+        { texto: falaAnterior.current, ate: agora + 3000 }
+      ]
+    falaAnterior.current = leitor.falando ? (falas[leitor.atual] ?? null) : null
+  }, [leitor.atual, leitor.falando, falas])
+  const pularErrada = (): void => {
+    if (!erradas?.falas.length) return
+    const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
+    const depois = erradas.inicios.map((k) => base + k).find((k) => k > leitor.atual)
+    leitor.falar(falas, depois ?? base + erradas.falas.length)
+  }
   const [porVoz, setPorVoz] = useState(!!fim.porVoz)
   const lerAgora = useRef(() => leitor.falar(falas))
   lerAgora.current = () => leitor.falar(falas)
@@ -82,11 +108,19 @@ function Placar(): React.JSX.Element {
     (frases, parcial) => {
       // aqui não tem letra: espera a frase final
       if (parcial) return 'nada'
-      const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
+      // o reconhecedor entrega com atraso: a fala que acabou há pouco ainda
+      // pode ser eco (por um tempo, não enquanto a seguinte durar)
+      const agora = Date.now()
+      const lendo = [
+        ...acabouHaPouco.current.filter((r) => r.ate > agora).map((r) => r.texto),
+        falas[leitor.atual] ?? ''
+      ].join(' ')
+      const cmd = entenderComando(frases, { letras: [], lendoAgora: lendo })
       if (!cmd) return leitor.falando ? 'eco' : 'nada'
       setPorVoz(false)
       if (cmd.tipo === 'repetir') leitor.falar(falas)
       else if (cmd.tipo === 'terminar') sair()
+      else if (cmd.tipo === 'proxima') pularErrada()
       else if (cmd.tipo === 'pausar') leitor.parar()
       else if (cmd.tipo === 'continuar') leitor.continuar()
       return 'comando'
