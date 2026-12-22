@@ -276,7 +276,7 @@ function Sessao(): React.JSX.Element {
       }
       if (parcial) {
         // ainda falando: age já no comando claro; a letra solta espera um instante
-        const p = comandoNoParcial(frases[0], ctx)
+        const p = comandoNoParcial(frases, ctx)
         if (!p) return 'nada'
         if (p.esperar) return 'esperar'
         executarComando(p.comando)
@@ -291,7 +291,11 @@ function Sessao(): React.JSX.Element {
       return rec.length > 0 ? 'eco' : 'nada'
     }
   )
+  /** cada resultado curto ganha uma vez; cancelar troca a vez e o fim da
+   *  leitura dele não avança mais */
+  const vezDoAvanco = useRef(0)
   const cancelarConferir = (): void => {
+    vezDoAvanco.current++
     if (conferirEm.current) clearTimeout(conferirEm.current)
     if (avancarEm.current) clearTimeout(avancarEm.current)
     conferirEm.current = avancarEm.current = null
@@ -310,6 +314,11 @@ function Sessao(): React.JSX.Element {
     setComDica(false)
   }, [i])
   useEffect(() => cancelarConferir, [])
+  // mapa, menu, quadro ou denúncia abertos: nada confere nem avança sozinho
+  useEffect(() => {
+    if (mapa || menu || quadroAberto || denunciando) cancelarConferir()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapa, menu, quadroAberto, denunciando])
 
   useEffect(() => {
     if (parado) return
@@ -381,7 +390,9 @@ function Sessao(): React.JSX.Element {
     const dica = !jaDeuDica.current
     setComDica(dica)
     const k = i
+    const minha = ++vezDoAvanco.current
     leitor.falar(falasCurtasDaResolucao(q, marcada, dica), 0, () => {
+      if (minha !== vezDoAvanco.current) return
       avancarEm.current = setTimeout(() => {
         avancarEm.current = null
         irAgora.current(k + 1)
@@ -429,8 +440,15 @@ function Sessao(): React.JSX.Element {
         if (conferirEm.current && marcada === cmd.letra) return
         cancelarConferir()
         marcar(cmd.letra)
-        // diz a letra que entendeu: quem não olha a tela sabe na hora
+        // diz a letra que entendeu: quem não olha a tela sabe na hora. O
+        // "Bê." do app entra no eco: ouvido de volta, não marca de novo
         leitor.avisar(`${letraFalada(cmd.letra)}.`)
+        recentes.current.push({
+          texto: `${letraFalada(cmd.letra)}.`,
+          letra: cmd.letra,
+          ate: Date.now() + 1000,
+          letraAte: Date.now() + ECO_MS
+        })
         if (emProva) {
           setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · marcada`, tipo: 'info' })
         } else if (voz.conferirSozinho) {

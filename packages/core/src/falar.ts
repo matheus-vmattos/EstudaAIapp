@@ -499,10 +499,10 @@ export function falasDaQuestao(q: Questao): string[] {
 export const LETRA_FALADA: Record<string, string> = { A: 'Á', B: 'Bê', C: 'Cê', D: 'Dê', E: 'É' }
 export const letraFalada = (l: string): string => LETRA_FALADA[l] ?? l
 
-/** primeiro o resultado: "Certo!" ou "Errou. A certa é Cê." */
+/** primeiro o resultado: "Certo!" ou "Errou. Resposta certa: Cê." */
 export function veredito(q: Questao, marcada?: string | null): string {
   if (marcada && marcada === q.gabarito) return 'Certo!'
-  const certa = `A certa é ${letraFalada(q.gabarito)}.`
+  const certa = `Resposta certa: ${letraFalada(q.gabarito)}.`
   return marcada ? `Errou. ${certa}` : certa
 }
 

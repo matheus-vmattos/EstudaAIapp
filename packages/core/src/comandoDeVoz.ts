@@ -185,12 +185,13 @@ const MAX_NO_PARCIAL = 2
  *  ("de", "a", "e") pode ser o começo de outra coisa ("de novo",
  *  "alternativa"): só vale se o parcial não mudar por um instante. */
 export function comandoNoParcial(
-  transcricao: string,
+  transcricoes: readonly string[],
   ctx: ContextoDaVoz
 ): { comando: ComandoDeVoz; esperar: boolean } | null {
-  const frase = normalizarFala(transcricao)
+  const frase = normalizarFala(transcricoes[0] ?? '')
   if (!frase || frase.split(' ').length > MAX_NO_PARCIAL) return null
-  const comando = entenderComando([transcricao], ctx)
+  // com as alternativas: "letra b" ou "letra d" vira dúvida, não marca
+  const comando = entenderComando(transcricoes, ctx)
   if (!comando) return null
   return { comando, esperar: Object.prototype.hasOwnProperty.call(NOME_DA_LETRA, frase) }
 }

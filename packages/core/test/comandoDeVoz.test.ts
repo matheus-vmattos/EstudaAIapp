@@ -154,34 +154,41 @@ describe('explicar', () => {
 
 describe('comandoNoParcial (agir antes do fim da frase)', () => {
   it('comando inteiro age já', () => {
-    expect(comandoNoParcial('repetir', ctx)).toEqual({
+    expect(comandoNoParcial(['repetir'], ctx)).toEqual({
       comando: { tipo: 'repetir' },
       esperar: false
     })
-    expect(comandoNoParcial('próxima', ctx)).toEqual({
+    expect(comandoNoParcial(['próxima'], ctx)).toEqual({
       comando: { tipo: 'proxima' },
       esperar: false
     })
-    expect(comandoNoParcial('letra D', ctx)).toEqual({
+    expect(comandoNoParcial(['letra D'], ctx)).toEqual({
       comando: { tipo: 'letra', letra: 'D' },
       esperar: false
     })
   })
   it('letra solta espera: pode ser o começo de outra coisa', () => {
-    expect(comandoNoParcial('de', ctx)).toEqual({
+    expect(comandoNoParcial(['de'], ctx)).toEqual({
       comando: { tipo: 'letra', letra: 'D' },
       esperar: true
     })
-    expect(comandoNoParcial('B', ctx)?.esperar).toBe(true)
+    expect(comandoNoParcial(['B'], ctx)?.esperar).toBe(true)
   })
   it('"de novo" no parcial seguinte é repetir, não D', () => {
-    expect(comandoNoParcial('de novo', ctx)?.comando).toEqual({ tipo: 'repetir' })
+    expect(comandoNoParcial(['de novo'], ctx)?.comando).toEqual({ tipo: 'repetir' })
+  })
+  it('alternativas que discordam viram dúvida, não marcam', () => {
+    expect(comandoNoParcial(['letra b', 'letra d'], ctx)?.comando).toEqual({
+      tipo: 'duvida',
+      letras: ['B', 'D'],
+      ouvido: 'letra b'
+    })
   })
   it('frase longa espera a frase final', () => {
-    expect(comandoNoParcial('volta a ler', ctx)).toBeNull()
-    expect(comandoNoParcial('a taxa selic é', ctx)).toBeNull()
+    expect(comandoNoParcial(['volta a ler'], ctx)).toBeNull()
+    expect(comandoNoParcial(['a taxa selic é'], ctx)).toBeNull()
   })
   it('o eco da letra que a voz acabou de ler não age', () => {
-    expect(comandoNoParcial('bê', { letras: LETRAS, letrasLidas: ['B'] })).toBeNull()
+    expect(comandoNoParcial(['bê'], { letras: LETRAS, letrasLidas: ['B'] })).toBeNull()
   })
 })

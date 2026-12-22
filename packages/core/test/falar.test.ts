@@ -178,7 +178,7 @@ describe('falas da questão', () => {
   })
   it('resolução com o engano de quem errou', () => {
     expect(falasDaResolucao(q, 'A')).toEqual([
-      'Errou. A certa é Bê.',
+      'Errou. Resposta certa: Bê.',
       'A taxa de dois por cento é mensal.',
       'Você marcou Á. O item dois também está certo.',
       'Taxa mensal e anual.'
@@ -186,7 +186,7 @@ describe('falas da questão', () => {
   })
   it('resolução começa pelo resultado', () => {
     expect(falasDaResolucao(q, 'B')[0]).toBe('Certo!')
-    expect(falasDaResolucao(q, null)[0]).toBe('A certa é Bê.')
+    expect(falasDaResolucao(q, null)[0]).toBe('Resposta certa: Bê.')
   })
   it('respondendo falando: resultado e a primeira frase; a dica só quando pedida', () => {
     expect(falasCurtasDaResolucao(q, 'B')).toEqual(['Certo!', 'A taxa de dois por cento é mensal.'])
@@ -242,7 +242,9 @@ describe('ritmo da leitura', () => {
     expect(ritmo([])).toEqual([])
   })
   it('a resolução não vira letra solta', () => {
-    expect(ritmo(['Errou. A certa é Bê.', 'Porque sim.']).map((t) => t.length)).toEqual([1, 1])
+    expect(ritmo(['Errou. Resposta certa: Bê.', 'Porque sim.']).map((t) => t.length)).toEqual([
+      1, 1
+    ])
   })
 })
 
