@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entenderComando, normalizarFala } from '../src/comandoDeVoz'
+import { comandoNoParcial, entenderComando, normalizarFala } from '../src/comandoDeVoz'
 
 const LETRAS = ['A', 'B', 'C', 'D', 'E']
 const ctx = { letras: LETRAS }
@@ -142,5 +142,46 @@ describe('normalizarFala', () => {
     it('sem a voz lendo, frase longa continua sendo conversa', () => {
       expect(entenderComando(['acho que vou repetir o prato hoje'], ctx)).toBeNull()
     })
+  })
+})
+
+describe('explicar', () => {
+  it('pede a explicação completa', () => {
+    for (const f of ['explicar', 'explica', 'Explique'])
+      expect(entenderComando([f], ctx)).toEqual({ tipo: 'explicar' })
+  })
+})
+
+describe('comandoNoParcial (agir antes do fim da frase)', () => {
+  it('comando inteiro age já', () => {
+    expect(comandoNoParcial('repetir', ctx)).toEqual({
+      comando: { tipo: 'repetir' },
+      esperar: false
+    })
+    expect(comandoNoParcial('próxima', ctx)).toEqual({
+      comando: { tipo: 'proxima' },
+      esperar: false
+    })
+    expect(comandoNoParcial('letra D', ctx)).toEqual({
+      comando: { tipo: 'letra', letra: 'D' },
+      esperar: false
+    })
+  })
+  it('letra solta espera: pode ser o começo de outra coisa', () => {
+    expect(comandoNoParcial('de', ctx)).toEqual({
+      comando: { tipo: 'letra', letra: 'D' },
+      esperar: true
+    })
+    expect(comandoNoParcial('B', ctx)?.esperar).toBe(true)
+  })
+  it('"de novo" no parcial seguinte é repetir, não D', () => {
+    expect(comandoNoParcial('de novo', ctx)?.comando).toEqual({ tipo: 'repetir' })
+  })
+  it('frase longa espera a frase final', () => {
+    expect(comandoNoParcial('volta a ler', ctx)).toBeNull()
+    expect(comandoNoParcial('a taxa selic é', ctx)).toBeNull()
+  })
+  it('o eco da letra que a voz acabou de ler não age', () => {
+    expect(comandoNoParcial('bê', { letras: LETRAS, letrasLidas: ['B'] })).toBeNull()
   })
 })

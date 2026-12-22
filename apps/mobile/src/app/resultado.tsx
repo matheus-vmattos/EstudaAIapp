@@ -77,16 +77,21 @@ function Placar(): React.JSX.Element {
       }
     }, [])
   )
-  const escuta = useEscuta(!!fim.ouvir && voz.responderFalando && !pedido && focada, (frases) => {
-    const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
-    if (!cmd) return leitor.falando
-    setPorVoz(false)
-    if (cmd.tipo === 'repetir') leitor.falar(falas)
-    else if (cmd.tipo === 'terminar') sair()
-    else if (cmd.tipo === 'pausar') leitor.parar()
-    else if (cmd.tipo === 'continuar') leitor.continuar()
-    return true
-  })
+  const escuta = useEscuta(
+    !!fim.ouvir && voz.responderFalando && !pedido && focada,
+    (frases, parcial) => {
+      // aqui não tem letra: espera a frase final
+      if (parcial) return 'nada'
+      const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
+      if (!cmd) return leitor.falando ? 'eco' : 'nada'
+      setPorVoz(false)
+      if (cmd.tipo === 'repetir') leitor.falar(falas)
+      else if (cmd.tipo === 'terminar') sair()
+      else if (cmd.tipo === 'pausar') leitor.parar()
+      else if (cmd.tipo === 'continuar') leitor.continuar()
+      return 'comando'
+    }
+  )
 
   const sair = (): void => {
     leitor.parar()

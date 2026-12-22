@@ -2,7 +2,7 @@
  *
  *  Vocabulário fechado e frase curta: "repetir", a letra ("D", "letra D",
  *  "alternativa D"), "desfazer", "conferir", "próxima", "pausar",
- *  "continuar", "terminar" (ou "concluir"). Qualquer outra coisa (conversa no ônibus, o eco da própria
+ *  "continuar", "terminar" (ou "concluir"), "explicar". Qualquer outra coisa (conversa no ônibus, o eco da própria
  *  voz do app) não vira nada: o app nunca marca o que a pessoa não disse.
  *
  *  Eco: o microfone fica aberto enquanto a voz lê. O que foi ouvido e está
@@ -21,6 +21,8 @@ export type ComandoDeVoz =
   | { tipo: 'continuar' }
   /** encerra a sessão (na questão) ou fecha o Resultado */
   | { tipo: 'terminar' }
+  /** depois de conferir: a explicação completa (a curta é só o começo) */
+  | { tipo: 'explicar' }
 
 export interface ContextoDaVoz {
   /** as letras da questão (A a E, ou menos) */
@@ -53,7 +55,8 @@ const PALAVRAS: [Exclude<ComandoDeVoz['tipo'], 'letra' | 'duvida'>, RegExp][] = 
   ['proxima', /\b(proxim[ao]|seguinte|avanc\w*)\b/],
   ['pausar', /\b(pausa\w*|parar|espera)\b/],
   ['continuar', /\b(continu\w*|segue|seguir|volta a ler)\b/],
-  ['terminar', /\b(termin\w*|encerr\w*|conclu\w*|finaliz\w*|acabei)\b/]
+  ['terminar', /\b(termin\w*|encerr\w*|conclu\w*|finaliz\w*|acabei)\b/],
+  ['explicar', /\b(explic\w*|expliq\w*)\b/]
 ]
 
 // como o reconhecedor escreve cada letra dita sozinha
@@ -174,6 +177,24 @@ function letraNaMistura(
   return null
 }
 
+/** no parcial, frase de até 2 palavras: mais que isso espera a frase final */
+const MAX_NO_PARCIAL = 2
+
+/** O comando de um resultado parcial (o reconhecedor ainda ouvindo), para
+ *  agir sem esperar o silêncio do fim da frase. `esperar`: a letra solta
+ *  ("de", "a", "e") pode ser o começo de outra coisa ("de novo",
+ *  "alternativa"): só vale se o parcial não mudar por um instante. */
+export function comandoNoParcial(
+  transcricao: string,
+  ctx: ContextoDaVoz
+): { comando: ComandoDeVoz; esperar: boolean } | null {
+  const frase = normalizarFala(transcricao)
+  if (!frase || frase.split(' ').length > MAX_NO_PARCIAL) return null
+  const comando = entenderComando([transcricao], ctx)
+  if (!comando) return null
+  return { comando, esperar: Object.prototype.hasOwnProperty.call(NOME_DA_LETRA, frase) }
+}
+
 /** palavras que ajudam o reconhecedor (iOS e Android usam como dica) */
 export const VOCABULARIO_DA_VOZ = [
   'repetir',
@@ -188,5 +209,6 @@ export const VOCABULARIO_DA_VOZ = [
   'pausar',
   'continuar',
   'terminar',
-  'concluir'
+  'concluir',
+  'explicar'
 ]
