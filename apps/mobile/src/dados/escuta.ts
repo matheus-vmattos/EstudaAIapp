@@ -190,7 +190,7 @@ const CONTINUA_NO_ANDROID = Platform.OS === 'android' && Number(Platform.Version
  *  espera maior para rede e erro repetido. */
 export function useEscuta(
   ligada: boolean,
-  aoOuvir: (frases: string[], parcial: boolean) => Ouvido
+  aoOuvir: (frases: string[], parcial: boolean, fala: number) => Ouvido
 ): Escuta {
   const [estado, setEstado] = useState<EstadoDaEscuta>('desligada')
   const [ouvido, setOuvido] = useState<string | null>(null)
@@ -223,6 +223,8 @@ export function useEscuta(
     let vigia: ReturnType<typeof setTimeout> | null = null
     let atraso = 150
     let errosSeguidos = 0
+    /** número da fala de agora: muda na final, no nomatch e no fim da escuta */
+    let fala = 0
     const servicos = servicosDoAparelho().slice(0, 2)
     anotarEscuta(`serviços: ${servicos.map((x) => x ?? 'padrão').join(', ')}`)
     let servico = 0
@@ -329,7 +331,10 @@ export function useEscuta(
       ExpoSpeechRecognitionModule.addListener('speechstart', () => vivo('fala')),
       ExpoSpeechRecognitionModule.addListener('volumechange', () => vivo('volume')),
       ExpoSpeechRecognitionModule.addListener('audiostart', () => anotarEscuta('audiostart')),
-      ExpoSpeechRecognitionModule.addListener('nomatch', () => anotarEscuta('nomatch')),
+      ExpoSpeechRecognitionModule.addListener('nomatch', () => {
+        anotarEscuta('nomatch')
+        fala++
+      }),
       ExpoSpeechRecognitionModule.addListener('result', (e: ExpoSpeechRecognitionResultEvent) => {
         if (!vale) return
         vivo('resultado')
@@ -337,13 +342,16 @@ export function useEscuta(
         // parcial: a tela age só no comando claro (e não repete o mesmo
         // quando chega a frase final dele); nada aqui fica esperando
         if (!e.isFinal) {
-          if (frases.length && callback.current(frases, true) === 'comando')
+          if (frases.length && callback.current(frases, true, fala) === 'comando')
             anotarEscuta(`agiu no parcial: ${frases[0]}`)
           return
         }
         errosSeguidos = 0
         anotarEscuta(`ouviu: ${frases[0] ?? ''}`)
-        if (frases.length && callback.current(frases, false) === 'nada') setOuvido(frases[0])
+        const r = frases.length ? callback.current(frases, false, fala) : 'nada'
+        // a final fecha a fala: o próximo parcial é de outra
+        fala++
+        if (frases.length && r === 'nada') setOuvido(frases[0])
       }),
       ExpoSpeechRecognitionModule.addListener('error', (e: ExpoSpeechRecognitionErrorEvent) => {
         anotarEscuta(`erro ${e.error}: ${e.message}`)
@@ -383,6 +391,7 @@ export function useEscuta(
       }),
       ExpoSpeechRecognitionModule.addListener('end', () => {
         anotarEscuta('end')
+        fala++
         rodando = false
         if (vigia) clearTimeout(vigia)
         vigia = null

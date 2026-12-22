@@ -1,4 +1,9 @@
-import { comandoNoParcial, entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
+import {
+  comandoNoParcial,
+  entenderComando,
+  normalizarFala,
+  type ComandoDeVoz
+} from '@estudaai/core/comandoDeVoz'
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
 import {
   falasCurtasDaResolucao,
@@ -60,6 +65,8 @@ type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: 
 const ECO_MS = 4000
 /** parciais e a final de uma mesma fala chegam dentro deste tempo */
 const MESMA_FALA_MS = 3000
+/** na mesma fala (sem final no meio), o mesmo comando não se repete por este tempo */
+const NA_MESMA_FALA_MS = 8000
 /** respondeu falando: confere sozinho depois de dizer a letra */
 const CONFERIR_SOZINHO_MS = 1000
 /** e, lido o resultado, a próxima questão vem depois deste silêncio */
@@ -119,7 +126,13 @@ function Sessao(): React.JSX.Element {
   /** respondeu falando: depois do resultado, vai sozinho para a próxima */
   const avancarEm = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** o último comando feito num parcial (para a final dele não repetir) */
-  const jaFeito = useRef<{ chave: string; ate: number } | null>(null)
+  const jaFeito = useRef<{
+    chave: string
+    ate: number
+    fala: number
+    em: number
+    texto: string
+  } | null>(null)
   /** a resolução lida é a curta (respondeu falando) até pedir "explicar" */
   const [resolucaoCurta, setResolucaoCurta] = useState(false)
   /** a dica do "explicar" sai só na primeira resolução curta da sessão */
@@ -268,7 +281,7 @@ function Sessao(): React.JSX.Element {
   }, [ouvindo, voz.responderFalando, ativo, mapa, denunciando])
   const escuta = useEscuta(
     ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
-    (frases, parcial) => {
+    (frases, parcial, fala) => {
       const agora = Date.now()
       const rec = recentes.current.filter((r) => r.ate > agora - ECO_MS)
       const ctx = {
@@ -288,12 +301,25 @@ function Sessao(): React.JSX.Element {
       // o mesmo comando logo depois é a mesma fala (outro parcial dela ou a
       // final): não faz de novo. A final fecha a fala; o próximo vale.
       const chave = cmd.tipo === 'letra' ? `letra ${cmd.letra}` : cmd.tipo
+      // A final pode chegar atrasada: se é a mesma fala (nenhuma final no
+      // meio) e começa pelo que o parcial já fez, também não repete
       const feito = jaFeito.current
-      if (feito && feito.chave === chave && feito.ate > agora) {
-        jaFeito.current = parcial ? { chave, ate: agora + MESMA_FALA_MS } : null
+      const texto = normalizarFala(frases[0])
+      const repetido =
+        !!feito &&
+        feito.chave === chave &&
+        (feito.ate > agora ||
+          (!parcial &&
+            feito.fala === fala &&
+            agora - feito.em < NA_MESMA_FALA_MS &&
+            texto.startsWith(feito.texto)))
+      if (repetido) {
+        jaFeito.current = parcial ? { ...feito, ate: agora + MESMA_FALA_MS } : null
         return 'comando'
       }
-      jaFeito.current = parcial ? { chave, ate: agora + MESMA_FALA_MS } : null
+      jaFeito.current = parcial
+        ? { chave, ate: agora + MESMA_FALA_MS, fala, em: agora, texto }
+        : null
       executarComando(cmd)
       return 'comando'
     }
