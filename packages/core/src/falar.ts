@@ -494,10 +494,43 @@ export function falasDaQuestao(q: Questao): string[] {
 }
 
 /** A resolução em voz: o gabarito, o porquê e, se errou, o engano da marcada */
+/** a letra dita sozinha, do jeito que a voz do aparelho fala o nome dela
+ *  ("A." solto sai como o artigo; "Á." sai como a letra) */
+export const LETRA_FALADA: Record<string, string> = { A: 'Á', B: 'Bê', C: 'Cê', D: 'Dê', E: 'É' }
+export const letraFalada = (l: string): string => LETRA_FALADA[l] ?? l
+
+/** primeiro o resultado: "Certo!" ou "Errou. Resposta certa: Cê." */
+export function veredito(q: Questao, marcada?: string | null): string {
+  if (marcada && marcada === q.gabarito) return 'Certo!'
+  const certa = `Resposta certa: ${letraFalada(q.gabarito)}.`
+  return marcada ? `Errou. ${certa}` : certa
+}
+
+/** a primeira frase de um texto (a segunda junto, se a primeira é curta).
+ *  Ponto depois de abreviação ("art.", "inc.") não corta: só depois de
+ *  palavra de 4 letras ou mais, número ou parêntese. */
+export function primeiraFrase(texto: string): string {
+  const partes = texto.split(/(?<=(?:\p{Ll}{4,}|\d|\)|\s\p{Lu})[.!?])\s+(?=\p{Lu})/u)
+  const um = partes[0] ?? ''
+  return um.length < 50 && partes[1] ? `${um} ${partes[1]}` : um
+}
+
+/** Respondendo falando: o resultado e o começo da explicação. O resto vem
+ *  com "explicar". `dica`: avisa disso (na primeira vez da sessão). */
+export function falasCurtasDaResolucao(
+  q: Questao,
+  marcada?: string | null,
+  dica = false
+): string[] {
+  const falas = [veredito(q, marcada), primeiraFrase(paraFala(q.resolucao))]
+  if (dica) falas.push('Diga “explicar” para ouvir tudo, ou espere a próxima.')
+  return falas.filter((f) => f.trim())
+}
+
 export function falasDaResolucao(q: Questao, marcada?: string | null): string[] {
-  const falas = [`Gabarito: alternativa ${q.gabarito}.`, paraFala(q.resolucao)]
+  const falas = [veredito(q, marcada), paraFala(q.resolucao)]
   const engano = marcada && marcada !== q.gabarito ? q.comentarios?.[marcada] : undefined
-  if (engano) falas.push(`Você marcou ${marcada}. ${paraFala(engano)}`)
+  if (engano) falas.push(`Você marcou ${letraFalada(marcada!)}. ${paraFala(engano)}`)
   if (q.conceito) falas.push(paraFala(q.conceito))
   return falas.filter((f) => f.trim())
 }
@@ -518,8 +551,8 @@ export interface Trecho {
 export const PAUSAS = {
   dentro: 400,
   antesDasAlternativas: 1000,
-  entreAlternativas: 700,
-  depoisDaLetra: 300
+  entreAlternativas: 600,
+  depoisDaLetra: 200
 } as const
 
 export const TOM_DA_LETRA = 1.12
@@ -550,7 +583,7 @@ export function velocidadeGuardada(nova: string | null, antiga: string | null): 
 
 const ALTERNATIVA = /^Alternativa ([A-E])\.\s+([\s\S]*)$/
 
-/** As falas viram trechos: "Alternativa C. texto" vira "Letra C." (num tom
+/** As falas viram trechos: "Alternativa C. texto" vira "Cê." (num tom
  *  um pouco acima, com uma pausa curta) e depois o texto. Cada fala continua
  *  sendo uma fala só para a tela (destaque e contagem), o ritmo é da voz. */
 export function ritmo(falas: string[]): Trecho[][] {
@@ -565,7 +598,7 @@ export function ritmo(falas: string[]): Trecho[][] {
     const m = ALTERNATIVA.exec(fala)
     if (!m) return [{ texto: fala, pausaDepois: pausa }]
     return [
-      { texto: `Letra ${m[1]}.`, pausaDepois: PAUSAS.depoisDaLetra, tom: TOM_DA_LETRA },
+      { texto: `${letraFalada(m[1])}.`, pausaDepois: PAUSAS.depoisDaLetra, tom: TOM_DA_LETRA },
       { texto: m[2], pausaDepois: pausa }
     ]
   })

@@ -34,6 +34,8 @@ export interface Leitor {
   /** continua da fala em que parou */
   continuar: () => void
   pular: () => void
+  /** diz uma frase curta na hora (a letra que entendeu), parando a leitura */
+  avisar: (texto: string) => void
   velocidade: number
   trocarVelocidade: () => void
 }
@@ -113,6 +115,14 @@ export function useLeitor(): Leitor {
 
   const continuar = useCallback(() => ler(posicao.current), [ler])
 
+  const avisar = useCallback(
+    (texto: string) => {
+      parar()
+      Speech.speak(texto, { language: 'pt-BR', rate: taxaDaVoz(escolhida.current) })
+    },
+    [parar]
+  )
+
   const pular = useCallback(() => {
     const proxima = posicao.current + 1
     if (proxima < trechos.current.length) ler(proxima)
@@ -147,5 +157,16 @@ export function useLeitor(): Leitor {
   // saiu da tela: cala
   useEffect(() => parar, [parar])
 
-  return { falando, atual, total, falar, parar, continuar, pular, velocidade, trocarVelocidade }
+  return {
+    falando,
+    atual,
+    total,
+    falar,
+    parar,
+    continuar,
+    pular,
+    avisar,
+    velocidade,
+    trocarVelocidade
+  }
 }

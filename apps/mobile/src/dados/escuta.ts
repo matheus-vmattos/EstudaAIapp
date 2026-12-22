@@ -19,7 +19,7 @@ const CHAVE_ABRIR_LENDO = 'voz:abrir-lendo'
 export interface PreferenciasDeVoz {
   /** opcional: desligado até a pessoa ligar */
   responderFalando: boolean
-  /** marcou falando: confere sozinho em 2 s (desligado: diga "conferir") */
+  /** marcou falando: confere sozinho em 1 s (desligado: diga "conferir") */
   conferirSozinho: boolean
   /** toda sessão começa com o fone ligado (desligar numa desliga só nela) */
   abrirLendo: boolean
@@ -135,6 +135,30 @@ export function registroDaEscuta(): string {
   return [`${Platform.OS} ${String(Platform.Version)}`, ...registro].join('\n')
 }
 
+/** O que a tela fez com uma frase ouvida: virou comando, era a voz do app
+ *  (eco), nada; num parcial, 'esperar' = é uma letra solta, vale se o
+ *  parcial não mudar logo */
+export type Ouvido = 'comando' | 'eco' | 'nada' | 'esperar'
+
+/** letra solta num parcial: se o parcial não muda nesse tempo, vale */
+const ESPERA_DA_LETRA_MS = 600
+
+/** O pacote de voz offline do português está no celular? (Android 13+).
+ *  Com ele o reconhecimento não vai à internet e responde mais rápido. */
+let temOffline: Promise<boolean> | null = null
+function vozOffline(servico: string | undefined): Promise<boolean> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 33) return Promise.resolve(false)
+  temOffline ??= Promise.race([
+    ExpoSpeechRecognitionModule.getSupportedLocales({
+      ...(servico ? { androidRecognitionServicePackage: servico } : {})
+    })
+      .then((r) => r.installedLocales.some((l) => /^pt[-_]BR$/i.test(l)))
+      .catch(() => false),
+    new Promise<boolean>((ok) => setTimeout(() => ok(false), 1500))
+  ])
+  return temOffline
+}
+
 /** sem sinal de vida do reconhecedor nesse tempo, ele travou: troca de modo */
 const VIGIA_MS = 5000
 /** erros seguidos (fora silêncio) antes de trocar de modo ou de serviço */
@@ -165,17 +189,22 @@ function servicosDoAparelho(): (string | undefined)[] {
  *  sem o bipe e sem o buraco de fechar e reabrir a cada frase */
 const CONTINUA_NO_ANDROID = Platform.OS === 'android' && Number(Platform.Version) >= 33
 
-/** Escuta enquanto `ligada`. Cada frase final chega em `aoOuvir` com as
- *  transcrições alternativas (a melhor primeiro); `aoOuvir` devolve se a
- *  frase virou comando (ou era a voz do app), para a tela mostrar o que
- *  foi ouvido quando não virou nada.
+/** Escuta enquanto `ligada`. Cada frase chega em `aoOuvir` com as
+ *  transcrições alternativas (a melhor primeiro): primeiro os parciais
+ *  (`parcial`, enquanto a pessoa ainda fala), depois a final. Um comando
+ *  no parcial age na hora, sem esperar o silêncio do fim da frase; a final
+ *  dessa frase então não faz nada. `aoOuvir` devolve o que fez, para a tela
+ *  mostrar o que foi ouvido quando não virou nada.
  *
  *  Só diz 'ouvindo' quando o reconhecedor avisa que abriu ('start'). Se ele
  *  não abre (serviço de voz travado ou desligado no celular), troca: sai da
  *  escuta contínua, depois tenta os outros serviços do aparelho; sem nenhum,
  *  'falhou'. Reabre só no 'end' (o 'error' sempre vem antes dele), com
  *  espera maior para rede e erro repetido. */
-export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolean): Escuta {
+export function useEscuta(
+  ligada: boolean,
+  aoOuvir: (frases: string[], parcial: boolean) => Ouvido
+): Escuta {
   const [estado, setEstado] = useState<EstadoDaEscuta>('desligada')
   const [ouvido, setOuvido] = useState<string | null>(null)
   const [tentativa, setTentativa] = useState(0)
@@ -211,12 +240,18 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
     anotarEscuta(`serviços: ${servicos.map((x) => x ?? 'padrão').join(', ')}`)
     let servico = 0
     let continua = CONTINUA_NO_ANDROID
+    /** reconhecimento offline (se o celular tem o português baixado) */
+    let offline = false
+    /** a frase de agora já virou comando num parcial */
+    let agiuNaFrase = false
+    let letraEsperando: ReturnType<typeof setTimeout> | null = null
     setEstado('ligando')
 
     const limpar = (): void => {
       if (espera) clearTimeout(espera)
       if (vigia) clearTimeout(vigia)
-      espera = vigia = null
+      if (letraEsperando) clearTimeout(letraEsperando)
+      espera = vigia = letraEsperando = null
     }
     const desistir = (e: EstadoDaEscuta): void => {
       anotarEscuta(`desistiu: ${e}`)
@@ -232,28 +267,29 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
     /** o modo de agora não funciona: o próximo, ou desiste */
     const trocar = (): void => {
       errosSeguidos = 0
-      if (continua) continua = false
+      if (offline) offline = false
+      else if (continua) continua = false
       else if (servico + 1 < servicos.length) {
         servico++
         continua = CONTINUA_NO_ANDROID
       } else return desistir('falhou')
-      anotarEscuta(
-        `troca para ${continua ? 'contínua' : 'frase a frase'} · ${servicos[servico] ?? 'padrão'}`
-      )
+      anotarEscuta(`troca para ${modo()}`)
       setEstado('ligando')
     }
+    const modo = (): string =>
+      `${continua ? 'contínua' : 'frase a frase'}${offline ? ' offline' : ''} · ${servicos[servico] ?? 'padrão'}`
     const comecar = (): void => {
       espera = null
       if (!vale || rodando) return
       rodando = true
       abriu = false
-      anotarEscuta(
-        `start ${continua ? 'contínua' : 'frase a frase'} · ${servicos[servico] ?? 'padrão'}`
-      )
+      anotarEscuta(`start ${modo()}`)
       try {
         ExpoSpeechRecognitionModule.start({
           lang: 'pt-BR',
-          interimResults: false,
+          // parciais: o comando age enquanto a pessoa ainda fala
+          interimResults: true,
+          requiresOnDeviceRecognition: offline,
           maxAlternatives: 3,
           continuous: continua,
           contextualStrings: VOCABULARIO_DA_VOZ,
@@ -315,12 +351,35 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       ExpoSpeechRecognitionModule.addListener('volumechange', () => vivo('volume')),
       ExpoSpeechRecognitionModule.addListener('audiostart', () => anotarEscuta('audiostart')),
       ExpoSpeechRecognitionModule.addListener('result', (e: ExpoSpeechRecognitionResultEvent) => {
-        if (!vale || !e.isFinal) return
+        if (!vale) return
         vivo('resultado')
-        errosSeguidos = 0
         const frases = e.results.map((x) => x.transcript.trim()).filter(Boolean)
-        anotarEscuta(`ouviu: ${frases[0] ?? ''}`)
-        if (frases.length && !callback.current(frases)) setOuvido(frases[0])
+        if (letraEsperando) clearTimeout(letraEsperando)
+        letraEsperando = null
+        if (!e.isFinal) {
+          if (agiuNaFrase || !frases.length) return
+          const r = callback.current(frases, true)
+          if (r === 'comando') {
+            agiuNaFrase = true
+            anotarEscuta(`agiu no parcial: ${frases[0]}`)
+          } else if (r === 'esperar')
+            letraEsperando = setTimeout(() => {
+              letraEsperando = null
+              if (!vale || agiuNaFrase) return
+              if (callback.current(frases, false) === 'comando') {
+                agiuNaFrase = true
+                anotarEscuta(`agiu no parcial (letra): ${frases[0]}`)
+              }
+            }, ESPERA_DA_LETRA_MS)
+          return
+        }
+        errosSeguidos = 0
+        anotarEscuta(`ouviu: ${frases[0] ?? ''}${agiuNaFrase ? ' (já feito)' : ''}`)
+        if (agiuNaFrase) {
+          agiuNaFrase = false
+          return
+        }
+        if (frases.length && callback.current(frases, false) === 'nada') setOuvido(frases[0])
       }),
       ExpoSpeechRecognitionModule.addListener('error', (e: ExpoSpeechRecognitionErrorEvent) => {
         anotarEscuta(`erro ${e.error}: ${e.message}`)
@@ -361,6 +420,9 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       ExpoSpeechRecognitionModule.addListener('end', () => {
         anotarEscuta('end')
         rodando = false
+        agiuNaFrase = false
+        if (letraEsperando) clearTimeout(letraEsperando)
+        letraEsperando = null
         if (vigia) clearTimeout(vigia)
         vigia = null
         if (!vale || esperandoPermissao) return
@@ -384,8 +446,14 @@ export function useEscuta(ligada: boolean, aoOuvir: (frases: string[]) => boolea
       clearTimeout(semResposta)
       anotarEscuta(`permissão: ${ok ? 'sim' : 'não'}`)
       if (!vale) return
-      if (ok) comecar()
-      else desistir('sem-permissao')
+      if (!ok) return desistir('sem-permissao')
+      // o português offline, se o celular tem: mais rápido
+      void vozOffline(servicos[0]).then((tem) => {
+        if (!vale) return
+        anotarEscuta(`voz offline: ${tem ? 'sim' : 'não'}`)
+        offline = tem && servico === 0 && !rodando
+        comecar()
+      })
     })
     return () => {
       vale = false

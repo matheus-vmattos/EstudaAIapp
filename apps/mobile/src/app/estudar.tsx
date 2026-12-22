@@ -1,6 +1,11 @@
-import { entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
+import { comandoNoParcial, entenderComando, type ComandoDeVoz } from '@estudaai/core/comandoDeVoz'
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
-import { falasDaQuestao, falasDaResolucao } from '@estudaai/core/falar'
+import {
+  falasCurtasDaResolucao,
+  falasDaQuestao,
+  falasDaResolucao,
+  letraFalada
+} from '@estudaai/core/falar'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -52,6 +57,10 @@ type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: 
 /** quanto tempo o que a voz leu ainda conta como eco: o reconhecedor
  *  entrega o texto com atraso */
 const ECO_MS = 4000
+/** respondeu falando: confere sozinho depois de dizer a letra */
+const CONFERIR_SOZINHO_MS = 1000
+/** e, lido o resultado, a próxima questão vem depois deste silêncio */
+const ANTES_DE_AVANCAR_MS = 1200
 export default function Estudar(): React.JSX.Element {
   const { sessao } = useEstudo()
   if (!sessao?.questoes.length) return <Redirect href="/" />
@@ -104,6 +113,13 @@ function Sessao(): React.JSX.Element {
   const voz = usePreferenciasDeVoz()
   const [avisoDeVoz, setAvisoDeVoz] = useState<AvisoDeVoz | null>(null)
   const conferirEm = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** respondeu falando: depois do resultado, vai sozinho para a próxima */
+  const avancarEm = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** a resolução lida é a curta (respondeu falando) até pedir "explicar" */
+  const [resolucaoCurta, setResolucaoCurta] = useState(false)
+  /** a dica do "explicar" sai só na primeira resolução curta da sessão */
+  const jaDeuDica = useRef(false)
+  const [comDica, setComDica] = useState(false)
   // toque duplo ou mão que treme: o 2º toque não cai no botão que acabou de
   // mudar de função (Conferir → Mapa, Próxima na questão nova, Terminar)
   const trava = useRef(criarTravaDeToque()).current
@@ -179,7 +195,9 @@ function Sessao(): React.JSX.Element {
   const marcada = marcadas[i]
   const conferida = conferidas[i]
   const falasQ = falasDaQuestao(q)
-  const falasR = falasDaResolucao(q, marcada)
+  const falasR = resolucaoCurta
+    ? falasCurtasDaResolucao(q, marcada, comDica)
+    : falasDaResolucao(q, marcada)
   const falas = lendo === 'questao' ? falasQ : falasR
   // as últimas falas da questão são as alternativas; o resto, o enunciado
   const primeiraAlternativa = falasQ.length - q.alternativas.length
@@ -245,25 +263,42 @@ function Sessao(): React.JSX.Element {
   }, [ouvindo, voz.responderFalando, ativo, mapa, denunciando])
   const escuta = useEscuta(
     ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
-    (frases) => {
+    (frases, parcial) => {
       const agora = Date.now()
       const rec = recentes.current.filter((r) => r.ate > agora - ECO_MS)
-      const cmd = entenderComando(frases, {
+      const ctx = {
         letras: q.alternativas.map((a) => a.letra),
         lendoAgora: rec.map((r) => r.texto).join(' '),
         letrasLidas: rec
           .filter((r) => r.letraAte > agora)
           .map((r) => r.letra)
           .filter((l): l is string => !!l)
-      })
-      if (cmd) executarComando(cmd)
+      }
+      if (parcial) {
+        // ainda falando: age já no comando claro; a letra solta espera um instante
+        const p = comandoNoParcial(frases, ctx)
+        if (!p) return 'nada'
+        if (p.esperar) return 'esperar'
+        executarComando(p.comando)
+        return 'comando'
+      }
+      const cmd = entenderComando(frases, ctx)
+      if (cmd) {
+        executarComando(cmd)
+        return 'comando'
+      }
       // a voz do app lendo (ou acabou de ler): é eco, não mostra
-      return !!cmd || rec.length > 0
+      return rec.length > 0 ? 'eco' : 'nada'
     }
   )
+  /** cada resultado curto ganha uma vez; cancelar troca a vez e o fim da
+   *  leitura dele não avança mais */
+  const vezDoAvanco = useRef(0)
   const cancelarConferir = (): void => {
+    vezDoAvanco.current++
     if (conferirEm.current) clearTimeout(conferirEm.current)
-    conferirEm.current = null
+    if (avancarEm.current) clearTimeout(avancarEm.current)
+    conferirEm.current = avancarEm.current = null
   }
   // o aviso de "repetir" e "pausado" some sozinho
   useEffect(() => {
@@ -275,8 +310,15 @@ function Sessao(): React.JSX.Element {
   useEffect(() => {
     cancelarConferir()
     setAvisoDeVoz(null)
+    setResolucaoCurta(false)
+    setComDica(false)
   }, [i])
   useEffect(() => cancelarConferir, [])
+  // mapa, menu, quadro ou denúncia abertos: nada confere nem avança sozinho
+  useEffect(() => {
+    if (mapa || menu || quadroAberto || denunciando) cancelarConferir()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapa, menu, quadroAberto, denunciando])
 
   useEffect(() => {
     if (parado) return
@@ -314,6 +356,7 @@ function Sessao(): React.JSX.Element {
   }, [conferida, i])
 
   const alternarFone = (): void => {
+    cancelarConferir()
     if (ouvindo) {
       leitor.parar()
       setOuvindo(false)
@@ -325,21 +368,40 @@ function Sessao(): React.JSX.Element {
   }
 
   const alternarPausa = (): void => {
+    if (avancarEm.current) cancelarConferir()
     if (leitor.falando) leitor.parar()
     else leitor.continuar()
   }
 
-  const conferir = (): void => {
+  /** `porVoz`: respondeu falando, sem olhar a tela. Lê só o resultado e o
+   *  começo da explicação e, acabando, vai sozinho para a próxima */
+  const conferir = (porVoz = false): void => {
     if (!marcada || conferida) return
     setConferidas((c) => c.map((x, k) => (k === i ? true : x)))
     if (!treino) void responder(q, marcada, (Date.now() - inicioDaQuestao.current) / 1000)
-    if (ouvindo) {
-      setLendo('resolucao')
+    if (!ouvindo) return
+    setLendo('resolucao')
+    if (!porVoz) {
+      setResolucaoCurta(false)
       leitor.falar(falasDaResolucao(q, marcada))
+      return
     }
+    setResolucaoCurta(true)
+    const dica = !jaDeuDica.current
+    setComDica(dica)
+    const k = i
+    const minha = ++vezDoAvanco.current
+    leitor.falar(falasCurtasDaResolucao(q, marcada, dica), 0, () => {
+      if (minha !== vezDoAvanco.current) return
+      avancarEm.current = setTimeout(() => {
+        avancarEm.current = null
+        irAgora.current(k + 1)
+      }, ANTES_DE_AVANCAR_MS)
+    })
+    jaDeuDica.current = true
   }
 
-  // o conferir de daqui a 2 s usa a letra marcada até lá
+  // o conferir de daqui a 1 s usa a letra marcada até lá
   const conferirAgora = useRef(conferir)
   conferirAgora.current = conferir
 
@@ -362,7 +424,7 @@ function Sessao(): React.JSX.Element {
     switch (cmd.tipo) {
       case 'repetir':
         cancelarConferir()
-        if (conferida && lendo === 'resolucao') leitor.falar(falasDaResolucao(q, marcada))
+        if (conferida && lendo === 'resolucao') leitor.falar(falasR)
         else {
           setLendo('questao')
           leitor.falar(falasQ)
@@ -374,18 +436,28 @@ function Sessao(): React.JSX.Element {
           setAvisoDeVoz({ texto: 'Esta já foi conferida · diga “próxima”', tipo: 'info' })
           return
         }
+        // a mesma letra de novo enquanto confirma: é o eco do "Bê." do app
+        if (conferirEm.current && marcada === cmd.letra) return
         cancelarConferir()
-        leitor.parar()
         marcar(cmd.letra)
+        // diz a letra que entendeu: quem não olha a tela sabe na hora. O
+        // "Bê." do app entra no eco: ouvido de volta, não marca de novo
+        leitor.avisar(`${letraFalada(cmd.letra)}.`)
+        recentes.current.push({
+          texto: `${letraFalada(cmd.letra)}.`,
+          letra: cmd.letra,
+          ate: Date.now() + 1000,
+          letraAte: Date.now() + ECO_MS
+        })
         if (emProva) {
           setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · marcada`, tipo: 'info' })
         } else if (voz.conferirSozinho) {
-          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · confere em 2 s`, tipo: 'marcou' })
+          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · confere em 1 s`, tipo: 'marcou' })
           conferirEm.current = setTimeout(() => {
             conferirEm.current = null
             setAvisoDeVoz(null)
-            conferirAgora.current()
-          }, 2000)
+            conferirAgora.current(true)
+          }, CONFERIR_SOZINHO_MS)
         } else {
           setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · diga “conferir”`, tipo: 'marcou' })
         }
@@ -412,13 +484,22 @@ function Sessao(): React.JSX.Element {
       case 'conferir':
         cancelarConferir()
         setAvisoDeVoz(null)
-        if (!emProva) conferir()
+        if (!emProva) conferir(true)
+        return
+      case 'explicar':
+        if (!conferida) return
+        cancelarConferir()
+        setResolucaoCurta(false)
+        setLendo('resolucao')
+        leitor.falar(falasDaResolucao(q, marcada))
+        setAvisoDeVoz({ texto: 'Explicação completa · diga “próxima” no fim', tipo: 'info' })
         return
       case 'proxima':
         cancelarConferir()
         ir(i + 1)
         return
       case 'pausar':
+        cancelarConferir()
         leitor.parar()
         setAvisoDeVoz({ texto: 'Pausado · diga “continuar”', tipo: 'info' })
         return
@@ -526,6 +607,9 @@ function Sessao(): React.JSX.Element {
     setMapa(false)
     setI(k)
   }
+  // o avanço sozinho (depois do resultado) usa o ir de quando acontece
+  const irAgora = useRef(ir)
+  irAgora.current = ir
   // a tela mudou embaixo do dedo (questão nova, Conferir virou Mapa, o mapa
   // abriu): conta de quando já está desenhada, não de quando tocou
   useEffect(() => {
@@ -1067,7 +1151,7 @@ function Sessao(): React.JSX.Element {
                   </Rotulo>
                 </Pressable>
               ) : (
-                <Botao titulo="Conferir" aoTocar={conferir} desligado={!marcada} />
+                <Botao titulo="Conferir" aoTocar={() => conferir()} desligado={!marcada} />
               )}
             </View>
             <Pressable
@@ -1277,7 +1361,7 @@ function rotuloDaFala(
   primeiraAlternativa: number,
   alternativas: { letra: string }[]
 ): string {
-  if (lendo === 'resolucao') return atual === 0 ? 'Gabarito' : 'Resolução'
+  if (lendo === 'resolucao') return atual === 0 ? 'Resultado' : 'Resolução'
   if (atual >= primeiraAlternativa)
     return `Alternativa ${alternativas[atual - primeiraAlternativa]?.letra ?? ''}`
   return 'Enunciado'
@@ -1291,7 +1375,7 @@ function textoDoMicrofone(
 ): string {
   if (!ligado) return 'Responder falando · toque para ligar'
   if (confirmando) return textoDaEscuta(escuta, 'diga “desfazer” ou “conferir”')
-  if (conferida) return textoDaEscuta(escuta, '“repetir”, “próxima” ou “terminar”')
+  if (conferida) return textoDaEscuta(escuta, '“explicar”, “repetir” ou “próxima”')
   return textoDaEscuta(escuta, 'diga “repetir”, a letra ou “pausar”')
 }
 

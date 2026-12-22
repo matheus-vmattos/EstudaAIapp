@@ -3,7 +3,9 @@ import {
   falasDaQuestao,
   PAUSAS,
   ritmo,
+  falasCurtasDaResolucao,
   falasDaResolucao,
+  primeiraFrase,
   formulaParaFala,
   paraFala,
   porExtenso,
@@ -176,11 +178,42 @@ describe('falas da questão', () => {
   })
   it('resolução com o engano de quem errou', () => {
     expect(falasDaResolucao(q, 'A')).toEqual([
-      'Gabarito: alternativa B.',
+      'Errou. Resposta certa: Bê.',
       'A taxa de dois por cento é mensal.',
-      'Você marcou A. O item dois também está certo.',
+      'Você marcou Á. O item dois também está certo.',
       'Taxa mensal e anual.'
     ])
+  })
+  it('resolução começa pelo resultado', () => {
+    expect(falasDaResolucao(q, 'B')[0]).toBe('Certo!')
+    expect(falasDaResolucao(q, null)[0]).toBe('Resposta certa: Bê.')
+  })
+  it('respondendo falando: resultado e a primeira frase; a dica só quando pedida', () => {
+    expect(falasCurtasDaResolucao(q, 'B')).toEqual(['Certo!', 'A taxa de dois por cento é mensal.'])
+    expect(falasCurtasDaResolucao(q, 'A', true).at(-1)).toMatch(/explicar/)
+  })
+})
+
+describe('primeira frase', () => {
+  it('corta no primeiro ponto final', () => {
+    expect(
+      primeiraFrase(
+        'O Copom define a meta da taxa Selic em reuniões periódicas do colegiado. Ela serve de referência. Outra coisa.'
+      )
+    ).toBe('O Copom define a meta da taxa Selic em reuniões periódicas do colegiado.')
+  })
+  it('primeira curta: leva a segunda junto', () => {
+    expect(primeiraFrase('Correta a B. O resto está errado. Fim.')).toBe(
+      'Correta a B. O resto está errado.'
+    )
+  })
+  it('abreviação não corta a frase', () => {
+    expect(
+      primeiraFrase('Conforme o art. Quinto da lei, o prazo é de trinta dias corridos. Depois.')
+    ).toBe('Conforme o art. Quinto da lei, o prazo é de trinta dias corridos.')
+  })
+  it('texto sem ponto volta inteiro', () => {
+    expect(primeiraFrase('sem ponto')).toBe('sem ponto')
   })
 })
 
@@ -200,7 +233,7 @@ describe('ritmo da leitura', () => {
   })
   it('a letra sai sozinha, num tom acima, antes do texto', () => {
     expect(ritmo(falas)[2]).toEqual([
-      { texto: 'Letra A.', pausaDepois: PAUSAS.depoisDaLetra, tom: 1.12 },
+      { texto: 'Á.', pausaDepois: PAUSAS.depoisDaLetra, tom: 1.12 },
       { texto: 'um, apenas.', pausaDepois: PAUSAS.entreAlternativas }
     ])
   })
@@ -209,7 +242,9 @@ describe('ritmo da leitura', () => {
     expect(ritmo([])).toEqual([])
   })
   it('a resolução não vira letra solta', () => {
-    expect(ritmo(['Gabarito: alternativa B.', 'Porque sim.']).map((t) => t.length)).toEqual([1, 1])
+    expect(ritmo(['Errou. Resposta certa: Bê.', 'Porque sim.']).map((t) => t.length)).toEqual([
+      1, 1
+    ])
   })
 })
 

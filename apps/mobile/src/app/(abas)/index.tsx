@@ -717,13 +717,13 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
                 style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
               >
                 <View style={{ flex: 1 }}>
-                  <Texto style={{ fontSize: 15, lineHeight: 21 }}>Conferir sozinho em 2 s</Texto>
+                  <Texto style={{ fontSize: 15, lineHeight: 21 }}>Conferir sozinho em 1 s</Texto>
                   <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
                     Desligado: diga “conferir” ou toque
                   </Texto>
                 </View>
                 <Switch
-                  accessibilityLabel="Conferir sozinho em 2 segundos depois de responder falando"
+                  accessibilityLabel="Conferir sozinho em 1 segundo depois de responder falando"
                   value={voz.conferirSozinho}
                   onValueChange={(v) => mudarPreferenciaDeVoz({ conferirSozinho: v })}
                   trackColor={{ true: t.destaque, false: t.trilho }}
