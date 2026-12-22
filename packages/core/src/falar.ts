@@ -482,15 +482,35 @@ export function falasDaQuestao(q: Questao): string[] {
     falas.push(`${nome} ${porExtenso(n)}. ${paraFala(it.texto)}`)
   })
   if (e.depois) falas.push(paraFala(e.depois))
-  // com itens I, II, III, as alternativas ("I e II, apenas") falam os números
+  // certo ou errado: uma pergunta só, no lugar de "Alternativa C. Certo."
+  if (ehCertoOuErrado(q)) falas.push(PERGUNTA_CERTO_OU_ERRADO)
+  else
+    for (const a of q.alternativas)
+      falas.push(`Alternativa ${a.letra}. ${textoFaladoDaAlternativa(q, a.texto)}`)
+  return falas.filter((f) => f.trim())
+}
+
+export const PERGUNTA_CERTO_OU_ERRADO = 'Certo ou errado?'
+
+/** questão de certo ou errado: as letras são C e E */
+export const ehCertoOuErrado = (q: Questao): boolean =>
+  q.alternativas.map((a) => a.letra).join('') === 'CE'
+
+/** quantas das falas da questão (as últimas) são alternativas lidas uma a uma */
+export const alternativasFaladas = (q: Questao): number =>
+  ehCertoOuErrado(q) ? 0 : q.alternativas.length
+
+/** o texto de uma alternativa como a voz diz. Com itens I, II, III no
+ *  enunciado, "I e II, apenas" fala os números */
+function textoFaladoDaAlternativa(q: Questao, texto: string): string {
+  const e = lerEnunciado(q.enunciado)
   const comRomanos =
     e.itens.some((it) => it.marca !== '( )' && it.marca !== '•') ||
     /(?:^|\n)\s*II\s*[.)–—-]\s/.test(q.enunciado)
-  const alternativa = (t: string): string =>
-    comRomanos ? t.replace(/\b[IVX]+\b/g, (r) => (romano(r) ? porExtenso(romano(r)!) : r)) : t
-  for (const a of q.alternativas)
-    falas.push(`Alternativa ${a.letra}. ${paraFala(alternativa(a.texto))}`)
-  return falas.filter((f) => f.trim())
+  const t = comRomanos
+    ? texto.replace(/\b[IVX]+\b/g, (r) => (romano(r) ? porExtenso(romano(r)!) : r))
+    : texto
+  return paraFala(t)
 }
 
 /** A resolução em voz: o gabarito, o porquê e, se errou, o engano da marcada */
@@ -499,10 +519,18 @@ export function falasDaQuestao(q: Questao): string[] {
 export const LETRA_FALADA: Record<string, string> = { A: 'Á', B: 'Bê', C: 'Cê', D: 'Dê', E: 'É' }
 export const letraFalada = (l: string): string => LETRA_FALADA[l] ?? l
 
-/** primeiro o resultado: "Certo!" ou "Errou. Resposta certa: Cê." */
+/** primeiro o resultado: "Acertou!" ou "Errou. Resposta certa: letra Cê."
+ *  com o texto da certa (quem só ouve não lembra de cabeça o que era a C).
+ *  Certo ou errado: "Errou. A afirmação está certa." */
 export function veredito(q: Questao, marcada?: string | null): string {
-  if (marcada && marcada === q.gabarito) return 'Certo!'
-  const certa = `Resposta certa: ${letraFalada(q.gabarito)}.`
+  if (marcada && marcada === q.gabarito) return 'Acertou!'
+  if (ehCertoOuErrado(q)) {
+    const certa = `A afirmação está ${q.gabarito === 'C' ? 'certa' : 'errada'}.`
+    return marcada ? `Errou. ${certa}` : certa
+  }
+  const alt = q.alternativas.find((a) => a.letra === q.gabarito)
+  const texto = alt ? ` ${textoFaladoDaAlternativa(q, alt.texto)}` : ''
+  const certa = `Resposta certa: letra ${letraFalada(q.gabarito)}.${texto}`
   return marcada ? `Errou. ${certa}` : certa
 }
 
@@ -525,6 +553,36 @@ export function falasCurtasDaResolucao(
   const falas = [veredito(q, marcada), primeiraFrase(paraFala(q.resolucao))]
   if (dica) falas.push('Para ouvir tudo, diga “explicar”.')
   return falas.filter((f) => f.trim())
+}
+
+/** No fim, pela voz: cada questão errada (ou em branco, se conta), com o
+ *  que marcou, a certa e a explicação inteira. `inicios`: onde cada uma
+ *  começa nas falas ("próxima" pula para a seguinte). */
+export function falasDasErradas(
+  questoes: readonly Questao[],
+  marcadas: readonly (string | null)[],
+  brancoConta = false
+): { falas: string[]; inicios: number[] } {
+  const falas: string[] = []
+  const inicios: number[] = []
+  questoes.forEach((q, k) => {
+    const m = marcadas[k] ?? null
+    if (m === q.gabarito || (!m && !brancoConta)) return
+    inicios.push(falas.length)
+    const e = lerEnunciado(q.enunciado)
+    const comeco = primeiraFrase(paraFala(e.antes || e.depois || q.enunciado))
+    falas.push(`Questão ${k + 1}. ${comeco}`)
+    const marcou = !m
+      ? 'Ficou em branco.'
+      : ehCertoOuErrado(q)
+        ? `Você marcou ${m === 'C' ? 'certo' : 'errado'}.`
+        : `Você marcou letra ${letraFalada(m)}.`
+    falas.push(`${marcou} ${veredito(q, null)}`)
+    if (q.resolucao.trim()) falas.push(paraFala(q.resolucao))
+    const engano = m ? q.comentarios?.[m] : undefined
+    if (engano) falas.push(paraFala(engano))
+  })
+  return { falas, inicios }
 }
 
 export function falasDaResolucao(q: Questao, marcada?: string | null): string[] {

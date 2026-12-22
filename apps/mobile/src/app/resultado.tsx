@@ -2,12 +2,14 @@ import { formatoDaBanca } from '@estudaai/core/bancoCompartilhado'
 import { textoDoPedido, type PedidoParaIa } from '@estudaai/core/gerarComIa'
 import { entenderComando } from '@estudaai/core/comandoDeVoz'
 import {
+  ANTES_DAS_ERRADAS,
   falasDoResultado,
   fraseDoPadrao,
   linhaDoErro,
   novoPedidoDaLacuna,
   resultadoDaSessao
 } from '@estudaai/core/lacuna'
+import { falasDasErradas } from '@estudaai/core/falar'
 import { Redirect, useFocusEffect, useRouter, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -56,7 +58,19 @@ function Placar(): React.JSX.Element {
   // ouve "repetir" e "concluir"
   const leitor = useLeitor()
   const voz = usePreferenciasDeVoz()
-  const falas = useMemo(() => falasDoResultado(r), [r])
+  // com o fone, depois do placar vêm as erradas, cada uma com a certa e a
+  // explicação ("próxima" pula para a seguinte)
+  const erradas = useMemo(
+    () => (fim.ouvir ? falasDasErradas(fim.questoes, fim.marcadas, fim.brancoConta) : null),
+    [fim]
+  )
+  const falas = useMemo(() => falasDoResultado(r, erradas?.falas), [r, erradas])
+  const pularErrada = (): void => {
+    if (!erradas?.falas.length) return
+    const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
+    const depois = erradas.inicios.map((k) => base + k).find((k) => k > leitor.atual)
+    leitor.falar(falas, depois ?? base + erradas.falas.length)
+  }
   const [porVoz, setPorVoz] = useState(!!fim.porVoz)
   const lerAgora = useRef(() => leitor.falar(falas))
   lerAgora.current = () => leitor.falar(falas)
@@ -82,11 +96,14 @@ function Placar(): React.JSX.Element {
     (frases, parcial) => {
       // aqui não tem letra: espera a frase final
       if (parcial) return 'nada'
-      const cmd = entenderComando(frases, { letras: [], lendoAgora: falas[leitor.atual] })
+      // o reconhecedor entrega com atraso: a fala anterior ainda pode ser eco
+      const lendo = falas.slice(Math.max(0, leitor.atual - 1), leitor.atual + 1).join(' ')
+      const cmd = entenderComando(frases, { letras: [], lendoAgora: lendo })
       if (!cmd) return leitor.falando ? 'eco' : 'nada'
       setPorVoz(false)
       if (cmd.tipo === 'repetir') leitor.falar(falas)
       else if (cmd.tipo === 'terminar') sair()
+      else if (cmd.tipo === 'proxima') pularErrada()
       else if (cmd.tipo === 'pausar') leitor.parar()
       else if (cmd.tipo === 'continuar') leitor.continuar()
       return 'comando'

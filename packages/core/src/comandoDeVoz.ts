@@ -74,10 +74,37 @@ const NOME_DA_LETRA: Record<string, string> = {
   eh: 'E'
 }
 
-/** a letra de uma frase: "opção d", "resposta d" (explícita: a voz do app
- *  não diz isso), "letra d" e "alternativa d" (a voz diz "Letra D.": contam
- *  como a letra sozinha) ou a letra sozinha ("d", "dê") */
-function letraDe(frase: string): { letra: string; explicita: boolean } | null {
+// questão de certo ou errado (letras C e E): a pessoa diz a palavra
+const CERTO_OU_ERRADO: Record<string, string> = {
+  certo: 'C',
+  certa: 'C',
+  correto: 'C',
+  correta: 'C',
+  verdadeiro: 'C',
+  verdadeira: 'C',
+  errado: 'E',
+  errada: 'E',
+  incorreto: 'E',
+  incorreta: 'E',
+  falso: 'E',
+  falsa: 'E'
+}
+const ehCertoOuErrado = (letras: readonly string[]): boolean => letras.join('') === 'CE'
+const semPergunta = (f: string): string =>
+  f
+    .replace(/\bcerto ou errado\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** a letra de uma frase: "letra d", "opção d" (explícitas: a voz do app só
+ *  diz "Dê."), a letra sozinha ("d", "dê") ou, numa questão de certo ou
+ *  errado, "certo" e "errado" (sozinhos ou com "é", "está") */
+function letraDe(frase: string, ce = false): { letra: string; explicita: boolean } | null {
+  if (ce) {
+    const m = /^(?:(?:e|eh|esta|ta|resposta|acho que)\s+)?(\w+)$/.exec(frase)
+    const l = m ? CERTO_OU_ERRADO[m[1]] : undefined
+    if (l) return { letra: l, explicita: false }
+  }
   const ex = /\b(letra|alternativa|opcao|resposta)\s+([a-z]{1,2})\b/.exec(frase)
   if (ex) {
     const l = NOME_DA_LETRA[ex[2]]
@@ -93,7 +120,12 @@ export function entenderComando(
   transcricoes: readonly string[],
   ctx: ContextoDaVoz
 ): ComandoDeVoz | null {
-  const frases = transcricoes.map(normalizarFala).filter(Boolean)
+  const ce = ehCertoOuErrado(ctx.letras)
+  // a pergunta da voz ("Certo ou errado?") veio junto da resposta: tira a
+  // pergunta; o que sobra é a pessoa (não é mais o eco dela)
+  const comPergunta = transcricoes.map(normalizarFala)
+  const frases = (ce ? comPergunta.map(semPergunta) : comPergunta).filter(Boolean)
+  const respondeuColado = ce && !!frases[0] && frases[0] !== comPergunta[0]
   const primeira = frases[0]
   if (!primeira) return null
   // eco: o que a voz do app está dizendo agora
@@ -103,16 +135,16 @@ export function entenderComando(
   // o resto da leitura não conta ("de", "e" no meio do texto)
   if (lendo && !NOME_DA_LETRA[primeira] && lendo.includes(` ${primeira} `)) return null
 
-  const letra = letraDe(primeira)
+  const letra = letraDe(primeira, ce)
   if (letra) {
     if (!ctx.letras.includes(letra.letra)) return null
     // a letra que a voz acabou de anunciar ("Dê.") é a própria voz;
     // "letra D" ou "opção D" a voz não diz, então vale
-    if (!letra.explicita && ctx.letrasLidas?.includes(letra.letra)) return null
+    if (!letra.explicita && !respondeuColado && ctx.letrasLidas?.includes(letra.letra)) return null
     // as outras transcrições apontam outra letra: pergunta
     const outra = frases
       .slice(1)
-      .map((f) => letraDe(f)?.letra)
+      .map((f) => letraDe(f, ce)?.letra)
       .find((l) => l && l !== letra.letra && ctx.letras.includes(l))
     if (outra) return { tipo: 'duvida', letras: [letra.letra, outra], ouvido: primeira }
     return { tipo: 'letra', letra: letra.letra }
@@ -165,13 +197,17 @@ function letraNaMistura(
   lendo: string,
   ctx: ContextoDaVoz
 ): { letra: string; explicita: boolean } | null {
+  if (ehCertoOuErrado(ctx.letras)) {
+    for (const p of frase.split(' ')) {
+      const l = CERTO_OU_ERRADO[p]
+      if (l && !lendo.includes(` ${p} `)) return { letra: l, explicita: false }
+    }
+  }
   for (const m of frase.matchAll(/\b(letra|alternativa|opcao|resposta)\s+([a-z]{1,2})\b/g)) {
     if (lendo.includes(` ${m[0]} `)) continue
     const l = NOME_DA_LETRA[m[2]]
     if (!l || !ctx.letras.includes(l)) continue
-    const explicita = true
-    if (!explicita && ctx.letrasLidas?.includes(l)) continue
-    return { letra: l, explicita }
+    return { letra: l, explicita: true }
   }
   return null
 }
@@ -210,5 +246,7 @@ export const VOCABULARIO_DA_VOZ = [
   'continuar',
   'terminar',
   'concluir',
-  'explicar'
+  'explicar',
+  'certo',
+  'errado'
 ]

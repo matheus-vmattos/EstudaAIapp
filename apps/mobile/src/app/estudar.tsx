@@ -7,6 +7,8 @@ import {
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
 import {
   falasCurtasDaResolucao,
+  alternativasFaladas,
+  ehCertoOuErrado,
   falasDaQuestao,
   falasDaResolucao,
   letraFalada
@@ -220,7 +222,10 @@ function Sessao(): React.JSX.Element {
     : falasDaResolucao(q, marcada)
   const falas = lendo === 'questao' ? falasQ : falasR
   // as últimas falas da questão são as alternativas; o resto, o enunciado
-  const primeiraAlternativa = falasQ.length - q.alternativas.length
+  const primeiraAlternativa = falasQ.length - alternativasFaladas(q)
+  // certo ou errado: a pessoa diz a palavra, não a letra
+  const ce = ehCertoOuErrado(q)
+  const dita = (l: string): string => (ce ? (l === 'C' ? 'Certo' : 'Errado') : letraFalada(l))
   const lida = ouvindo && leitor.falando && lendo === 'questao' ? leitor.atual : -1
 
   // a alternativa que a voz lê fica à vista: com o player aberto, D e E
@@ -247,16 +252,28 @@ function Sessao(): React.JSX.Element {
     for (const r of recentes.current) if (r.ate === Infinity) r.ate = agora
     if (leitor.falando) {
       const k = leitor.atual - primeiraAlternativa
-      recentes.current.push({
-        // como a voz diz: "Alternativa B. texto" sai "Bê. texto"
-        texto: (falas[leitor.atual] ?? '').replace(
-          /^Alternativa ([A-E])\.\s*/,
-          (_, l: string) => `${letraFalada(l)}. `
-        ),
-        letra: lendo === 'questao' && k >= 0 ? (q.alternativas[k]?.letra ?? null) : null,
-        ate: Infinity,
-        letraAte: agora + LETRA_ECO_MS
-      })
+      // "Certo ou errado?": o eco dela é como o de uma letra, só logo depois
+      // (a pessoa responde "certo" assim que a voz pergunta)
+      const pergunta = lendo === 'questao' && ce && leitor.atual === falas.length - 1
+      if (pergunta)
+        for (const l of ['C', 'E'])
+          recentes.current.push({
+            texto: '',
+            letra: l,
+            ate: Infinity,
+            letraAte: agora + LETRA_ECO_MS
+          })
+      else
+        recentes.current.push({
+          // como a voz diz: "Alternativa B. texto" sai "Bê. texto"
+          texto: (falas[leitor.atual] ?? '').replace(
+            /^Alternativa ([A-E])\.\s*/,
+            (_, l: string) => `${letraFalada(l)}. `
+          ),
+          letra: lendo === 'questao' && k >= 0 ? (q.alternativas[k]?.letra ?? null) : null,
+          ate: Infinity,
+          letraAte: agora + LETRA_ECO_MS
+        })
     }
     recentes.current = recentes.current.filter((r) => r.ate > agora - ECO_MS)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -481,24 +498,33 @@ function Sessao(): React.JSX.Element {
         marcar(cmd.letra)
         // diz a letra que entendeu: quem não olha a tela sabe na hora. O
         // "Bê." do app entra no eco: ouvido de volta, não marca de novo
-        leitor.avisar(`${letraFalada(cmd.letra)}.`)
+        leitor.avisar(`${dita(cmd.letra)}.`)
         recentes.current.push({
-          texto: `${letraFalada(cmd.letra)}.`,
+          texto: ce ? '' : `${letraFalada(cmd.letra)}.`,
           letra: cmd.letra,
           ate: Date.now() + 1000,
           letraAte: Date.now() + ECO_MS
         })
         if (emProva) {
-          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · marcada`, tipo: 'info' })
+          setAvisoDeVoz({
+            texto: `Entendi: ${ce ? dita(cmd.letra).toLowerCase() : cmd.letra} · marcada`,
+            tipo: 'info'
+          })
         } else if (voz.conferirSozinho) {
-          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · confere em 1 s`, tipo: 'marcou' })
+          setAvisoDeVoz({
+            texto: `Entendi: ${ce ? dita(cmd.letra).toLowerCase() : cmd.letra} · confere em 1 s`,
+            tipo: 'marcou'
+          })
           conferirEm.current = setTimeout(() => {
             conferirEm.current = null
             setAvisoDeVoz(null)
             conferirAgora.current(true)
           }, CONFERIR_SOZINHO_MS)
         } else {
-          setAvisoDeVoz({ texto: `Entendi: ${cmd.letra} · diga “conferir”`, tipo: 'marcou' })
+          setAvisoDeVoz({
+            texto: `Entendi: ${ce ? dita(cmd.letra).toLowerCase() : cmd.letra} · diga “conferir”`,
+            tipo: 'marcou'
+          })
         }
         return
       case 'duvida':
@@ -1096,7 +1122,7 @@ function Sessao(): React.JSX.Element {
                   <Pressable
                     accessibilityRole="switch"
                     accessibilityState={{ checked: voz.responderFalando }}
-                    accessibilityLabel={`Responder falando · ${textoDoMicrofone(escuta, voz.responderFalando, !!conferirEm.current, conferida)}`}
+                    accessibilityLabel={`Responder falando · ${textoDoMicrofone(escuta, voz.responderFalando, !!conferirEm.current, conferida, ce)}`}
                     onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
                     // segurar: manda o registro do microfone (em qualquer estado)
                     onLongPress={enviarRegistroDaEscuta}
@@ -1164,7 +1190,8 @@ function Sessao(): React.JSX.Element {
                         escuta,
                         voz.responderFalando,
                         !!conferirEm.current,
-                        conferida
+                        conferida,
+                        ce
                       )}
                     </Texto>
                   </Pressable>
@@ -1427,11 +1454,13 @@ function textoDoMicrofone(
   escuta: ReturnType<typeof useEscuta>,
   ligado: boolean,
   confirmando: boolean,
-  conferida: boolean
+  conferida: boolean,
+  ce = false
 ): string {
   if (!ligado) return 'Responder falando · toque para ligar'
   if (confirmando) return textoDaEscuta(escuta, 'diga “desfazer” ou “conferir”')
   if (conferida) return textoDaEscuta(escuta, '“explicar”, “repetir” ou “próxima”')
+  if (ce) return textoDaEscuta(escuta, 'diga “certo”, “errado” ou “repetir”')
   return textoDaEscuta(escuta, 'diga “letra B”, “repetir” ou “pausar”')
 }
 
