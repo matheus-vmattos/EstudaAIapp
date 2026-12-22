@@ -488,7 +488,8 @@ export const ANTES_DAS_ERRADAS = 'Agora, as que você errou. Diga “próxima”
  *  de falasDasErradas), cada assunto e o padrão */
 export function falasDoResultado(r: ResultadoDaSessao, erradas: readonly string[] = []): string[] {
   // "acertou" não tem gênero: "um certa", "dois certas" soavam errado
-  const comeco = [`Acertou ${r.certas} de ${r.total}.`, r.resumo]
+  const placar = r.certas ? `Acertou ${r.certas} de ${r.total}.` : `Nenhuma certa de ${r.total}.`
+  const comeco = [placar, r.resumo]
   const fim = [
     ...r.assuntos.map((a) => `${a.nome}: ${a.certas} de ${a.total}.`),
     ...(r.padrao ? [fraseDoPadrao(r.padrao)] : []),

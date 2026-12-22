@@ -124,10 +124,13 @@ export function entenderComando(
   // a pergunta da voz ("Certo ou errado?") veio junto da resposta: tira a
   // pergunta; o que sobra é a pessoa (não é mais o eco dela)
   const comPergunta = transcricoes.map(normalizarFala)
-  const frases = (ce ? comPergunta.map(semPergunta) : comPergunta).filter(Boolean)
-  const respondeuColado = ce && !!frases[0] && frases[0] !== comPergunta[0]
+  // cada transcrição com a sua versão sem a pergunta: a melhor que era só
+  // a pergunta é eco, e não promove uma alternativa ("certo") no lugar dela
+  const sem = ce ? comPergunta.map(semPergunta) : comPergunta
+  if (!sem[0]) return null
+  const respondeuColado = ce && sem[0] !== comPergunta[0]
+  const frases = sem.filter(Boolean)
   const primeira = frases[0]
-  if (!primeira) return null
   // eco: o que a voz do app está dizendo agora
   const lendo = ctx.lendoAgora ? ` ${normalizarFala(ctx.lendoAgora)} ` : ''
   if (primeira.split(' ').length > MAX_PALAVRAS) return comandoNaMistura(frases, lendo, ctx)

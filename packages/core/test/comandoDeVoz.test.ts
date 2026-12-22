@@ -33,8 +33,9 @@ describe('certo ou errado', () => {
     const logo = { ...ce, letrasLidas: ['C', 'E'] }
     expect(entenderComando(['certo ou errado certo'], logo)).toEqual({ tipo: 'letra', letra: 'C' })
     expect(entenderComando(['certo ou errado errado'], logo)).toEqual({ tipo: 'letra', letra: 'E' })
-    // só a pergunta: eco
+    // só a pergunta: eco, mesmo com "certo" como outra transcrição
     expect(entenderComando(['certo ou errado'], logo)).toBeNull()
+    expect(entenderComando(['certo ou errado', 'certo'], logo)).toBeNull()
   })
   it('no parcial, age na hora (não espera como a letra solta)', () => {
     expect(comandoNoParcial(['certo'], ce)).toEqual({

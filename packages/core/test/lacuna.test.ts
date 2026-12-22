@@ -426,5 +426,6 @@ describe('Resultado em voz alta', () => {
     ])
     expect(falas[4]).toMatch(/^SFN/)
     expect(falasDoResultado(r)).not.toContain(ANTES_DAS_ERRADAS)
+    expect(falasDoResultado({ ...r, certas: 0 })[0]).toBe('Nenhuma certa de dois.')
   })
 })

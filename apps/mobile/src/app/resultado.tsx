@@ -57,6 +57,8 @@ function Placar(): React.JSX.Element {
   // acabou com o fone ligado: lê o Resultado; com "Responder falando",
   // ouve "repetir" e "concluir"
   const leitor = useLeitor()
+  const acabouHaPouco = useRef<{ texto: string; ate: number }[]>([])
+  const falaAnterior = useRef<string | null>(null)
   const voz = usePreferenciasDeVoz()
   // com o fone, depois do placar vêm as erradas, cada uma com a certa e a
   // explicação ("próxima" pula para a seguinte)
@@ -65,6 +67,16 @@ function Placar(): React.JSX.Element {
     [fim]
   )
   const falas = useMemo(() => falasDoResultado(r, erradas?.falas), [r, erradas])
+  // a fala que acabou vale como eco por 3 s (o reconhecedor entrega atrasado)
+  useEffect(() => {
+    const agora = Date.now()
+    if (falaAnterior.current)
+      acabouHaPouco.current = [
+        ...acabouHaPouco.current.filter((r) => r.ate > agora),
+        { texto: falaAnterior.current, ate: agora + 3000 }
+      ]
+    falaAnterior.current = leitor.falando ? (falas[leitor.atual] ?? null) : null
+  }, [leitor.atual, leitor.falando, falas])
   const pularErrada = (): void => {
     if (!erradas?.falas.length) return
     const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
@@ -96,8 +108,13 @@ function Placar(): React.JSX.Element {
     (frases, parcial) => {
       // aqui não tem letra: espera a frase final
       if (parcial) return 'nada'
-      // o reconhecedor entrega com atraso: a fala anterior ainda pode ser eco
-      const lendo = falas.slice(Math.max(0, leitor.atual - 1), leitor.atual + 1).join(' ')
+      // o reconhecedor entrega com atraso: a fala que acabou há pouco ainda
+      // pode ser eco (por um tempo, não enquanto a seguinte durar)
+      const agora = Date.now()
+      const lendo = [
+        ...acabouHaPouco.current.filter((r) => r.ate > agora).map((r) => r.texto),
+        falas[leitor.atual] ?? ''
+      ].join(' ')
       const cmd = entenderComando(frases, { letras: [], lendoAgora: lendo })
       if (!cmd) return leitor.falando ? 'eco' : 'nada'
       setPorVoz(false)
