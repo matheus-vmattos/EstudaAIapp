@@ -26,6 +26,7 @@ import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
 import {
   anotarEscuta,
+  enviarRegistroDaEscuta,
   textoDaEscuta,
   tocarNaEscuta,
   useEscuta,
@@ -57,6 +58,8 @@ type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: 
 /** quanto tempo o que a voz leu ainda conta como eco: o reconhecedor
  *  entrega o texto com atraso */
 const ECO_MS = 4000
+/** parciais e a final de uma mesma fala chegam dentro deste tempo */
+const MESMA_FALA_MS = 3000
 /** respondeu falando: confere sozinho depois de dizer a letra */
 const CONFERIR_SOZINHO_MS = 1000
 /** e, lido o resultado, a próxima questão vem depois deste silêncio */
@@ -115,6 +118,8 @@ function Sessao(): React.JSX.Element {
   const conferirEm = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** respondeu falando: depois do resultado, vai sozinho para a próxima */
   const avancarEm = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** o último comando feito num parcial (para a final dele não repetir) */
+  const jaFeito = useRef<{ chave: string; ate: number } | null>(null)
   /** a resolução lida é a curta (respondeu falando) até pedir "explicar" */
   const [resolucaoCurta, setResolucaoCurta] = useState(false)
   /** a dica do "explicar" sai só na primeira resolução curta da sessão */
@@ -274,21 +279,23 @@ function Sessao(): React.JSX.Element {
           .map((r) => r.letra)
           .filter((l): l is string => !!l)
       }
-      if (parcial) {
-        // ainda falando: age já no comando claro; a letra solta espera um instante
-        const p = comandoNoParcial(frases, ctx)
-        if (!p) return 'nada'
-        if (p.esperar) return 'esperar'
-        executarComando(p.comando)
-        return 'comando'
-      }
-      const cmd = entenderComando(frases, ctx)
-      if (cmd) {
-        executarComando(cmd)
-        return 'comando'
-      }
+      // ainda falando: age já no comando claro; a letra solta ("bê", "de")
+      // espera a frase final (pode ser o começo de "de novo")
+      const p = parcial ? comandoNoParcial(frases, ctx) : null
+      const cmd = parcial ? (p && !p.esperar ? p.comando : null) : entenderComando(frases, ctx)
       // a voz do app lendo (ou acabou de ler): é eco, não mostra
-      return rec.length > 0 ? 'eco' : 'nada'
+      if (!cmd) return parcial ? 'nada' : rec.length > 0 ? 'eco' : 'nada'
+      // o mesmo comando logo depois é a mesma fala (outro parcial dela ou a
+      // final): não faz de novo. A final fecha a fala; o próximo vale.
+      const chave = cmd.tipo === 'letra' ? `letra ${cmd.letra}` : cmd.tipo
+      const feito = jaFeito.current
+      if (feito && feito.chave === chave && feito.ate > agora) {
+        jaFeito.current = parcial ? { chave, ate: agora + MESMA_FALA_MS } : null
+        return 'comando'
+      }
+      jaFeito.current = parcial ? { chave, ate: agora + MESMA_FALA_MS } : null
+      executarComando(cmd)
+      return 'comando'
     }
   )
   /** cada resultado curto ganha uma vez; cancelar troca a vez e o fim da
@@ -1046,6 +1053,8 @@ function Sessao(): React.JSX.Element {
                     accessibilityState={{ checked: voz.responderFalando }}
                     accessibilityLabel={`Responder falando · ${textoDoMicrofone(escuta, voz.responderFalando, !!conferirEm.current, conferida)}`}
                     onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
+                    // segurar: manda o registro do microfone (em qualquer estado)
+                    onLongPress={enviarRegistroDaEscuta}
                     style={estilos.microfone}
                   >
                     <Icone
@@ -1101,6 +1110,8 @@ function Sessao(): React.JSX.Element {
                     accessibilityRole="button"
                     accessibilityLabel="Microfone"
                     onPress={() => tocarNaEscuta(escuta, voz.responderFalando)}
+                    // segurar: manda o registro do microfone (em qualquer estado)
+                    onLongPress={enviarRegistroDaEscuta}
                     style={[estilos.linhaDoMicrofone, { borderTopColor: t.borda }]}
                   >
                     <Texto tom="medio" style={{ flex: 1, fontSize: 13, lineHeight: 17 }}>
