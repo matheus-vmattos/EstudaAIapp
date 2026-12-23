@@ -1016,3 +1016,110 @@ e a linha da bandeira some). Com voz: de 18 para 13 botões na tela, e as
 5 alternativas à vista no 360×640.
 
 **Precisa de mockup aprovado antes de programar.**
+
+---
+
+## Teste 5 — rodada funcional de 23/12/2026 (Muse, a pedido do Matheus)
+
+Contexto: versão web publicada (matheus-vmattos.github.io/EstudaAIapp),
+conta de teste matheusvmattos1+teste@gmail.com, personas aluno de concurso
+(Banestes) e professor. Começou em largura de celular; no meio o navegador
+de teste trocou para janela larga (desktop), o que expôs de novo o quadro
+cortado em janela larga. Main testada inclui os PRs de voz até o #61.
+
+Veredito: aluno consegue estudar de verdade (próximo passo claro, treino
+completo com explicação boa no erro e no acerto); professor cria e publica,
+mas sem questão Certo/Errado e sem progresso dos alunos.
+
+### Alta
+
+1. **Tela em branco sem indicador continua** (regressão não corrigida): ao
+   tocar IR na home (/estudar), ao terminar a sessão (/resultado), ao abrir
+   Revisar cartões (/revisar), Nova atividade, abrir nota e ao trocar para a
+   aba Questões, a tela fica totalmente branca por instantes, sem spinner nem
+   texto. Turmas e Links mostram um spinner pequeno — o padrão existe, só não
+   foi aplicado nessas telas. Para o aluno, parece travamento bem na hora de
+   começar a estudar.
+2. **Professor não consegue fazer questão Certo/Errado**: no formulário
+   "Escrever" da atividade só há alternativas A–E, todas obrigatórias. Com só
+   Certo/Errado preenchidos, o erro é "Escreva a alternativa C.", depois D
+   etc. Foi preciso inventar alternativas falsas para publicar. É o ponto que
+   o Matheus levantou em 17/12 (bancas estilo Cespe), ainda aberto.
+3. **Números do aluno não fecham**: home mostra "NOTA —/6,0" mesmo após 11
+   questões respondidas no dia; na aba Questões, "Português — 1 respondida ·
+   acerto — · 0 que errei" e "Vendas — 10 respondidas · acerto 100% · 1 que
+   errei". O aluno não sabe se está indo bem.
+
+### Média
+
+4. Importação "Gerar com a sua IA" segue só pela área de transferência, sem
+   campo manual de colar (conhecido, confirmado). O erro ensina bem, mas quem
+   não consegue dar a permissão de colar fica sem caminho. Novo: selecionar
+   "10 questões" em Montar treino gera pedido pedindo "30 questões" — a
+   quantidade escolhida não vai para o pedido.
+5. Quadro de rascunho cortado em janela larga (conhecido, confirmado): área
+   pontilhada ocupa ~40% da largura. Além disso, o quadro continua aberto
+   cobrindo a alternativa E ao passar para a próxima questão; só fecha pelo
+   menu ⋯, sem X no próprio quadro.
+6. Recarregar em /resultado joga para a home e o resultado some. Já
+   /nota/<id>, /links, /questoes, /cartoes e /turmas/<id> recarregam no lugar
+   certo, com os dados.
+7. Notas: "142 novas" e selo NOVA em praticamente tudo (diluição confirmada)
+   e contradição interna — o topo diz "8 de 8 assuntos com nota", mas a lista
+   mostra quase todos "sem anotação ainda".
+8. Voz: ligar "Responder falando" liga junto "Abrir a questão já lendo"
+   (avisado, ok), mas desligar "Responder falando" NÃO desliga o "Abrir já
+   lendo" — leitura automática fica sem a pessoa perceber. Restaurado tudo
+   desligado e confirmado após sair/entrar.
+9. Perfil não mostra o objetivo/edital atual nem data da prova editável; o
+   objetivo só aparece indiretamente na home ("PROVA 32 dias").
+
+### Baixa
+
+10. Login: e-mail não é lembrado após sair, sem "mostrar senha"; "Continuar
+    com Google" domina e o e-mail é link secundário. "Esqueci minha senha"
+    visível, entrada rápida.
+11. Textos: ranking "Muse (teste)(você)" sem espaço; "do professor" sem nome
+    na turma Teste; no resultado, linhas de matéria são botões desativados
+    com cara de tocáveis.
+12. Home em janela larga com muito espaço vazio e barra de abas espalhada
+    (cosmético; foco é celular).
+
+### O que funcionou bem (não regredir)
+
+- Home: "PRÓXIMO PASSO" com botão IR; após treino 10/10 o próximo passo
+  mudou sozinho de matéria e a sequência foi de 0 para 1 d.
+- Tela de questões enxuta: topo limpo (X, 1/10, fone, ⋯, cronômetro que
+  pausa), tesoura com "Desfazer", CONFERIR só ativa após selecionar,
+  explicação específica no erro ("Você marcou C: Essa é a perecibilidade.")
+  e confirmação do porquê no acerto; Mapa permite pular; placar final claro.
+- Player de leitura com partes ("Lendo · Enunciado"), pausa, velocidade e
+  microfone visível; após conferir, lê o "Resultado".
+- Questões: sets recentes, filtros por matéria e Montar treino claros
+  (pesos, 5/10/20/30, "Só as que eu errei" com contagem, prévia).
+- Cartões: revisão fluida, intervalos sãos (novo: Errei 1 min, Difícil
+  5 min, Bom 10 min, Fácil 8 d; maduro: Bom 17 d, Fácil 39 d), contadores
+  atualizando.
+- Turmas: ranking somando certo (1/1 + 4/5 = 5/6, 83%); rascunho de atividade
+  guardado sozinho ("Guardada — só você vê"); publicar funcionou; convite
+  com código e validade visíveis.
+- Notas e Links persistem após trocar de aba e recarregar; sair/entrar
+  mantém estado, objetivo e configurações de voz.
+
+### Dados de teste criados (nada apagado, nada de outras pessoas alterado)
+
+- 1 questão errada de propósito (sessão interrompida pela troca de
+  navegador) + treino completo 10/10 em Vendas; 3 cartões revisados.
+- Atividade publicada na turma própria "Teste Muse — professor":
+  "Teste Muse 23/12 — 2 questões" (Pix Certo/Errado adaptado para 5
+  alternativas + capital do ES).
+- Nota em Vendas "Teste Muse 23/12 — nota"; link "Teste Muse 23/12 — Pix
+  BCB" em Conhecimentos Bancários.
+- Voz ligada e desligada, restaurada ao estado original.
+
+### Não testado (não é aprovação)
+
+Teclado do celular, áudio real no fone, reconhecimento de voz do "Responder
+falando", gestos nativos, compartilhamento de arquivo do Android, colar
+resposta real de IA (só até o erro de colar) e revisão de erradas na tela de
+resultado (a sessão completa foi 10/10).
