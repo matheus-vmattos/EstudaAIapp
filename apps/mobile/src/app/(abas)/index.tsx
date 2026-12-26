@@ -753,6 +753,8 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
               { backgroundColor: t.folha, borderColor: t.borda }
             ]}
             contentContainerStyle={estilos.dentroDaFolha}
+            // a dobra pode cair entre dois itens: a barra mostra que há mais
+            persistentScrollbar
           >
             <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
             <Rotulo>Conta</Rotulo>

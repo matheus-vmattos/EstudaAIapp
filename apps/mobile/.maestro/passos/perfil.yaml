@@ -9,6 +9,11 @@ appId: app.estudaai
           visible: "Perfil e configurações"
           timeout: 15000
 - tapOn: "Perfil e configurações"
+# a folha rola: "Apagar conta" é o último item
+- scrollUntilVisible:
+    element: "Apagar conta"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Apagar conta"
 - assertVisible: "Apagar sua conta"
 # sem digitar, tocar não faz nada
