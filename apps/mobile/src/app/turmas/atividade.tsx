@@ -9,6 +9,7 @@ import {
   resumoDaQuestao,
   QUANTAS_NA_ATIVIDADE,
   QUESTOES_DO_ALUNO,
+  prazoEm,
   type PrazoDoRascunho
 } from '@estudaai/core/turmas'
 import type { Questao } from '@estudaai/core/tipos'
@@ -47,12 +48,6 @@ type Prazo = PrazoDoRascunho
 /** na lista de conferir, antes de "Ver as outras" */
 const VISIVEIS = 4
 const LETRAS = ['A', 'B', 'C', 'D', 'E']
-
-const prazoEm = (p: Prazo): string | null => {
-  if (p === 'sem') return null
-  const d = new Date(Date.now() + Number(p) * 86_400_000)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 /** Nova atividade (canvas "Turmas · reforma", tela 1): fica guardada no
  *  aparelho enquanto o professor vai à IA. O que chega (colado ou pelo

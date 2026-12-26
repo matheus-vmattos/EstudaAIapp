@@ -13,6 +13,7 @@ import {
   type RespostaDeAluno,
   type TurmaResumo
 } from '@estudaai/core/turmas'
+import type { AndamentoDoSet } from '@estudaai/core/setsNaTurma'
 import type { Questao } from '@estudaai/core/tipos'
 import {
   createContext,
@@ -395,6 +396,8 @@ export interface TurmaDoProfessor {
   grupos: GrupoDeCartoes[]
   /** as questões que os alunos criaram (esperando e aprovadas) */
   dosAlunos: QuestoesDaTurma[]
+  /** os sets que mandou, com o andamento por parte */
+  sets: AndamentoDoSet[]
 }
 
 const COLUNAS_DAS_QUESTOES = 'id, turma_id, autor_id, nome, origem, questoes, situacao, criada_em'
@@ -407,7 +410,7 @@ const lerDosAlunos = (turmaId: string) =>
     .returns<QuestoesDaTurma[]>()
 
 export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfessor | null> {
-  const [m, a, g, q] = await Promise.all([
+  const [m, a, g, q, s] = await Promise.all([
     supabase
       .from('membros_da_turma')
       .select('user_id, apelido, situacao, entrou_em')
@@ -426,7 +429,8 @@ export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfe
       .eq('turma_id', turmaId)
       .order('criado_em', { ascending: false })
       .returns<GrupoDeCartoes[]>(),
-    lerDosAlunos(turmaId)
+    lerDosAlunos(turmaId),
+    supabase.rpc('andamento_dos_sets', { p_turma: turmaId })
   ])
   if (m.error || a.error || g.error) return null
   const ids = (a.data ?? []).map((x) => x.id)
@@ -453,7 +457,8 @@ export async function lerTurmaDoProfessor(turmaId: string): Promise<TurmaDoProfe
     respostas,
     grupos: g.data ?? [],
     // antes da migração das questões dos alunos, a tabela não existe: segue sem
-    dosAlunos: q.error ? [] : (q.data ?? [])
+    dosAlunos: q.error ? [] : (q.data ?? []),
+    sets: s.error || !Array.isArray(s.data) ? [] : (s.data as AndamentoDoSet[])
   }
 }
 
@@ -522,6 +527,9 @@ const turmasMudadas = new Set<string>()
 export function turmaMudou(id: string): boolean {
   return turmasMudadas.delete(id)
 }
+export function marcarTurmaMudada(id: string): void {
+  turmasMudadas.add(id)
+}
 
 export async function criarAtividade(o: {
   turmaId: string
@@ -533,6 +541,25 @@ export async function criarAtividade(o: {
     .from('atividades_da_turma')
     .insert({ turma_id: o.turmaId, nome: o.nome.trim(), questoes: o.questoes, prazo: o.prazo })
   if (!error) turmasMudadas.add(o.turmaId)
+  return !error
+}
+
+/** a mesma atividade em várias turmas: ou vai em todas, ou em nenhuma */
+export async function criarAtividades(o: {
+  turmas: string[]
+  nome: string
+  questoes: Questao[]
+  prazo: string | null
+}): Promise<boolean> {
+  const { error } = await supabase.from('atividades_da_turma').insert(
+    o.turmas.map((turma_id) => ({
+      turma_id,
+      nome: o.nome.trim(),
+      questoes: o.questoes,
+      prazo: o.prazo
+    }))
+  )
+  if (!error) o.turmas.forEach(marcarTurmaMudada)
   return !error
 }
 

@@ -1,4 +1,12 @@
-import { Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View
+} from 'react-native'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 import { Folha } from './GerarComIa'
@@ -48,6 +56,61 @@ export function OpcaoDaFolha({
       <Texto tom={vermelho ? 'vermelho' : 'texto'} style={{ fontSize: 16 }}>
         {rotulo}
       </Texto>
+    </Pressable>
+  )
+}
+
+/** uma opção de marcar (várias) ou de escolher (uma), com a explicação */
+export function EscolhaDaFolha({
+  papel,
+  on,
+  titulo,
+  sub,
+  ocupada,
+  aoTocar
+}: {
+  papel: 'checkbox' | 'radio'
+  on: boolean
+  titulo: string
+  sub: string
+  ocupada?: boolean
+  aoTocar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  return (
+    <Pressable
+      accessibilityRole={papel}
+      accessibilityState={{ checked: on, busy: !!ocupada }}
+      aria-checked={on}
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.escolha,
+        {
+          borderColor: on ? t.bordaForte : t.borda,
+          backgroundColor: on ? t.destaqueFundo : t.painel,
+          opacity: pressed ? 0.8 : 1
+        }
+      ]}
+    >
+      <View
+        style={[
+          estilos.caixa,
+          { borderRadius: papel === 'radio' ? 11 : 6 },
+          {
+            borderColor: on ? t.destaque : t.fraco,
+            backgroundColor: on ? t.destaque : 'transparent'
+          }
+        ]}
+      >
+        {on ? <Icone nome="feito" cor={t.acaoTexto} tamanho={14} /> : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Texto style={{ fontSize: 15, lineHeight: 20 }}>{titulo}</Texto>
+        <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+          {sub}
+        </Texto>
+      </View>
+      {ocupada ? <ActivityIndicator color={t.destaque} /> : null}
     </Pressable>
   )
 }
@@ -143,6 +206,23 @@ const estilos = StyleSheet.create({
     gap: 12,
     minHeight: 52,
     borderBottomWidth: StyleSheet.hairlineWidth
+  },
+  escolha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1
+  },
+  caixa: {
+    width: 22,
+    height: 22,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   campo: {
     height: 50,

@@ -25,6 +25,7 @@ import { ExerciciosProvider } from '../dados/Exercicios'
 import { FilaProvider } from '../dados/Fila'
 import { GerarProvider, useGerar } from '../dados/Gerar'
 import { SessaoProvider, useSessao } from '../dados/Sessao'
+import { SetsDaTurmaProvider } from '../dados/SetsDaTurma'
 import { SetsSeusProvider } from '../dados/SetsSeus'
 import { TurmasProvider, useTurmas } from '../dados/Turmas'
 import { TemaProvider, useTema } from '../tema/TemaProvider'
@@ -269,7 +270,9 @@ export default function RootLayout(): React.JSX.Element | null {
                     <CartoesProvider>
                       <AnotacoesProvider>
                         <SetsSeusProvider>
-                          <Pilha />
+                          <SetsDaTurmaProvider>
+                            <Pilha />
+                          </SetsDaTurmaProvider>
                         </SetsSeusProvider>
                       </AnotacoesProvider>
                     </CartoesProvider>

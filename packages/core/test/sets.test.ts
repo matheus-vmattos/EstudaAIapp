@@ -10,7 +10,8 @@ import {
   quaisFaltam,
   quandoChegou,
   comParte,
-  ordemDaParte,
+  andamentoDaParte,
+  proximasDaParte,
   parteDe,
   semParte,
   setsDoBanco,
@@ -258,8 +259,12 @@ describe('sets seus', () => {
     expect(sortearDasPartes(partes, 2, ult)).toHaveLength(2)
   })
 
-  it('uma parte: as que faltam primeiro', () => {
-    const ult = new Map([['1', r('1', true)]])
-    expect(ordemDaParte(parteDe(set('a', ['1', '2', '3'])), ult)).toEqual(['2', '3', '1'])
+  it('uma parte: continua com as que faltam; feita inteira, volta com todas', () => {
+    const p = parteDe(set('a', ['1', '2', '3']))
+    expect(proximasDaParte(p, new Map([['1', r('1', true)]]))).toEqual(['2', '3'])
+    const tudo = new Map(['1', '2', '3'].map((id) => [id, r(id, id !== '2')]))
+    expect(proximasDaParte(p, tudo)).toEqual(['1', '2', '3'])
+    expect(andamentoDaParte(p.ids, tudo)).toEqual({ feitas: 3, total: 3, pct: 67 })
+    expect(andamentoDaParte(p.ids, new Map())).toEqual({ feitas: 0, total: 3, pct: null })
   })
 })

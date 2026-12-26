@@ -1,22 +1,27 @@
 import type { Resposta } from '@estudaai/core/proximoPasso'
 import {
   MAX_PARTES,
+  andamentoDaParte,
   comParte,
   idDoSetSeu,
   parteDe,
+  quandoChegou,
   questoesDasPartes,
   semParte,
+  type OrigemDoSet,
   type SetDeQuestoes,
   type SetSeu
 } from '@estudaai/core/sets'
+import { idDoSetDaTurma, ultimasDoSet, type SetDaTurma } from '@estudaai/core/setsNaTurma'
 import { useRouter, type Href } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import { useSetsSeus } from '../dados/SetsSeus'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES } from '../tema/tokens'
-import { CampoDaFolha, DoisBotoes, FolhaModal } from './FolhaSimples'
+import { CampoDaFolha, DoisBotoes, EscolhaDaFolha, FolhaModal } from './FolhaSimples'
 import { Icone } from './Icone'
+import { Chip, origemEscrita } from './Sets'
 import { Numero, Rotulo, Texto } from './Texto'
 
 const questoesEscrito = (n: number): string => (n === 1 ? '1 questão' : `${n} questões`)
@@ -25,6 +30,11 @@ const partesEscrito = (n: number): string => (n === 1 ? '1 parte' : `${n} partes
 export function useAbrirSetSeu(): (s: SetSeu) => void {
   const router = useRouter()
   return (s) => router.push(`/set/${encodeURIComponent(idDoSetSeu(s.id))}` as Href)
+}
+
+export function useAbrirSetDaTurma(): (id: string) => void {
+  const router = useRouter()
+  return (id) => router.push(`/set/${encodeURIComponent(idDoSetDaTurma(id))}` as Href)
 }
 
 /** uma linha de set seu: título, partes, questões e quantas já fez */
@@ -181,42 +191,15 @@ export function FolhaPorNumSet({
           seus.sets.map((s) => {
             const dentro = s.partes.some((p) => p.set === set.id)
             return (
-              <Pressable
+              <EscolhaDaFolha
                 key={s.id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: dentro, busy: mexendo === s.id }}
-                aria-checked={dentro}
-                onPress={() => void alternar(s)}
-                style={({ pressed }) => [
-                  estilos.opcao,
-                  {
-                    borderColor: dentro ? t.bordaForte : t.borda,
-                    backgroundColor: dentro ? t.destaqueFundo : t.painel,
-                    opacity: pressed ? 0.8 : 1
-                  }
-                ]}
-              >
-                <View
-                  style={[
-                    estilos.caixa,
-                    {
-                      borderColor: dentro ? t.destaque : t.fraco,
-                      backgroundColor: dentro ? t.destaque : 'transparent'
-                    }
-                  ]}
-                >
-                  {dentro ? <Icone nome="feito" cor={t.acaoTexto} tamanho={14} /> : null}
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Texto numberOfLines={1} style={{ fontSize: 15 }}>
-                    {s.titulo}
-                  </Texto>
-                  <Numero tom="fraco" style={{ fontSize: 11 }}>
-                    {s.partes.length ? partesEscrito(s.partes.length) : 'vazio'}
-                  </Numero>
-                </View>
-                {mexendo === s.id ? <ActivityIndicator color={t.destaque} /> : null}
-              </Pressable>
+                papel="checkbox"
+                on={dentro}
+                titulo={s.titulo}
+                sub={s.partes.length ? partesEscrito(s.partes.length) : 'vazio'}
+                ocupada={mexendo === s.id}
+                aoTocar={() => void alternar(s)}
+              />
             )
           })
         )}
@@ -263,7 +246,147 @@ export function FolhaPorNumSet({
   )
 }
 
+/** "Pôr outro set": dentro do set seu, marca quais sets inteiros entram */
+export function FolhaPorSets({
+  s,
+  sets,
+  fechar
+}: {
+  s: SetSeu
+  sets: SetDeQuestoes[] | null
+  fechar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const seus = useSetsSeus()
+  const [origem, setOrigem] = useState<OrigemDoSet | null>(null)
+  const [mexendo, setMexendo] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const vistos = (sets ?? []).filter((x) => !origem || x.origem === origem)
+
+  const alternar = async (x: SetDeQuestoes): Promise<void> => {
+    if (mexendo) return
+    const dentro = s.partes.some((p) => p.set === x.id)
+    if (!dentro && s.partes.length >= MAX_PARTES) {
+      setErro(`Um set tem no máximo ${MAX_PARTES} partes.`)
+      return
+    }
+    setMexendo(x.id)
+    setErro(null)
+    const e = await seus.mudar(s.id, {
+      partes: dentro ? semParte(s.partes, x.id) : comParte(s.partes, x)
+    })
+    setMexendo(null)
+    if (e) setErro(e)
+  }
+
+  return (
+    <FolhaModal visivel fechar={fechar}>
+      <Rotulo style={{ fontSize: 13 }}>{`Pôr em “${s.titulo}”`}</Rotulo>
+      <Texto tom="medio" style={{ fontSize: 14, lineHeight: 20 }}>
+        Toque nos sets que entram. Cada um entra inteiro, como uma parte.
+      </Texto>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Chip titulo="Todos" ligado={!origem} aoTocar={() => setOrigem(null)} />
+        <Chip titulo="Da sua IA" ligado={origem === 'ia'} aoTocar={() => setOrigem('ia')} />
+        <Chip
+          titulo="Do EstudaAI"
+          ligado={origem === 'estudaai'}
+          aoTocar={() => setOrigem('estudaai')}
+        />
+      </View>
+      {!sets ? <ActivityIndicator color={t.destaque} /> : null}
+      {sets && !vistos.length ? (
+        <Texto tom="medio" style={{ fontSize: 15, lineHeight: 21 }}>
+          {origem === 'ia'
+            ? 'Nenhum da sua IA ainda. Em Questões, toque em Gerar questões: a resposta vira um set.'
+            : 'Nenhum set por aqui ainda.'}
+        </Texto>
+      ) : null}
+      <View style={{ gap: 6 }}>
+        {vistos.map((x) => (
+          <EscolhaDaFolha
+            key={x.id}
+            papel="checkbox"
+            on={s.partes.some((p) => p.set === x.id)}
+            titulo={x.titulo}
+            sub={[origemEscrita(x), quandoChegou(x.chegouEm), questoesEscrito(x.ids.length)]
+              .filter(Boolean)
+              .join(' · ')}
+            ocupada={mexendo === x.id}
+            aoTocar={() => void alternar(x)}
+          />
+        ))}
+      </View>
+      {erro ? (
+        <Texto tom="vermelho" style={{ fontSize: 14 }}>
+          {erro}
+        </Texto>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        onPress={fechar}
+        style={[estilos.pronto, { backgroundColor: t.destaque }]}
+      >
+        <Texto style={{ fontFamily: FONTES.titulo, letterSpacing: 1.5, color: t.acaoTexto }}>
+          PRONTO
+        </Texto>
+      </Pressable>
+    </FolhaModal>
+  )
+}
+
+/** um set que o professor mandou: título, turma e quantas já fez */
+export function LinhaDoSetDaTurma({
+  s,
+  semTurma,
+  aoTocar
+}: {
+  s: SetDaTurma
+  /** já está na tela da turma: não repete o nome */
+  semTurma?: boolean
+  aoTocar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const a = andamentoDaParte(questoesDasPartes(s.partes), ultimasDoSet(s.minhas))
+  const sub = `${semTurma ? '' : `da turma ${s.turma} · `}${partesEscrito(s.partes.length)} · ${questoesEscrito(a.total)}`
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${s.titulo}${a.feitas ? '' : ', novo'}. ${sub}. ${a.feitas} de ${a.total} feitas`}
+      onPress={aoTocar}
+      style={({ pressed }) => [
+        estilos.linha,
+        { borderColor: t.bordaForte, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
+      ]}
+    >
+      <Icone nome="pessoas" cor={t.destaque} tamanho={18} />
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Texto numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 20 }}>
+            {s.titulo}
+          </Texto>
+          {a.feitas ? null : (
+            <View style={[estilos.novo, { backgroundColor: t.destaqueFundo }]}>
+              <Rotulo tom="destaque" style={{ fontSize: 10, letterSpacing: 1 }}>
+                NOVO
+              </Rotulo>
+            </View>
+          )}
+        </View>
+        <Numero tom="fraco" numberOfLines={1} style={{ fontSize: 11 }}>
+          {sub}
+        </Numero>
+      </View>
+      <Numero tom="medio" style={{ fontSize: 12 }}>
+        {`${a.feitas}/${a.total}`}
+      </Numero>
+      <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+    </Pressable>
+  )
+}
+
 const estilos = StyleSheet.create({
+  novo: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   linha: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -283,14 +406,6 @@ const estilos = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 14,
     borderWidth: 1
-  },
-  caixa: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center'
   },
   pronto: { height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }
 })

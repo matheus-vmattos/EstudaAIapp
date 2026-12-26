@@ -33,6 +33,8 @@ export interface TurmaResumo {
   apelido?: string
   professor?: string
   para_fazer?: number
+  /** os sets que o professor mandou e o aluno ainda não começou (ids) */
+  sets_novos?: string[]
   // os dois: alunos podem criar questões; e se passam pelo professor antes
   alunos_criam?: boolean
   aprovar_questoes?: boolean
@@ -393,6 +395,14 @@ export function cartoesDoTexto(texto: string): { cartoes: CartaoSimples[]; fora:
 // ---------- rascunho da atividade (fica no aparelho) ----------
 
 export type PrazoDoRascunho = 'sem' | '3' | '7'
+
+/** o dia do prazo (AAAA-MM-DD, no fuso do aparelho), ou null sem prazo */
+export function prazoEm(p: PrazoDoRascunho, agora = new Date()): string | null {
+  if (p === 'sem') return null
+  const d = new Date(agora)
+  d.setDate(d.getDate() + Number(p))
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 /** A atividade que o professor está montando: fica guardada enquanto ele vai
  *  à IA (sair do app não perde nada) e é para onde o Compartilhar pode

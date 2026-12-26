@@ -126,6 +126,7 @@ export function Chip({
       ]}
     >
       <Texto
+        numberOfLines={1}
         tom={ligado ? 'destaque' : 'texto'}
         style={{ fontSize: 13, lineHeight: 18, fontFamily: ligado ? FONTES.textoMedio : undefined }}
       >
@@ -151,6 +152,8 @@ const estilos = StyleSheet.create({
   trilho: { height: 4, borderRadius: 2 },
   chip: {
     minHeight: 40,
+    // nome comprido corta com reticências em vez de vazar da caixa
+    maxWidth: '100%',
     paddingHorizontal: 14,
     borderRadius: 20,
     borderWidth: 1,

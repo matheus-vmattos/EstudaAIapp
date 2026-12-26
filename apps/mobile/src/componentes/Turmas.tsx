@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useCartoes } from '../dados/Cartoes'
 import { useSessao } from '../dados/Sessao'
 import { useTurmas } from '../dados/Turmas'
-import { prefixoDoGrupo, type GrupoDeCartoes } from '@estudaai/core/turmas'
+import { prefixoDoGrupo, type GrupoDeCartoes, type TurmaResumo } from '@estudaai/core/turmas'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 import { Icone, type NomeDoIcone } from './Icone'
@@ -182,9 +182,14 @@ export function Inicial({ nome }: { nome: string }): React.JSX.Element {
   )
 }
 
+/** sets que o professor mandou e o aluno ainda não abriu */
+export const setsNaoAbertos = (x: TurmaResumo, vistos: Set<string> | null): number =>
+  vistos ? (x.sets_novos ?? []).filter((id) => !vistos.has(id)).length : 0
+
 /** cartões que chegaram de outra pessoa e ainda não foram estudados nem
  *  deixados para depois; e quanto espera a pessoa nas turmas (o número da aba:
- *  pedidos para aceitar, atividades para fazer e esses cartões) */
+ *  pedidos para aceitar, atividades para fazer, sets que chegaram e ainda não
+ *  abriu e esses cartões) */
 export function useEsperando(): { chegaram: GrupoDeCartoes[]; total: number } {
   const { sessao } = useSessao()
   const eu = sessao?.user.id ?? ''
@@ -203,7 +208,9 @@ export function useEsperando(): { chegaram: GrupoDeCartoes[]; total: number } {
       (n, x) =>
         n +
         (x.papel === 'professor' ? (x.pedidos ?? 0) : 0) +
-        (x.papel === 'aluno' && x.situacao !== 'pedido' ? (x.para_fazer ?? 0) : 0),
+        (x.papel === 'aluno' && x.situacao !== 'pedido'
+          ? (x.para_fazer ?? 0) + setsNaoAbertos(x, vistos)
+          : 0),
       0
     )
     return { chegaram, total: nasTurmas + chegaram.length }

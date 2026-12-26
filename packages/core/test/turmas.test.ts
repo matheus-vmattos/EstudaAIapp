@@ -14,6 +14,7 @@ import {
   lerAtividadeDaIa,
   linkDoConvite,
   pedidoDeAtividade,
+  prazoEm,
   questaoEscrita,
   resumoDaAtividade,
   situacaoDoAluno,
@@ -268,5 +269,13 @@ describe('textos da turma', () => {
     expect(quantosCartoes(3)).toBe('3 cartões')
     expect(quantasQuestoes(1)).toBe('1 questão')
     expect(quantasQuestoes(0)).toBe('0 questões')
+  })
+})
+
+describe('prazoEm', () => {
+  it('sem prazo é null; 3 e 7 dias contam no dia do aparelho, virando mês e ano', () => {
+    expect(prazoEm('sem')).toBeNull()
+    expect(prazoEm('3', new Date(2026, 1, 26, 23, 59))).toBe('2026-03-01')
+    expect(prazoEm('7', new Date(2026, 11, 26, 0, 1))).toBe('2027-01-02')
   })
 })
