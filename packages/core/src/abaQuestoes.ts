@@ -13,7 +13,7 @@ import {
   type Passo,
   type Resposta
 } from './proximoPasso'
-import { semAcento } from './texto'
+import { mesmoNome } from './texto'
 
 /** respostas para a matéria contar como medida (o mesmo da nota estimada) */
 export const MIN_PARA_MEDIR = 3
@@ -41,7 +41,7 @@ export interface MateriaDaAba {
   noBanco: number
 }
 
-const mesmo = (a: string, b: string): boolean => semAcento(a).trim() === semAcento(b).trim()
+const mesmo = mesmoNome
 const questoesEscrito = (n: number): string => (n === 1 ? '1 questão' : `${n} questões`)
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 

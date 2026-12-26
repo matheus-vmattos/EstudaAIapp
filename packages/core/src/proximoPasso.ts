@@ -6,7 +6,7 @@ import { maisNovasPrimeiro, type QuestaoDoBanco } from './banco'
 import { noDoTopico, sugerirCausaRaiz, type Desempenho, type SugestaoDeCausa } from './causaRaiz'
 import type { PacoteDeEdital } from './edital'
 import { fracaoDaNota } from './plano'
-import { semAcento } from './texto'
+import { maisAntigo, mesmoNome } from './texto'
 
 /** uma linha de public.respostas */
 export interface Resposta {
@@ -41,7 +41,7 @@ const ACERTO_SEM_MEDIDA = 0.4
 /** respostas para uma matéria contar como medida na nota */
 const MIN_PARA_MEDIR = 3
 
-const mesmo = (a: string, b: string): boolean => semAcento(a).trim() === semAcento(b).trim()
+const mesmo = mesmoNome
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 const minutos = (n: number): string => `~${n * MINUTOS_POR_QUESTAO} min`
 const questoes = (n: number): string => (n === 1 ? '1 questão' : `${n} questões`)
@@ -49,7 +49,7 @@ const questoes = (n: number): string => (n === 1 ? '1 questão' : `${n} questõe
 /** a última resposta de cada questão: refazer certo apaga o erro */
 export function ultimas(respostas: Resposta[]): Map<string, Resposta> {
   const r = new Map<string, Resposta>()
-  for (const x of [...respostas].sort((a, b) => a.quando.localeCompare(b.quando)))
+  for (const x of [...respostas].sort((a, b) => maisAntigo(a.quando, b.quando)))
     r.set(x.questaoId, x)
   return r
 }
@@ -78,7 +78,7 @@ export const RECENTES = 40
 export function recentesDaMateria(respostas: Resposta[], materia: string): Resposta[] {
   return respostas
     .filter((r) => mesmo(r.materia, materia))
-    .sort((a, b) => b.quando.localeCompare(a.quando))
+    .sort((a, b) => maisAntigo(b.quando, a.quando))
     .slice(0, RECENTES)
 }
 
@@ -173,7 +173,7 @@ function passoDosErros(
   const doBanco = new Map(banco.map((q) => [q.id, q]))
   const erradas = [...ult.values()]
     .filter((r) => !r.certa && doBanco.has(r.questaoId))
-    .sort((a, b) => b.quando.localeCompare(a.quando))
+    .sort((a, b) => maisAntigo(b.quando, a.quando))
     .map((r) => doBanco.get(r.questaoId)!)
   if (!erradas.length) return null
   const contagem = new Map<string, number>()
