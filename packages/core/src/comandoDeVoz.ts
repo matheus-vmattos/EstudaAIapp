@@ -226,6 +226,9 @@ const MAX_NO_PARCIAL = 2
  *  agir sem esperar o silêncio do fim da frase. `esperar`: a letra solta
  *  ("de", "a", "e") pode ser o começo de outra coisa ("de novo",
  *  "alternativa"): só vale se o parcial não mudar por um instante. */
+// "volta", "volte", "volta a", "volte a": podem virar "volta a ler" (continuar)
+const COMECO_DE_VOLTA_A_LER = /^volt[ae](?: a)?$/
+
 export function comandoNoParcial(
   transcricoes: readonly string[],
   ctx: ContextoDaVoz
@@ -236,7 +239,8 @@ export function comandoNoParcial(
   const comando = entenderComando(transcricoes, ctx)
   if (!comando) return null
   // "volta" pode ser o começo de "volta a ler" (continuar): espera também
-  const esperar = Object.prototype.hasOwnProperty.call(NOME_DA_LETRA, frase) || frase === 'volta'
+  const esperar =
+    Object.prototype.hasOwnProperty.call(NOME_DA_LETRA, frase) || COMECO_DE_VOLTA_A_LER.test(frase)
   return { comando, esperar }
 }
 

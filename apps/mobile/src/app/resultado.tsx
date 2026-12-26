@@ -59,6 +59,9 @@ function Placar(): React.JSX.Element {
   const leitor = useLeitor()
   const acabouHaPouco = useRef<{ texto: string; ate: number }[]>([])
   const falaAnterior = useRef<string | null>(null)
+  // onde a leitura parou: o leitor volta a 0 quando acaba sozinho, e
+  // "voltar"/"próxima" depois do fim precisam saber que já passou de tudo
+  const ondeParou = useRef(0)
   const voz = usePreferenciasDeVoz()
   // com o fone, depois do placar vêm as erradas, cada uma com a certa e a
   // explicação ("próxima" pula para a seguinte)
@@ -76,16 +79,19 @@ function Placar(): React.JSX.Element {
         { texto: falaAnterior.current, ate: agora + 3000 }
       ]
     falaAnterior.current = leitor.falando ? (falas[leitor.atual] ?? null) : null
+    if (leitor.falando) ondeParou.current = leitor.atual
   }, [leitor.atual, leitor.falando, falas])
+  const posicao = (): number => (leitor.falando ? leitor.atual : ondeParou.current)
   // "voltar": a errada anterior (na primeira, ela de novo; passadas as
   // erradas, a última)
   const voltarErrada = (): void => {
     if (!erradas?.falas.length) return
     const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
     const inicios = erradas.inicios.map((k) => base + k)
-    const agora = inicios.filter((k) => k <= leitor.atual).length - 1
+    const onde = posicao()
+    const agora = inicios.filter((k) => k <= onde).length - 1
     const alvo =
-      leitor.atual >= base + erradas.falas.length
+      onde >= base + erradas.falas.length
         ? inicios[inicios.length - 1]
         : inicios[Math.max(0, agora - 1)]
     leitor.falar(falas, alvo)
@@ -93,7 +99,7 @@ function Placar(): React.JSX.Element {
   const pularErrada = (): void => {
     if (!erradas?.falas.length) return
     const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
-    const depois = erradas.inicios.map((k) => base + k).find((k) => k > leitor.atual)
+    const depois = erradas.inicios.map((k) => base + k).find((k) => k > posicao())
     leitor.falar(falas, depois ?? base + erradas.falas.length)
   }
   const [porVoz, setPorVoz] = useState(!!fim.porVoz)

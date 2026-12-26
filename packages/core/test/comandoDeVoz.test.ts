@@ -12,7 +12,8 @@ describe('voltar', () => {
     expect(entenderComando(['volte a ler'], ctx)).toEqual({ tipo: 'continuar' })
   })
   it('no parcial, "volta" espera (pode virar "volta a ler"); "voltar" age', () => {
-    expect(comandoNoParcial(['volta'], ctx)?.esperar).toBe(true)
+    for (const f of ['volta', 'volte', 'volta a', 'volte a'])
+      expect(comandoNoParcial([f], ctx)?.esperar).toBe(true)
     expect(comandoNoParcial(['voltar'], ctx)).toEqual({
       comando: { tipo: 'voltar' },
       esperar: false
