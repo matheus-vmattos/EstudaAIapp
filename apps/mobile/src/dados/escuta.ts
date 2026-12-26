@@ -6,7 +6,7 @@ import {
   type ExpoSpeechRecognitionResultEvent
 } from 'expo-speech-recognition'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Alert, Platform, Share } from 'react-native'
+import { Alert, AppState, Platform, Share } from 'react-native'
 
 /** Responder falando: as escolhas (do aparelho, como o tema e a velocidade)
  *  e a escuta com o reconhecimento de voz do próprio celular. Nada é gravado
@@ -578,6 +578,26 @@ export function useEscuta(
   }, [ligada, tentativa, noAparelho])
 
   return { estado, ouvido, tentarDeNovo }
+}
+
+/** O app está na frente? Um piscar (a tela de permissão do sistema, a cortina
+ *  de notificações) não conta: só é fundo depois de 1,5 s. */
+export function useAppAberto(): boolean {
+  const [aberto, setAberto] = useState(true)
+  useEffect(() => {
+    let fundo: ReturnType<typeof setTimeout> | null = null
+    const s = AppState.addEventListener('change', (e) => {
+      if (fundo) clearTimeout(fundo)
+      fundo = null
+      if (e === 'active') setAberto(true)
+      else fundo = setTimeout(() => setAberto(false), 1500)
+    })
+    return () => {
+      if (fundo) clearTimeout(fundo)
+      s.remove()
+    }
+  }, [])
+  return aberto
 }
 
 /** A linha do microfone. `dica`: o que dá para dizer agora. Com uma frase

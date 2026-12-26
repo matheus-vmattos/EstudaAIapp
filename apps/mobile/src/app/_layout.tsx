@@ -68,6 +68,7 @@ function Pilha(): React.JSX.Element {
           <Stack.Screen name="anotacoes/[materia]" />
           <Stack.Screen name="nota/[id]" />
           <Stack.Screen name="apagar-conta" />
+          <Stack.Screen name="ensinar-voz" />
           <Stack.Screen name="exercicios/conferir" />
           <Stack.Screen name="exercicios/[lista]" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="turmas/nova" />

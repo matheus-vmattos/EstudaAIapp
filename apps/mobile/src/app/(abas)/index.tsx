@@ -21,7 +21,16 @@ import {
 import { lacunas, notaPorSemana, quantoFalta } from '@estudaai/core/evolucao'
 import { useRouter, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View
+} from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
 import { CartaoDoObjetivo } from '../../componentes/SemObjetivo'
 import { GraficoDaNota, Lacunas, SemEvolucao, umaCasa } from '../../componentes/Evolucao'
@@ -31,6 +40,7 @@ import { Icone } from '../../componentes/Icone'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
+import { Secundario } from '../../componentes/Turmas'
 import { useAtualizacao } from '../../dados/atualizacao'
 import { useEstudo } from '../../dados/Estudo'
 import {
@@ -47,6 +57,7 @@ import { useFila } from '../../dados/Fila'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
 import type { Preferencia } from '../../tema/TemaProvider'
+import { useVozEnsinada } from '../../dados/vozEnsinada'
 import { useTema } from '../../tema/TemaProvider'
 import { FONTES, RAIO } from '../../tema/tokens'
 
@@ -605,6 +616,81 @@ const TEMAS: { valor: Preferencia; nome: string }[] = [
   { valor: 'claro', nome: 'Claro' }
 ]
 
+/** Ajustes › Voz: ensinar a voz (uma vez) ou, já ensinada, refazer e apagar */
+function EnsinarVoz({ abrir }: { abrir: () => void }): React.JSX.Element | null {
+  const { t } = useTema()
+  const { noAparelho } = usePreferenciasDeVoz()
+  const { pronta, letras, comandos, mudouOReconhecimento, apagar } = useVozEnsinada(noAparelho)
+  const [certeza, setCerteza] = useState(false)
+  if (!pronta) return null
+  if (!letras && !comandos)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Ensinar a minha voz"
+        onPress={abrir}
+        style={[
+          estilos.compartilhar,
+          { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }
+        ]}
+      >
+        <Icone nome="microfone" cor={t.destaque} tamanho={22} />
+        <View style={{ flex: 1 }}>
+          <Texto style={{ fontSize: 15, lineHeight: 21 }}>Ensinar a minha voz</Texto>
+          <Texto tom="medio" style={{ fontSize: 13, lineHeight: 18 }}>
+            O app erra as suas letras? Diga cada uma 3 vezes. Leva cerca de 1 minuto.
+          </Texto>
+        </View>
+        <Icone nome="seguir" cor={t.medio} tamanho={18} />
+      </Pressable>
+    )
+  const partes = [
+    letras ? `${letras} ${letras === 1 ? 'letra' : 'letras'}` : '',
+    comandos ? `${comandos} ${comandos === 1 ? 'comando' : 'comandos'}` : ''
+  ].filter(Boolean)
+  return (
+    <View
+      style={[
+        estilos.compartilhar,
+        {
+          borderColor: t.borda,
+          backgroundColor: t.painel,
+          flexDirection: 'column',
+          alignItems: 'stretch'
+        }
+      ]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Icone nome="feito" cor={t.verde} tamanho={20} />
+        <View style={{ flex: 1 }}>
+          <Texto style={{ fontSize: 15, lineHeight: 21 }}>
+            {`Sua voz: ${partes.join(' e ')} ensinad${comandos ? 'o' : 'a'}${letras + comandos === 1 ? '' : 's'}`}
+          </Texto>
+          <Texto tom="medio" style={{ fontSize: 13, lineHeight: 18 }}>
+            {mudouOReconhecimento
+              ? 'Você mudou o reconhecimento de voz: vale refazer.'
+              : 'Fica só neste celular.'}
+          </Texto>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Secundario titulo="Refazer" aoTocar={abrir} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Secundario
+            titulo={certeza ? 'Apagar mesmo?' : 'Apagar'}
+            aoTocar={() => {
+              if (certeza) apagar()
+              setCerteza(!certeza)
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  )
+}
+
 function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): React.JSX.Element {
   const { t, preferencia, mudarPreferencia } = useTema()
   const { sessao, sair, objetivo } = useSessao()
@@ -641,9 +727,9 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
     fecharTudo()
     void sair()
   }
-  const abrir = (rota: '/termos' | '/privacidade' | '/apagar-conta'): void => {
+  const abrir = (rota: '/termos' | '/privacidade' | '/apagar-conta' | '/ensinar-voz'): void => {
     fechar()
-    router.push(rota)
+    router.push(rota as Href)
   }
   return (
     <Modal visible={aberto} transparent animationType="fade" onRequestClose={fecharTudo}>
@@ -659,7 +745,15 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
             sair={sairAgora}
           />
         ) : (
-          <View style={[estilos.folha, { backgroundColor: t.folha, borderColor: t.borda }]}>
+          // rola: em celular pequeno, o fim da folha ficava fora da tela
+          <ScrollView
+            style={[
+              estilos.folha,
+              estilos.folhaQueRola,
+              { backgroundColor: t.folha, borderColor: t.borda }
+            ]}
+            contentContainerStyle={estilos.dentroDaFolha}
+          >
             <View style={[estilos.alca, { backgroundColor: t.trilho }]} />
             <Rotulo>Conta</Rotulo>
             <Texto tom="medio">{sessao?.user.email}</Texto>
@@ -700,7 +794,7 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
                 <Texto style={{ fontSize: 15, lineHeight: 21 }}>Responder falando</Texto>
                 <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
                   Liga junto “Abrir a questão já lendo”: a voz lê e o microfone escuta. Diga
-                  “repetir”, a letra, “conferir”, “próxima” ou “pausar”. Usa o reconhecimento de voz
+                  “repetir”, a letra, “próxima”, “voltar” ou “pausar”. Usa o reconhecimento de voz
                   do celular; nada é gravado.
                 </Texto>
                 {avisoDoMicrofone ? (
@@ -734,6 +828,7 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
                 />
               </View>
             ) : null}
+            {voz.responderFalando ? <EnsinarVoz abrir={() => abrir('/ensinar-voz')} /> : null}
             {voz.responderFalando && podeNoAparelho ? (
               <View
                 style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
@@ -807,7 +902,7 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
             >
               Apagar conta
             </Texto>
-          </View>
+          </ScrollView>
         )}
       </View>
     </Modal>
@@ -1021,6 +1116,8 @@ const estilos = StyleSheet.create({
     maxWidth: 520,
     alignSelf: 'center'
   },
+  folhaQueRola: { padding: 0, paddingBottom: 0, flexGrow: 0, maxHeight: '90%' },
+  dentroDaFolha: { padding: 18, paddingBottom: 34, gap: 10 },
   alca: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
   legais: { flexDirection: 'row', justifyContent: 'center', gap: 24, paddingTop: 4 },
   sair: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }
