@@ -1,5 +1,6 @@
 import { formatoDaBanca } from '@estudaai/core/bancoCompartilhado'
 import { textoDoPedido, type PedidoParaIa } from '@estudaai/core/gerarComIa'
+import { errosAntigosNaSessao } from '@estudaai/core/erros'
 import { entenderComando, pareceEco } from '@estudaai/core/comandoDeVoz'
 import {
   ANTES_DAS_ERRADAS,
@@ -14,10 +15,12 @@ import { Redirect, useFocusEffect, useRouter, type Href } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Enviado, Folha } from '../componentes/GerarComIa'
+import { ErrosAntigos } from '../componentes/ErrosAntigos'
 import { Icone } from '../componentes/Icone'
 import { Botao } from '../componentes/Painel'
 import { Tela } from '../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../componentes/Texto'
+import { Secundario } from '../componentes/Turmas'
 import { useEstudo } from '../dados/Estudo'
 import { textoDaEscuta, tocarNaEscuta, useEscuta, usePreferenciasDeVoz } from '../dados/escuta'
 import { idDoPedido, useGerar } from '../dados/Gerar'
@@ -34,6 +37,9 @@ export default function Resultado(): React.JSX.Element {
   if (!fim) return <Redirect href="/" />
   return <Placar />
 }
+
+const tituloDeRefazer = (n: number): string =>
+  n === 1 ? 'Refazer a que errou' : `Refazer as ${n} que errou`
 
 function Placar(): React.JSX.Element {
   const { t } = useTema()
@@ -53,6 +59,20 @@ function Placar(): React.JSX.Element {
   useEffect(() => {
     if (pedido && chegou === pedido.id) setPedido(null)
   }, [pedido, chegou])
+  // os erros antigos que esta sessão mexeu: conta uma vez, quando ela acaba
+  // (refazer daqui não muda o que ela fez)
+  const antigos = useMemo(
+    () =>
+      fim.atividade || fim.treino
+        ? null
+        : errosAntigosNaSessao(
+            fim.questoes.flatMap((q, k) => (fim.marcadas[k] ? [q.id] : [])),
+            estudo.respostas ?? [],
+            objetivo?.data_prova
+          ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fim]
+  )
   const minutos = Math.max(1, Math.round(fim.segundos / 60))
 
   // acabou com o fone ligado: lê o Resultado; com "Responder falando",
@@ -171,6 +191,24 @@ function Placar(): React.JSX.Element {
     router.push('/estudar')
   }
 
+  // todas as que errou agora, numa sessão só
+  const erradasAgora = r.assuntos.flatMap((a) => a.erros.map((e) => e.questaoId))
+  const refazerTodas = (): void => {
+    leitor.parar()
+    const titulo =
+      erradasAgora.length === 1 ? 'Refazer a que errou' : `Refazer as ${erradasAgora.length}`
+    if (fim.treino)
+      estudo.abrirTreino({
+        chave: 'refazer',
+        titulo,
+        questoes: fim.questoes.filter((q) => erradasAgora.includes(q.id)),
+        embaralhar: true
+      })
+    else estudo.abrir({ motivo: 'lacunas', titulo, detalhe: '', questoes: erradasAgora }, false)
+    // no lugar desta tela: ao acabar, Concluir não volta para este resultado
+    router.replace('/estudar')
+  }
+
   // atividade da turma: a correção, com o comentário de cada letra
   const verCorrecao = (id: string): void => {
     leitor.parar()
@@ -239,6 +277,8 @@ function Placar(): React.JSX.Element {
           {r.resumo}
         </Texto>
       </View>
+
+      {antigos ? <ErrosAntigos e={antigos} /> : null}
 
       <View style={{ gap: 8 }}>
         <Rotulo tom="fraco" style={{ fontSize: 12 }}>
@@ -334,6 +374,14 @@ function Placar(): React.JSX.Element {
       ) : null}
 
       <View style={{ flex: 1, minHeight: 12 }} />
+      {erradasAgora.length && !fim.atividade ? (
+        // com um padrão nos erros, a ação principal é treinar a lacuna
+        r.padrao ? (
+          <Secundario titulo={tituloDeRefazer(erradasAgora.length)} aoTocar={refazerTodas} />
+        ) : (
+          <Botao titulo={tituloDeRefazer(erradasAgora.length)} aoTocar={refazerTodas} />
+        )
+      ) : null}
       {fim.ouvir ? (
         <View style={[estilos.player, { borderColor: t.bordaForte, backgroundColor: t.folha }]}>
           {porVoz ? (

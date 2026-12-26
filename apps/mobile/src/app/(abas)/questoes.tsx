@@ -15,6 +15,7 @@ import {
   valeEscrito,
   type MateriaDaAba
 } from '@estudaai/core/abaQuestoes'
+import { feitasNaSessao } from '@estudaai/core/continuar'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
 import { passoLivre, perfilDoEdital } from '@estudaai/core/livre'
 import { assuntosDe, filtrarQuestoes, type Situacao } from '@estudaai/core/sets'
@@ -33,6 +34,7 @@ import {
   View
 } from 'react-native'
 import { QuestoesDaEscola } from '../../componentes/Exercicios'
+import { FolhaModal, OpcaoDaFolha } from '../../componentes/FolhaSimples'
 import { FolhaChegou, FolhaGerar, FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
 import { Chip, LinhaDoSet, useAbrirSet, useSets } from '../../componentes/Sets'
@@ -87,10 +89,13 @@ function QuestoesDoEdital(): React.JSX.Element {
   const edital =
     objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
   const notaDe0a10 = objetivo?.nota_minima != null && objetivo.nota_minima <= 10
+  const prova = objetivo?.data_prova
   const materias = useMemo(
     () =>
-      banco && respostas && edital ? materiasDaAba(banco, respostas, edital, notaDe0a10) : null,
-    [banco, respostas, edital, notaDe0a10]
+      banco && respostas && edital
+        ? materiasDaAba(banco, respostas, edital, notaDe0a10, { prova })
+        : null,
+    [banco, respostas, edital, notaDe0a10, prova]
   )
   // o cartão do topo: a matéria que mais rende; "trocar" passa para a próxima
   const [vez, setVez] = useState(0)
@@ -108,6 +113,11 @@ function QuestoesDoEdital(): React.JSX.Element {
     estudo.abrir(passo, false, prova)
     router.push('/estudar')
   }
+  // um simulado ficou no meio: começar outro perde as marcadas dele
+  const [outroSimulado, setOutroSimulado] = useState<number | null>(null)
+  const parado = estudo.parada?.prova ? estudo.parada : null
+  const pedirSimulado = (total: number): void =>
+    parado ? setOutroSimulado(total) : abrirSimulado(total)
   const abrirSimulado = (total: number): void => {
     if (!banco || !respostas || !edital) return
     const s = simulado(banco, respostas, edital, total)
@@ -178,7 +188,7 @@ function QuestoesDoEdital(): React.JSX.Element {
           treino={treino}
           sessaoDoTreino={sessaoDoTreino}
           ir={ir}
-          abrirSimulado={abrirSimulado}
+          abrirSimulado={pedirSimulado}
           gerarDe={setGerarDe}
         />
       ) : (
@@ -385,6 +395,35 @@ function QuestoesDoEdital(): React.JSX.Element {
           />
         ) : null}
       </Modal>
+      <FolhaModal visivel={outroSimulado !== null} fechar={() => setOutroSimulado(null)}>
+        <Texto accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24 }}>
+          Você tem um simulado no meio
+        </Texto>
+        {parado ? (
+          <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
+            {`${parado.titulo}: ${feitasNaSessao(parado)} de ${parado.questoes.length} marcadas. Começar outro apaga essas respostas.`}
+          </Texto>
+        ) : null}
+        <Botao
+          titulo="Continuar o que parou"
+          aoTocar={() => {
+            setOutroSimulado(null)
+            estudo.continuar(false)
+            router.push('/estudar')
+          }}
+        />
+        <OpcaoDaFolha
+          rotulo="Apagar e começar outro"
+          icone="lixo"
+          vermelho
+          aoTocar={() => {
+            const total = outroSimulado
+            setOutroSimulado(null)
+            estudo.esquecerParada()
+            if (total !== null) abrirSimulado(total)
+          }}
+        />
+      </FolhaModal>
     </Tela>
   )
 }
@@ -1063,7 +1102,7 @@ function FolhaDaMateria({
   gerar: () => void
 }): React.JSX.Element {
   const { t } = useTema()
-  const disponiveis = m.livres.length + m.erros.length
+  const disponiveis = m.livres.length + m.confirmar.length + m.erros.length
   const medida =
     m.acerto === null
       ? m.feitas

@@ -110,8 +110,9 @@ describe('situacaoDaTrilha e passoLivre', () => {
     const r2 = [...r, resposta('a7', TRILHA[0], true)]
     const p2 = passoLivre(perfil(), banco, r2)
     expect(p2.tipo === 'questoes' && p2.indice).toBe(1)
-    // o tópico confere sem acento e sem caixa
-    expect(p2.tipo === 'questoes' && p2.passo.questoes).toEqual(['b0', 'b1'])
+    // o tópico confere sem acento e sem caixa; a corrigida (há mais de 2 dias)
+    // volta no fim, para confirmar
+    expect(p2.tipo === 'questoes' && p2.passo.questoes).toEqual(['b0', 'b1', 'a7'])
   })
 
   it('etapa sem questões: pedir mais; tudo feito: fim', () => {

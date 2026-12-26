@@ -18,6 +18,13 @@ import {
   type LinhaDoBanco
 } from '@estudaai/core/bancoCompartilhado'
 import { CATALOGO } from '@estudaai/core/catalogo'
+import {
+  donoDaSessao,
+  guardarSessao,
+  lerSessao,
+  type AndamentoDaSessao,
+  type SessaoParaContinuar
+} from '@estudaai/core/continuar'
 import type { PacoteDeEdital } from '@estudaai/core/edital'
 import type { Questao } from '@estudaai/core/tipos'
 import { diaLocal, type Passo } from '@estudaai/core/proximoPasso'
@@ -43,6 +50,10 @@ import { supabase } from './supabase'
  *  estudados e a sessão aberta agora. */
 
 export interface SessaoDeEstudo {
+  /** as do seu banco: dá para sair e continuar depois */
+  id?: string
+  /** voltou a um treino que ficou no meio: onde estava */
+  andamento?: AndamentoDaSessao
   titulo: string
   questoes: QuestaoDoBanco[]
   /** abre já lendo em voz alta */
@@ -99,6 +110,15 @@ interface ValorDoEstudo {
   /** conta hoje na sequência (estudou cartões, por exemplo) */
   marcarDia: () => Promise<void>
   sessao: SessaoDeEstudo | null
+  /** o treino que ficou no meio (vale por 2 dias) */
+  parada: SessaoParaContinuar | null
+  continuar: (ouvir: boolean) => void
+  /** guarda no aparelho onde a sessão está (a cada resposta) */
+  guardarAndamento: (a: AndamentoDaSessao) => void
+  /** saiu da questão: o Início mostra o que ficou guardado */
+  mostrarParada: () => void
+  /** terminou (`id` da sessão) ou deixou para lá (sem id): não há o que continuar */
+  esquecerParada: (id?: string) => void
   abrir: (passo: Passo, ouvir: boolean, prova?: { minutos: number | null }) => void
   /** abre a atividade da turma na mesma tela do estudo (na ordem do professor) */
   abrirAtividade: (a: { id: string; turmaId: string; nome: string; questoes: Questao[] }) => void
@@ -159,6 +179,30 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
   const [fim, setFim] = useState<FimDaSessao | null>(null)
   const [vez, setVez] = useState(0)
   const objetivoId = objetivo?.id
+
+  // o treino que ficou no meio. A cada resposta vai só para o aparelho; o
+  // estado (que redesenha o app) muda quando a pessoa sai da questão
+  const chaveDaParada = objetivoId ? `continuar:${objetivoId}` : null
+  const textoDaParada = useRef<string | null>(null)
+  const [guardada, setGuardada] = useState<string | null>(null)
+  useEffect(() => {
+    textoDaParada.current = null
+    setGuardada(null)
+    if (!chaveDaParada) return
+    let vale = true
+    void AsyncStorage.getItem(chaveDaParada)
+      .then((v) => {
+        // já começou outra enquanto lia: fica a nova
+        if (!vale || !v || textoDaParada.current) return
+        if (!donoDaSessao(v)) return AsyncStorage.removeItem(chaveDaParada)
+        textoDaParada.current = v
+        setGuardada(v)
+      })
+      .catch(() => undefined)
+    return () => {
+      vale = false
+    }
+  }, [chaveDaParada])
 
   // o banco: primeiro o guardado no aparelho (abre na hora), depois o novo
   useEffect(() => {
@@ -257,6 +301,11 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
   const banco = useMemo(
     () => (curado === null ? null : juntarBanco([curado, compartilhado])),
     [curado, compartilhado]
+  )
+
+  const parada = useMemo(
+    () => (guardada && banco ? lerSessao(guardada, banco) : null),
+    [guardada, banco]
   )
 
   // respostas, dias e causas dispensadas: primeiro a cópia do aparelho (abre
@@ -445,10 +494,46 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
         passo.questoes.flatMap((id) => porId.get(id) ?? []),
         { emBlocos: !!prova }
       )
-      setSessao({ titulo: passo.titulo, questoes, ouvir, prova })
+      setSessao({ id: novoId(), titulo: passo.titulo, questoes, ouvir, prova })
     },
     [banco]
   )
+
+  const continuar = useCallback(
+    (ouvir: boolean) => {
+      if (!parada) return
+      const { id, titulo, questoes, prova, ...andamento } = parada
+      setSessao({ id, titulo, questoes, ouvir, prova, andamento })
+    },
+    [parada]
+  )
+
+  const esquecerParada = useCallback(
+    (id?: string) => {
+      if (id && donoDaSessao(textoDaParada.current)?.id !== id) return
+      textoDaParada.current = null
+      setGuardada(null)
+      if (chaveDaParada) void AsyncStorage.removeItem(chaveDaParada).catch(() => undefined)
+    },
+    [chaveDaParada]
+  )
+
+  const guardarAndamento = useCallback(
+    (a: AndamentoDaSessao) => {
+      if (!chaveDaParada || !sessao?.id) return
+      const dona = donoDaSessao(textoDaParada.current)
+      // um treino curto não apaga o simulado que ficou no meio
+      if (dona?.prova && !sessao.prova && dona.id !== sessao.id) return
+      const texto = guardarSessao({ ...sessao, id: sessao.id, ...a })
+      if (texto) {
+        textoDaParada.current = texto
+        void AsyncStorage.setItem(chaveDaParada, texto).catch(() => undefined)
+      } else esquecerParada(sessao.id)
+    },
+    [chaveDaParada, sessao, esquecerParada]
+  )
+
+  const mostrarParada = useCallback(() => setGuardada(textoDaParada.current), [])
 
   const abrirAtividade = useCallback(
     (a: { id: string; turmaId: string; nome: string; questoes: Questao[] }) => {
@@ -514,6 +599,11 @@ export function EstudoProvider({ children }: { children: ReactNode }): React.JSX
     retirar,
     marcarDia,
     sessao,
+    parada,
+    continuar,
+    guardarAndamento,
+    mostrarParada,
+    esquecerParada,
     abrir,
     abrirAtividade,
     abrirTreino,

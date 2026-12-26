@@ -6,6 +6,7 @@
 import { comoEntregar } from './entrega'
 import type { QuestaoDoBanco } from './banco'
 import type { PacoteDeEdital } from './edital'
+import { MAX_CONFIRMAR_NA_MATERIA, paraConfirmar, type OpcoesDosErros } from './erros'
 import type { NivelDoPedido, PedidoParaIa } from './gerarComIa'
 import { MINUTOS_POR_QUESTAO, ultimas, type Passo, type Resposta } from './proximoPasso'
 import { semAcento } from './texto'
@@ -136,7 +137,8 @@ export type PassoLivre =
 export function passoLivre(
   perfil: PerfilLivre,
   banco: QuestaoDoBanco[],
-  respostas: Resposta[]
+  respostas: Resposta[],
+  opcoes: OpcoesDosErros = {}
 ): PassoLivre {
   if (!perfil.trilha.length) return { tipo: 'trilha' }
   const etapas = situacaoDaTrilha(perfil.trilha, respostas)
@@ -147,7 +149,12 @@ export function passoLivre(
   const daEtapa = banco.filter((q) => mesmo(q.topico, etapa))
   const novas = daEtapa.filter((q) => !ult.has(q.id))
   const erradas = daEtapa.filter((q) => ult.get(q.id)?.certa === false)
-  const questoes = [...novas, ...erradas].slice(0, QUESTOES_DA_ETAPA).map((q) => q.id)
+  // erros refeitos certo voltam noutro dia, de qualquer etapa, para confirmar
+  const voltam = paraConfirmar(banco, respostas, opcoes).slice(0, MAX_CONFIRMAR_NA_MATERIA)
+  const questoes = [
+    ...[...novas, ...erradas].slice(0, QUESTOES_DA_ETAPA - voltam.length),
+    ...voltam
+  ].map((q) => q.id)
   if (!questoes.length) return { tipo: 'pedir', indice, etapa }
   const n = questoes.length
   return {

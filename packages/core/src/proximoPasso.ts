@@ -5,6 +5,12 @@
 import { maisNovasPrimeiro, type QuestaoDoBanco } from './banco'
 import { noDoTopico, sugerirCausaRaiz, type Desempenho, type SugestaoDeCausa } from './causaRaiz'
 import type { PacoteDeEdital } from './edital'
+import {
+  MAX_CONFIRMAR,
+  MAX_CONFIRMAR_NA_MATERIA,
+  paraConfirmar,
+  type OpcoesDosErros
+} from './erros'
 import { fracaoDaNota } from './plano'
 import { maisAntigo, mesmoNome } from './texto'
 
@@ -46,7 +52,8 @@ const pct = (x: number): string => `${Math.round(x * 100)}%`
 const minutos = (n: number): string => `~${n * MINUTOS_POR_QUESTAO} min`
 const questoes = (n: number): string => (n === 1 ? '1 questão' : `${n} questões`)
 
-/** a última resposta de cada questão: refazer certo apaga o erro */
+/** a última resposta de cada questão. Refazer certo tira do que está errado
+ *  agora; sair de vez da lista pede acerto em dois dias (erros.ts) */
 export function ultimas(respostas: Resposta[]): Map<string, Resposta> {
   const r = new Map<string, Resposta>()
   for (const x of [...respostas].sort((a, b) => maisAntigo(a.quando, b.quando)))
@@ -144,7 +151,21 @@ function candidatas(
     .sort((a, b) => b.nota - a.nota)
 }
 
-function passoDaMateria(c: Candidata, ult: Map<string, Resposta>, comeco: boolean): Passo {
+/** as que já podem ser confirmadas: as da matéria primeiro */
+const daMateriaPrimeiro = (qs: QuestaoDoBanco[], materia: string): QuestaoDoBanco[] => [
+  ...qs.filter((q) => mesmo(q.materia, materia)),
+  ...qs.filter((q) => !mesmo(q.materia, materia))
+]
+
+/** "3 para confirmar": erros que a pessoa refez certo e voltam noutro dia */
+const aConfirmar = (n: number): string => (n ? `, ${n} para confirmar` : '')
+
+function passoDaMateria(
+  c: Candidata,
+  ult: Map<string, Resposta>,
+  comeco: boolean,
+  confirmar: QuestaoDoBanco[]
+): Passo {
   // tópicos com menos acerto primeiro; os nunca medidos contam como 40%
   const topicos = somar(ult.values(), (r) => (mesmo(r.materia, c.nome) ? r.topico : null))
   const acertoDo = (t: string): number => {
@@ -155,12 +176,13 @@ function passoDaMateria(c: Candidata, ult: Map<string, Resposta>, comeco: boolea
   const grupos = [...porTopico(maisNovasPrimeiro(c.livres)).entries()]
     .sort(([a], [b]) => acertoDo(a) - acertoDo(b))
     .map(([, g]) => g)
-  const qs = revezar(grupos, QUESTOES_POR_MATERIA)
+  const voltam = daMateriaPrimeiro(confirmar, c.nome).slice(0, MAX_CONFIRMAR_NA_MATERIA)
+  const qs = [...revezar(grupos, QUESTOES_POR_MATERIA - voltam.length), ...voltam]
   const medida = c.acerto === null ? 'ainda não medida' : `acerto ${pct(c.acerto)}`
   return {
     motivo: 'materia',
     titulo: comeco ? `Comece por ${c.nome}` : `Treinar ${c.nome}`,
-    detalhe: `${questoes(qs.length)} · ${minutos(qs.length)} · ${medida} · vale ${pct(c.fracao)} da nota`,
+    detalhe: `${questoes(qs.length)}${aConfirmar(voltam.length)} · ${minutos(qs.length)} · ${medida} · vale ${pct(c.fracao)} da nota`,
     questoes: qs.map((q) => q.id)
   }
 }
@@ -168,14 +190,24 @@ function passoDaMateria(c: Candidata, ult: Map<string, Resposta>, comeco: boolea
 function passoDosErros(
   banco: QuestaoDoBanco[],
   ult: Map<string, Resposta>,
-  edital: PacoteDeEdital
+  edital: PacoteDeEdital,
+  confirmar: QuestaoDoBanco[]
 ): Passo | null {
   const doBanco = new Map(banco.map((q) => [q.id, q]))
   const erradas = [...ult.values()]
     .filter((r) => !r.certa && doBanco.has(r.questaoId))
     .sort((a, b) => maisAntigo(b.quando, a.quando))
     .map((r) => doBanco.get(r.questaoId)!)
-  if (!erradas.length) return null
+  const voltam = confirmar.slice(0, MAX_CONFIRMAR)
+  if (!erradas.length) {
+    if (!voltam.length) return null
+    return {
+      motivo: 'lacunas',
+      titulo: 'Confirmar o que você corrigiu',
+      detalhe: `${questoes(voltam.length)} · ${minutos(voltam.length)}`,
+      questoes: voltam.map((q) => q.id)
+    }
+  }
   const contagem = new Map<string, number>()
   for (const q of erradas) if (q.topico) contagem.set(q.topico, (contagem.get(q.topico) ?? 0) + 1)
   const topicos = [...contagem.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t)
@@ -183,9 +215,9 @@ function passoDosErros(
   // completa com questões novas dos mesmos tópicos
   const novas = revezar(
     topicos.map((t) => banco.filter((q) => q.topico === t && !ult.has(q.id))),
-    QUESTOES_NA_SESSAO - daSessao.length
+    QUESTOES_NA_SESSAO - daSessao.length - voltam.length
   )
-  const qs = [...daSessao, ...novas]
+  const qs = [...daSessao, ...voltam, ...novas]
   const porMateria = new Map<string, number>()
   for (const q of daSessao) porMateria.set(q.materia, (porMateria.get(q.materia) ?? 0) + 1)
   const principal = [...porMateria.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
@@ -196,7 +228,7 @@ function passoDosErros(
   return {
     motivo: 'lacunas',
     titulo: nomes.length ? `Lacunas: ${listar(nomes)}` : 'Refazer seus erros',
-    detalhe: `${questoes(qs.length)}, ${daSessao.length} dos seus erros · ${minutos(qs.length)}${vale}`,
+    detalhe: `${questoes(qs.length)}, ${daSessao.length} dos seus erros${aConfirmar(voltam.length)} · ${minutos(qs.length)}${vale}`,
     questoes: qs.map((q) => q.id)
   }
 }
@@ -205,20 +237,22 @@ function passoDosErros(
 export function proximoPasso(
   banco: QuestaoDoBanco[],
   respostas: Resposta[],
-  edital: PacoteDeEdital
+  edital: PacoteDeEdital,
+  opcoes: OpcoesDosErros = {}
 ): { agora: Passo | null; depois: Passo[] } {
   const ult = ultimas(respostas)
+  const confirmar = paraConfirmar(banco, respostas, opcoes)
   const noBanco = new Set(banco.map((q) => q.id))
   const pendentes = [...ult.values()].filter((r) => !r.certa && noBanco.has(r.questaoId)).length
-  const erros = passoDosErros(banco, ult, edital)
+  const erros = passoDosErros(banco, ult, edital, confirmar)
   const fila = candidatas(banco, ult, edital).map((c, i) =>
-    passoDaMateria(c, ult, i === 0 && ult.size === 0)
+    passoDaMateria(c, ult, i === 0 && ult.size === 0, confirmar)
   )
   if (erros && pendentes >= ERROS_PARA_LACUNAS) return { agora: erros, depois: fila.slice(0, 2) }
   if (!fila.length) return { agora: erros, depois: [] }
-  const refazer = erros
-    ? [{ ...erros, titulo: pendentes === 1 ? 'Refazer 1 erro' : `Refazer ${pendentes} erros` }]
-    : []
+  const refazer = !pendentes
+    ? []
+    : [{ ...erros!, titulo: pendentes === 1 ? 'Refazer 1 erro' : `Refazer ${pendentes} erros` }]
   return { agora: fila[0], depois: [...refazer, ...fila.slice(1)].slice(0, 2) }
 }
 
@@ -278,6 +312,31 @@ export function notaEstimada(edital: PacoteDeEdital, respostas: Resposta[]): num
     pontos += fracoes[i] * (r.filter((x) => x.certa).length / r.length)
   })
   return medida < 0.5 ? null : Math.round((pontos / medida) * 100) / 10
+}
+
+/** O que falta para a nota estimada aparecer: a parte da prova já medida e
+ *  quantas respostas dar em quais matérias (as que mais valem primeiro) até
+ *  somar metade. `faltam` vazio: já dá para estimar. */
+export function faltaParaANota(
+  edital: PacoteDeEdital,
+  respostas: Resposta[]
+): { medida: number; faltam: { nome: string; questoes: number }[] } {
+  const materias = edital.materias.map((m, i) => ({
+    nome: m.nome,
+    fracao: fracaoDaNota(edital)[i],
+    tem: recentesDaMateria(respostas, m.nome).length
+  }))
+  const medida = materias.reduce((a, m) => a + (m.tem >= MIN_PARA_MEDIR ? m.fracao : 0), 0)
+  const faltam: { nome: string; questoes: number }[] = []
+  let soma = medida
+  for (const m of materias
+    .filter((x) => x.tem < MIN_PARA_MEDIR && x.fracao > 0)
+    .sort((a, b) => b.fracao - a.fracao)) {
+    if (soma >= 0.5) break
+    faltam.push({ nome: m.nome, questoes: MIN_PARA_MEDIR - m.tem })
+    soma += m.fracao
+  }
+  return { medida, faltam }
 }
 
 /** "2026-12-04" no fuso do aparelho */

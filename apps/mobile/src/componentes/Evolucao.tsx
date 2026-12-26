@@ -138,6 +138,61 @@ export function GraficoDaNota({
   )
 }
 
+/** antes de ter nota: uma linha com quanto da prova já foi medido e o que
+ *  falta para a nota aparecer (o gráfico vazio não dizia nada) */
+export function NotaAindaNao({
+  medida,
+  faltam,
+  aoTocar
+}: {
+  medida: number
+  faltam: { nome: string; questoes: number }[]
+  aoTocar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const pct = Math.round(medida * 100)
+  const n = (k: number): string => (k === 1 ? '1 questão' : `${k} questões`)
+  const iguais = faltam.length > 1 && faltam.every((f) => f.questoes === faltam[0].questoes)
+  const texto = !faltam.length
+    ? 'A sua nota já pode ser estimada.'
+    : iguais
+      ? `Aparece com mais ${n(faltam[0].questoes)} de cada: ${faltam.map((f) => f.nome).join('; ')}.`
+      : `Aparece com mais ${faltam.map((f) => `${n(f.questoes)} de ${f.nome}`).join('; ')}.`
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Sua nota: ${pct}% da prova medida. ${texto} Abrir a evolução por matéria`}
+      onPress={aoTocar}
+      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+    >
+      <Painel style={{ gap: 8 }}>
+        <View style={estilos.linha}>
+          <Rotulo tom="texto" style={{ flex: 1, fontSize: 15 }}>
+            Sua nota
+          </Rotulo>
+          <Numero tom="destaque" style={{ fontSize: 13 }}>
+            {pct}% medida
+          </Numero>
+          <Icone nome="seguir" cor={t.fraco} tamanho={16} />
+        </View>
+        <View style={{ height: 5, borderRadius: 3, backgroundColor: t.trilho }}>
+          <View
+            style={{
+              height: 5,
+              borderRadius: 3,
+              width: `${pct}%`,
+              backgroundColor: t.destaque
+            }}
+          />
+        </View>
+        <Texto tom="medio" style={{ fontSize: 13, lineHeight: 19 }}>
+          {texto}
+        </Texto>
+      </Painel>
+    </Pressable>
+  )
+}
+
 /** as lacunas que mais tiram ponto, cada uma com TREINAR */
 export function Lacunas({
   lista,

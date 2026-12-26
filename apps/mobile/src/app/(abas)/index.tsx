@@ -11,6 +11,7 @@ import {
   type PerfilLivre
 } from '@estudaai/core/livre'
 import {
+  faltaParaANota,
   MINUTOS_POR_QUESTAO,
   notaEstimada,
   passoDaCausa,
@@ -33,7 +34,14 @@ import {
 } from 'react-native'
 import { CartaoDaFila } from '../../componentes/AvisoDaFila'
 import { CartaoDoObjetivo } from '../../componentes/SemObjetivo'
-import { GraficoDaNota, Lacunas, SemEvolucao, umaCasa } from '../../componentes/Evolucao'
+import { VoceParouAqui } from '../../componentes/Continuar'
+import {
+  GraficoDaNota,
+  Lacunas,
+  NotaAindaNao,
+  SemEvolucao,
+  umaCasa
+} from '../../componentes/Evolucao'
 import { Opcao, Radio } from '../../componentes/Formulario'
 import { FolhaLivre } from '../../componentes/GerarComIa'
 import { Icone } from '../../componentes/Icone'
@@ -74,16 +82,20 @@ export default function Inicio(): React.JSX.Element {
   // por conta própria: a trilha no lugar da prova e da nota
   const livre = useMemo(() => perfilDoEdital(objetivo?.edital), [objetivo?.edital])
   const [pedirLivre, setPedirLivre] = useState(false)
+  const prova = objetivo?.data_prova
   const passoDaTrilha = useMemo(
-    () => (livre && banco && respostas ? passoLivre(livre, banco, respostas) : null),
-    [livre, banco, respostas]
+    () => (livre && banco && respostas ? passoLivre(livre, banco, respostas, { prova }) : null),
+    [livre, banco, respostas, prova]
   )
 
   const edital =
     objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
   const passos = useMemo(
-    () => (!livre && banco && respostas && edital ? proximoPasso(banco, respostas, edital) : null),
-    [livre, banco, respostas, edital]
+    () =>
+      !livre && banco && respostas && edital
+        ? proximoPasso(banco, respostas, edital, { prova })
+        : null,
+    [livre, banco, respostas, edital, prova]
   )
   const causa = useMemo(
     () => (banco && respostas ? passoDaCausa(banco, respostas, dispensadas) : null),
@@ -116,14 +128,44 @@ export default function Inicio(): React.JSX.Element {
         : `${texto}: na prova, ${n(f.acertos)} a mais, começando por ${a.nome} (${a.acertos}).`
   }, [edital, nota, minima, respostas])
   const asLacunas = useMemo(
-    () => (!livre && banco && respostas && edital ? lacunas(banco, respostas, edital) : []),
-    [livre, banco, respostas, edital]
+    () =>
+      !livre && banco && respostas && edital ? lacunas(banco, respostas, edital, 3, { prova }) : [],
+    [livre, banco, respostas, edital, prova]
+  )
+  // sem nota ainda: o que falta para ela aparecer, depois do próximo passo
+  const semNota = useMemo(
+    () =>
+      !livre && edital && respostas && minima !== null && nota === null
+        ? faltaParaANota(edital, respostas)
+        : null,
+    [livre, edital, respostas, minima, nota]
   )
 
   const ir = (passo: Passo, ouvir: boolean): void => {
     estudo.abrir(passo, ouvir)
     router.push('/estudar')
   }
+  // o treino que ficou no meio toma o lugar do próximo passo
+  const parada = estudo.parada
+  const paradaAqui = parada ? (
+    <View
+      style={[
+        estilos.heroi,
+        { borderColor: t.bordaForte, backgroundColor: t.painel },
+        t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+      ]}
+    >
+      <VoceParouAqui
+        key={parada.id}
+        s={parada}
+        continuar={(ouvir) => {
+          estudo.continuar(ouvir)
+          router.push('/estudar')
+        }}
+        deixar={() => estudo.esquecerParada()}
+      />
+    </View>
+  ) : null
 
   return (
     <Tela>
@@ -166,13 +208,15 @@ export default function Inicio(): React.JSX.Element {
             />
             <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
           </View>
-          <HeroiLivre
-            perfil={livre}
-            passo={passoDaTrilha}
-            erro={estudo.erroDoBanco}
-            ir={ir}
-            pedir={() => setPedirLivre(true)}
-          />
+          {paradaAqui ?? (
+            <HeroiLivre
+              perfil={livre}
+              passo={passoDaTrilha}
+              erro={estudo.erroDoBanco}
+              ir={ir}
+              pedir={() => setPedirLivre(true)}
+            />
+          )}
           {livre.trilha.length && respostas ? (
             <CartaoDaTrilha
               perfil={livre}
@@ -212,7 +256,12 @@ export default function Inicio(): React.JSX.Element {
       ) : (
         <>
           <View style={estilos.chips}>
-            <Chip rotulo="Prova" valor={dias !== null && dias >= 0 ? `${dias} dias` : '—'} brilha />
+            <Chip
+              rotulo="Prova"
+              valor={dias !== null && dias >= 0 ? `${dias} d` : '—'}
+              fala={dias !== null && dias >= 0 ? `faltam ${dias} dias` : undefined}
+              brilha
+            />
             <Chip
               rotulo="Nota"
               valor={nota !== null && notaDe0a10 ? umaCasa(nota) : '—'}
@@ -222,7 +271,7 @@ export default function Inicio(): React.JSX.Element {
             <Chip rotulo="Sequência" valor={`${seguidos} d`} tom="ambar" />
           </View>
 
-          {semanas && minima !== null ? (
+          {semanas && minima !== null && nota !== null ? (
             <GraficoDaNota
               semanas={semanas}
               minima={minima}
@@ -231,63 +280,68 @@ export default function Inicio(): React.JSX.Element {
             />
           ) : null}
 
-          <View
-            style={[
-              estilos.heroi,
-              { borderColor: t.bordaForte, backgroundColor: t.painel },
-              t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
-            ]}
-          >
-            <Rotulo>Próximo passo</Rotulo>
-            {!estudo.temBanco ? (
-              <Texto>
-                Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app
-                acompanha a contagem e o plano; as questões chegam nas próximas versões.
-              </Texto>
-            ) : !passos ? (
-              estudo.erroDoBanco && !banco ? (
+          {paradaAqui ?? (
+            <View
+              style={[
+                estilos.heroi,
+                { borderColor: t.bordaForte, backgroundColor: t.painel },
+                t.nome === 'escuro' ? estilos.sombraEscura : estilos.sombraClara
+              ]}
+            >
+              <Rotulo>Próximo passo</Rotulo>
+              {!estudo.temBanco ? (
+                <Texto>
+                  Ainda não temos questões prontas para {objetivo?.titulo}. Por enquanto, o app
+                  acompanha a contagem e o plano; as questões chegam nas próximas versões.
+                </Texto>
+              ) : !passos ? (
+                estudo.erroDoBanco && !banco ? (
+                  <>
+                    <Texto>{estudo.erroDoBanco}</Texto>
+                    <Botao titulo="Tentar de novo" aoTocar={estudo.recarregar} />
+                  </>
+                ) : (
+                  <View style={estilos.carregando}>
+                    <ActivityIndicator color={t.destaque} />
+                    <Texto tom="medio">Preparando suas questões…</Texto>
+                  </View>
+                )
+              ) : passos.agora ? (
                 <>
-                  <Texto>{estudo.erroDoBanco}</Texto>
-                  <Botao titulo="Tentar de novo" aoTocar={estudo.recarregar} />
+                  <Text
+                    accessibilityRole="header"
+                    style={[estilos.tituloCompacto, { color: t.texto }]}
+                  >
+                    {passos.agora.titulo}
+                  </Text>
+                  <Numero tom="medio" style={{ lineHeight: 18 }}>
+                    {passos.agora.detalhe}
+                  </Numero>
+                  <View style={estilos.linha}>
+                    <View style={{ flex: 1 }}>
+                      <Botao titulo="Ir" aoTocar={() => ir(passos.agora!, false)} />
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Ouvir no fone"
+                      onPress={() => ir(passos.agora!, true)}
+                      style={({ pressed }) => [
+                        estilos.fone,
+                        { borderColor: t.borda, opacity: pressed ? 0.7 : 1 }
+                      ]}
+                    >
+                      <Icone nome="fone" cor={t.medio} tamanho={20} />
+                    </Pressable>
+                  </View>
                 </>
               ) : (
-                <View style={estilos.carregando}>
-                  <ActivityIndicator color={t.destaque} />
-                  <Texto tom="medio">Preparando suas questões…</Texto>
-                </View>
-              )
-            ) : passos.agora ? (
-              <>
-                <Text
-                  accessibilityRole="header"
-                  style={[estilos.tituloCompacto, { color: t.texto }]}
-                >
-                  {passos.agora.titulo}
-                </Text>
-                <Numero tom="medio" style={{ lineHeight: 18 }}>
-                  {passos.agora.detalhe}
-                </Numero>
-                <View style={estilos.linha}>
-                  <View style={{ flex: 1 }}>
-                    <Botao titulo="Ir" aoTocar={() => ir(passos.agora!, false)} />
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Ouvir no fone"
-                    onPress={() => ir(passos.agora!, true)}
-                    style={({ pressed }) => [
-                      estilos.fone,
-                      { borderColor: t.borda, opacity: pressed ? 0.7 : 1 }
-                    ]}
-                  >
-                    <Icone nome="fone" cor={t.medio} tamanho={20} />
-                  </Pressable>
-                </View>
-              </>
-            ) : (
-              <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
-            )}
-          </View>
+                <Texto>Você respondeu todas as questões que temos. Novas chegam toda semana.</Texto>
+              )}
+            </View>
+          )}
+          {semNota ? (
+            <NotaAindaNao {...semNota} aoTocar={() => router.push('/evolucao' as Href)} />
+          ) : null}
           {asLacunas.length ? (
             <Lacunas lista={asLacunas} treinar={(l) => ir(l.passo, false)} />
           ) : null}
@@ -578,12 +632,15 @@ function CartaoDaTrilha({
 function Chip({
   rotulo,
   valor,
+  fala,
   resto,
   tom = 'texto',
   brilha
 }: {
   rotulo: string
   valor: string
+  /** como o leitor de tela diz o valor ("29 d" vira "faltam 29 dias") */
+  fala?: string
   resto?: string
   tom?: 'texto' | 'destaque' | 'ambar'
   brilha?: boolean
@@ -592,7 +649,7 @@ function Chip({
   return (
     <View
       accessible
-      accessibilityLabel={`${rotulo}: ${valor}${resto ?? ''}`}
+      accessibilityLabel={`${rotulo}: ${fala ?? valor}${resto ?? ''}`}
       style={[estilos.chip, { borderColor: t.borda, backgroundColor: t.painel }]}
     >
       <Rotulo tom="fraco" style={{ fontSize: 11 }}>

@@ -4,6 +4,7 @@
 
 import { maisNovasPrimeiro, type QuestaoDoBanco } from './banco'
 import type { PacoteDeEdital } from './edital'
+import { MAX_CONFIRMAR_NA_MATERIA, paraConfirmar, type OpcoesDosErros } from './erros'
 import { fracaoDaNota } from './plano'
 import {
   MINUTOS_POR_QUESTAO,
@@ -35,6 +36,8 @@ export interface MateriaDaAba {
   feitas: number
   /** última resposta errada, da mais recente para a mais antiga */
   erros: QuestaoDoBanco[]
+  /** erros refeitos certo que já podem voltar para confirmar */
+  confirmar: QuestaoDoBanco[]
   /** nunca respondidas, na ordem de treino (tópico mais fraco primeiro) */
   livres: QuestaoDoBanco[]
   /** questões dela no banco */
@@ -85,9 +88,11 @@ export function materiasDaAba(
   banco: QuestaoDoBanco[],
   respostas: Resposta[],
   edital: PacoteDeEdital,
-  notaDe0a10: boolean
+  notaDe0a10: boolean,
+  opcoes: OpcoesDosErros = {}
 ): MateriaDaAba[] {
   const ult = ultimas(respostas)
+  const voltam = paraConfirmar(banco, respostas, opcoes)
   const doBanco = new Map(banco.map((q) => [q.id, q]))
   const fracoes = fracaoDaNota(edital)
   return edital.materias
@@ -110,6 +115,7 @@ export function materiasDaAba(
         acerto: recentes.length >= MIN_PARA_MEDIR ? certas / recentes.length : null,
         feitas: respondidas.length,
         erros,
+        confirmar: voltam.filter((q) => mesmo(q.materia, m.nome)),
         livres: ordemDeTreino(
           daMateria.filter((q) => !ult.has(q.id)),
           respondidas
@@ -160,11 +166,12 @@ export function porqueDoTreino(m: MateriaDaAba): string {
 
 const minutos = (n: number): string => `~${n * MINUTOS_POR_QUESTAO} min`
 
-/** treinar a matéria: questões novas (tópico mais fraco primeiro); faltando,
- *  completa com os erros dela */
+/** treinar a matéria: questões novas (tópico mais fraco primeiro) e até 3 para
+ *  confirmar; faltando, completa com os erros dela */
 export function sessaoDaMateria(m: MateriaDaAba, quantas: number): Passo {
-  const novas = m.livres.slice(0, quantas)
-  const qs = [...novas, ...m.erros.slice(0, quantas - novas.length)]
+  const voltam = m.confirmar.slice(0, Math.min(MAX_CONFIRMAR_NA_MATERIA, quantas))
+  const novas = m.livres.slice(0, quantas - voltam.length)
+  const qs = [...novas, ...voltam, ...m.erros.slice(0, quantas - novas.length - voltam.length)]
   const medida = m.acerto === null ? 'ainda não medida' : `acerto ${pct(m.acerto)}`
   return {
     motivo: 'materia',

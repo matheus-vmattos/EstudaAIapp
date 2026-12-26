@@ -5,6 +5,7 @@ import {
   pareceEco,
   type ComandoDeVoz
 } from '@estudaai/core/comandoDeVoz'
+import { estadosDosErros } from '@estudaai/core/erros'
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
 import {
   falasCurtasDaResolucao,
@@ -20,10 +21,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Redirect, useRouter, type Href } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { doBancoCompartilhado, FolhaDeDenuncia, SeloDaQuestao } from '../componentes/Denuncia'
+import { VoltaNoutroDia } from '../componentes/ErrosAntigos'
 import { FolhaModal, OpcaoDaFolha } from '../componentes/FolhaSimples'
 import { Fundo } from '../componentes/Fundo'
 import { PilulaDaFila } from '../componentes/AvisoDaFila'
@@ -44,6 +46,7 @@ import {
   useEscuta,
   usePreferenciasDeVoz
 } from '../dados/escuta'
+import { useSessao } from '../dados/Sessao'
 import { useSetsDaTurma } from '../dados/SetsDaTurma'
 import { useLeitor } from '../dados/voz'
 import { entregarAtividade, useTurmas } from '../dados/Turmas'
@@ -105,7 +108,11 @@ const CHAVE_DA_LETRA = 'estudo:letra'
 function Sessao(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
-  const { sessao, responder, terminar: terminarSessao } = useEstudo()
+  const estudo = useEstudo()
+  const { sessao, responder, terminar: terminarSessao } = estudo
+  const { objetivo } = useSessao()
+  // voltou a um treino que ficou no meio
+  const andamento = sessao!.andamento
   // atividade da turma: as questões chegam sem gabarito e voltam corrigidas
   // na entrega (aí trocam aqui)
   const atividade = sessao!.atividade
@@ -171,8 +178,10 @@ function Sessao(): React.JSX.Element {
   // a escuta: só com o fone ligado, na questão, com o app aberto
   const ativo = useAppAberto()
   const ensinada = useVozEnsinada().ensinada
-  const [i, setI] = useState(0)
-  const [marcadas, setMarcadas] = useState<(string | null)[]>(() => questoes.map(() => null))
+  const [i, setI] = useState(andamento?.i ?? 0)
+  const [marcadas, setMarcadas] = useState<(string | null)[]>(
+    () => andamento?.marcadas ?? questoes.map(() => null)
+  )
   // na atividade, as letras marcadas ficam no aparelho até entregar
   const chaveDasMarcadas = atividade ? `turmas:marcadas:${atividade.id}` : null
   const marcadasLidas = useRef(!chaveDasMarcadas)
@@ -193,7 +202,9 @@ function Sessao(): React.JSX.Element {
         marcadasLidas.current = true
       })
   }, [chaveDasMarcadas])
-  const [conferidas, setConferidas] = useState<boolean[]>(() => questoes.map(() => false))
+  const [conferidas, setConferidas] = useState<boolean[]>(
+    () => andamento?.conferidas ?? questoes.map(() => false)
+  )
   // abre lendo se pediu agora (Ouvir no fone) ou se deixou ligado no Perfil
   const [ouvindo, setOuvindo] = useState(sessao!.ouvir || voz.abrirLendo)
   const [lendo, setLendo] = useState<Lendo>('questao')
@@ -213,11 +224,11 @@ function Sessao(): React.JSX.Element {
   const [entregue, setEntregue] = useState(false)
   const emProva = !!prova && !entregue
   const limite = prova?.minutos ? prova.minutos * 60_000 : null
-  const tempos = useRef<number[]>(questoes.map(() => 0))
+  const tempos = useRef<number[]>(andamento ? [...andamento.tempos] : questoes.map(() => 0))
   // cronômetro da sessão, que pausa. Conta pelo relógio, não pelos tiques:
   // com o celular travado os tiques param, o tempo da prova não
   const [parado, setParado] = useState(false)
-  const [acumulado, setAcumulado] = useState(0)
+  const [acumulado, setAcumulado] = useState(andamento?.ms ?? 0)
   const [desde, setDesde] = useState(() => Date.now())
   const [agora, setAgora] = useState(() => Date.now())
   const decorrido = parado ? acumulado : acumulado + Math.max(0, agora - desde)
@@ -423,9 +434,9 @@ function Sessao(): React.JSX.Element {
     const k = i
     inicioDaQuestao.current = Date.now()
     // no simulado, soma o tempo de cada visita à questão
-    const comeco = Date.now()
     const somar = (): void => {
-      tempos.current[k] += Date.now() - comeco
+      tempos.current[k] += Date.now() - inicioDaQuestao.current
+      inicioDaQuestao.current = Date.now()
     }
     setLendo('questao')
     const veio = voltando.current
@@ -448,6 +459,46 @@ function Sessao(): React.JSX.Element {
     return somar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i])
+
+  // guarda onde está a cada resposta: fechou o app ou saiu, o Início oferece
+  // continuar daqui. Terminou ou entregou, não há o que continuar.
+  const acabou = useRef(false)
+  const guardar = useRef(() => {})
+  guardar.current = () => {
+    if (acabou.current) return
+    const ja = Date.now()
+    // com o tempo da questão aberta, que ainda não foi somado
+    const comEsta = [...tempos.current]
+    comEsta[i] += ja - inicioDaQuestao.current
+    estudo.guardarAndamento({
+      i,
+      marcadas,
+      conferidas,
+      ms: parado ? acumulado : acumulado + Math.max(0, ja - desde),
+      tempos: comEsta
+    })
+  }
+  useEffect(() => guardar.current(), [i, marcadas, conferidas])
+  // foi para o segundo plano: o Android pode fechar o app sem avisar, e o
+  // tempo desde a última resposta se perderia (no simulado, sobrava prova)
+  useEffect(() => {
+    const s = AppState.addEventListener('change', (e) => {
+      if (e !== 'active') guardar.current()
+    })
+    return () => s.remove()
+  }, [])
+  const mostrarParada = estudo.mostrarParada
+  useEffect(
+    () => () => {
+      guardar.current()
+      mostrarParada()
+    },
+    [mostrarParada]
+  )
+  const semVolta = (): void => {
+    acabou.current = true
+    if (sessao!.id) estudo.esquecerParada(sessao!.id)
+  }
 
   // conferiu: mostra a resolução, que fica embaixo das alternativas
   useEffect(() => {
@@ -713,6 +764,7 @@ function Sessao(): React.JSX.Element {
     if (!emProva) return
     tempos.current[i] += Date.now() - inicioDaQuestao.current
     inicioDaQuestao.current = Date.now()
+    semVolta()
     setEntregue(true)
     pausar()
     setConferidas(questoes.map(() => true))
@@ -778,6 +830,7 @@ function Sessao(): React.JSX.Element {
     const valeram = marcadas.map((m, k) => (conferidas[k] ? m : null))
     if (!valeram.some(Boolean) && !(prova && entregue)) return sair()
     leitor.parar()
+    semVolta()
     terminarSessao({
       titulo: sessao!.titulo,
       questoes,
@@ -804,6 +857,15 @@ function Sessao(): React.JSX.Element {
   })()
   const certas = questoes.filter((x, k) => marcadas[k] === x.gabarito).length
   const certa = marcada === q.gabarito
+  // já errou esta e acertou agora: diz quando ela volta (só no seu banco)
+  const volta = useMemo(() => {
+    if (!conferida || !certa || prova || treino || atividade) return null
+    const e = estadosDosErros(
+      (estudo.respostas ?? []).filter((r) => r.questaoId === q.id),
+      objetivo?.data_prova
+    ).get(q.id)
+    return e?.tipo === 'confirmar' ? e.volta : null
+  }, [conferida, certa, prova, treino, atividade, estudo.respostas, q.id, objetivo?.data_prova])
   const engano =
     conferida && !certa && marcada ? (q.comentarios?.[marcada] ?? q.enganos?.[marcada]) : undefined
 
@@ -1108,6 +1170,7 @@ function Sessao(): React.JSX.Element {
                   </Pressable>
                 </View>
               ) : null}
+              {volta ? <VoltaNoutroDia volta={volta} /> : null}
             </EscalaDoTexto.Provider>
           </ScrollView>
 
