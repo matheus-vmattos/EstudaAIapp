@@ -96,9 +96,7 @@ describe('situacaoDaTrilha e passoLivre', () => {
   })
 
   it('7 certas não avança: refaz as erradas; 8 certas avança', () => {
-    const r = banco
-      .slice(0, 10)
-      .map((q, i) => resposta(q.id, TRILHA[0], i < 7))
+    const r = banco.slice(0, 10).map((q, i) => resposta(q.id, TRILHA[0], i < 7))
     expect(situacaoDaTrilha(TRILHA, r)[0]).toEqual({
       nome: TRILHA[0],
       certas: 7,

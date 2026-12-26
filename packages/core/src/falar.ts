@@ -558,6 +558,19 @@ export function falasCurtasDaResolucao(
 /** No fim, pela voz: cada questão errada (ou em branco, se conta), com o
  *  que marcou, a certa e a explicação inteira. `inicios`: onde cada uma
  *  começa nas falas ("próxima" pula para a seguinte). */
+/** Voltou pela voz a uma questão já conferida: o número, o que marcou e o
+ *  resultado com a certa. Não responde de novo; "explicar" lê o resto. */
+export function falasAoVoltar(q: Questao, marcada: string, numero: number): string[] {
+  return [`Questão ${numero}.`, `${marcaDita(q, marcada)} ${veredito(q, marcada)}`]
+}
+
+/** a marca de uma questão do simulado, dita depois de ler a questão */
+export function marcaDita(q: Questao, marcada: string): string {
+  return ehCertoOuErrado(q)
+    ? `Você marcou ${marcada === 'C' ? 'certo' : 'errado'}.`
+    : `Você marcou letra ${letraFalada(marcada)}.`
+}
+
 export function falasDasErradas(
   questoes: readonly Questao[],
   marcadas: readonly (string | null)[],

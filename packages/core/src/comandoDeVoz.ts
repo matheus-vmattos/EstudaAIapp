@@ -23,6 +23,8 @@ export type ComandoDeVoz =
   | { tipo: 'terminar' }
   /** depois de conferir: a explicação completa (a curta é só o começo) */
   | { tipo: 'explicar' }
+  /** a questão anterior (no Resultado, a errada anterior) */
+  | { tipo: 'voltar' }
 
 export interface ContextoDaVoz {
   /** as letras da questão (A a E, ou menos) */
@@ -54,7 +56,9 @@ const PALAVRAS: [Exclude<ComandoDeVoz['tipo'], 'letra' | 'duvida'>, RegExp][] = 
   ['conferir', /\b(confer\w*|confere|corrig\w*|corrige)\b/],
   ['proxima', /\b(proxim[ao]|seguinte|avanc\w*)\b/],
   ['pausar', /\b(pausa\w*|parar|espera)\b/],
-  ['continuar', /\b(continu\w*|segue|seguir|volta a ler)\b/],
+  ['continuar', /\b(continu\w*|segue|seguir|volt[ae] a ler)\b/],
+  // depois do "continuar": "volta a ler" é continuar, não voltar
+  ['voltar', /\b(voltar|volta|volte|anterior)\b/],
   ['terminar', /\b(termin\w*|encerr\w*|conclu\w*|finaliz\w*|acabei)\b/],
   ['explicar', /\b(explic\w*|expliq\w*)\b/]
 ]
@@ -222,6 +226,9 @@ const MAX_NO_PARCIAL = 2
  *  agir sem esperar o silêncio do fim da frase. `esperar`: a letra solta
  *  ("de", "a", "e") pode ser o começo de outra coisa ("de novo",
  *  "alternativa"): só vale se o parcial não mudar por um instante. */
+// "volta", "volte", "volta a", "volte a": podem virar "volta a ler" (continuar)
+const COMECO_DE_VOLTA_A_LER = /^volt[ae](?: a)?$/
+
 export function comandoNoParcial(
   transcricoes: readonly string[],
   ctx: ContextoDaVoz
@@ -231,7 +238,10 @@ export function comandoNoParcial(
   // com as alternativas: "letra b" ou "letra d" vira dúvida, não marca
   const comando = entenderComando(transcricoes, ctx)
   if (!comando) return null
-  return { comando, esperar: Object.prototype.hasOwnProperty.call(NOME_DA_LETRA, frase) }
+  // "volta" pode ser o começo de "volta a ler" (continuar): espera também
+  const esperar =
+    Object.prototype.hasOwnProperty.call(NOME_DA_LETRA, frase) || COMECO_DE_VOLTA_A_LER.test(frase)
+  return { comando, esperar }
 }
 
 /** palavras que ajudam o reconhecedor (iOS e Android usam como dica) */
@@ -251,5 +261,6 @@ export const VOCABULARIO_DA_VOZ = [
   'concluir',
   'explicar',
   'certo',
-  'errado'
+  'errado',
+  'voltar'
 ]

@@ -4,6 +4,23 @@ import { comandoNoParcial, entenderComando, normalizarFala } from '../src/comand
 const LETRAS = ['A', 'B', 'C', 'D', 'E']
 const ctx = { letras: LETRAS }
 
+describe('voltar', () => {
+  it('"voltar", "volta", "questão anterior" voltam; "volta a ler" continua', () => {
+    for (const f of ['voltar', 'volta', 'volte', 'questão anterior'])
+      expect(entenderComando([f], ctx)).toEqual({ tipo: 'voltar' })
+    expect(entenderComando(['volta a ler'], ctx)).toEqual({ tipo: 'continuar' })
+    expect(entenderComando(['volte a ler'], ctx)).toEqual({ tipo: 'continuar' })
+  })
+  it('no parcial, "volta" espera (pode virar "volta a ler"); "voltar" age', () => {
+    for (const f of ['volta', 'volte', 'volta a', 'volte a'])
+      expect(comandoNoParcial([f], ctx)?.esperar).toBe(true)
+    expect(comandoNoParcial(['voltar'], ctx)).toEqual({
+      comando: { tipo: 'voltar' },
+      esperar: false
+    })
+  })
+})
+
 describe('certo ou errado', () => {
   const ce = { letras: ['C', 'E'] }
   it('"certo" e "errado" (e jeitos de dizer) marcam C e E', () => {

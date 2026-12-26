@@ -9,8 +9,10 @@ import {
   falasCurtasDaResolucao,
   alternativasFaladas,
   ehCertoOuErrado,
+  falasAoVoltar,
   falasDaQuestao,
   falasDaResolucao,
+  marcaDita,
   letraFalada
 } from '@estudaai/core/falar'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -139,6 +141,10 @@ function Sessao(): React.JSX.Element {
   } | null>(null)
   /** a resolução lida é a curta (respondeu falando) até pedir "explicar" */
   const [resolucaoCurta, setResolucaoCurta] = useState(false)
+  // "voltar" pela voz a uma questão conferida: lê o que marcou e o resultado
+  // (não responde de novo); "explicar" troca pela explicação inteira
+  const [falasDaVolta, setFalasDaVolta] = useState<string[] | null>(null)
+  const voltando = useRef(false)
   /** a dica do "explicar" sai só na primeira resolução curta da sessão */
   const jaDeuDica = useRef(false)
   const [comDica, setComDica] = useState(false)
@@ -217,9 +223,9 @@ function Sessao(): React.JSX.Element {
   const marcada = marcadas[i]
   const conferida = conferidas[i]
   const falasQ = falasDaQuestao(q)
-  const falasR = resolucaoCurta
-    ? falasCurtasDaResolucao(q, marcada, comDica)
-    : falasDaResolucao(q, marcada)
+  const falasR =
+    falasDaVolta ??
+    (resolucaoCurta ? falasCurtasDaResolucao(q, marcada, comDica) : falasDaResolucao(q, marcada))
   const falas = lendo === 'questao' ? falasQ : falasR
   // as últimas falas da questão são as alternativas; o resto, o enunciado
   const primeiraAlternativa = falasQ.length - alternativasFaladas(q)
@@ -368,6 +374,7 @@ function Sessao(): React.JSX.Element {
     setAvisoDeVoz(null)
     setResolucaoCurta(false)
     setComDica(false)
+    setFalasDaVolta(null)
   }, [i])
   useEffect(() => cancelarConferir, [])
   // mapa, menu, quadro ou denúncia abertos: nada confere nem avança sozinho
@@ -399,8 +406,23 @@ function Sessao(): React.JSX.Element {
       tempos.current[k] += Date.now() - comeco
     }
     setLendo('questao')
-    if (ouvindo) leitor.falar(falasDaQuestao(questoes[i]))
-    else leitor.parar()
+    const veio = voltando.current
+    voltando.current = false
+    const m = marcadas[k]
+    if (!ouvindo) leitor.parar()
+    else if (veio && m && conferidas[k] && !emProva) {
+      const f = falasAoVoltar(questoes[k], m, k + 1)
+      setFalasDaVolta(f)
+      setLendo('resolucao')
+      leitor.falar(f)
+    } else if (veio && m && emProva) {
+      // simulado: lê a questão e depois diz a marca (dá para trocar)
+      leitor.falar(falasDaQuestao(questoes[k]), 0, () => {
+        const texto = marcaDita(questoes[k], m)
+        leitor.avisar(texto)
+        recentes.current.push({ texto, letra: null, ate: Date.now() + 4000, letraAte: 0 })
+      })
+    } else leitor.falar(falasDaQuestao(questoes[k]))
     return somar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i])
@@ -554,6 +576,7 @@ function Sessao(): React.JSX.Element {
       case 'explicar':
         if (!conferida) return
         cancelarConferir()
+        setFalasDaVolta(null)
         setResolucaoCurta(false)
         setLendo('resolucao')
         leitor.falar(falasDaResolucao(q, marcada))
@@ -562,6 +585,17 @@ function Sessao(): React.JSX.Element {
       case 'proxima':
         cancelarConferir()
         irPelaVoz.current(i + 1)
+        return
+      case 'voltar':
+        // a letra dita logo antes não confere: a marca fica para depois
+        cancelarConferir()
+        if (i === 0) {
+          leitor.avisar('Esta é a primeira.')
+          setAvisoDeVoz({ texto: 'Esta é a primeira questão', tipo: 'info' })
+          return
+        }
+        voltando.current = true
+        ir(i - 1)
         return
       case 'pausar':
         cancelarConferir()
