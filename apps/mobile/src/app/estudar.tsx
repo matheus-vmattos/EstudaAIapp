@@ -434,9 +434,9 @@ function Sessao(): React.JSX.Element {
     const k = i
     inicioDaQuestao.current = Date.now()
     // no simulado, soma o tempo de cada visita à questão
-    const comeco = Date.now()
     const somar = (): void => {
-      tempos.current[k] += Date.now() - comeco
+      tempos.current[k] += Date.now() - inicioDaQuestao.current
+      inicioDaQuestao.current = Date.now()
     }
     setLendo('questao')
     const veio = voltando.current
@@ -466,9 +466,27 @@ function Sessao(): React.JSX.Element {
   const guardar = useRef(() => {})
   guardar.current = () => {
     if (acabou.current) return
-    estudo.guardarAndamento({ i, marcadas, conferidas, ms: decorrido, tempos: tempos.current })
+    const ja = Date.now()
+    // com o tempo da questão aberta, que ainda não foi somado
+    const comEsta = [...tempos.current]
+    comEsta[i] += ja - inicioDaQuestao.current
+    estudo.guardarAndamento({
+      i,
+      marcadas,
+      conferidas,
+      ms: parado ? acumulado : acumulado + Math.max(0, ja - desde),
+      tempos: comEsta
+    })
   }
   useEffect(() => guardar.current(), [i, marcadas, conferidas])
+  // foi para o segundo plano: o Android pode fechar o app sem avisar, e o
+  // tempo desde a última resposta se perderia (no simulado, sobrava prova)
+  useEffect(() => {
+    const s = AppState.addEventListener('change', (e) => {
+      if (e !== 'active') guardar.current()
+    })
+    return () => s.remove()
+  }, [])
   const mostrarParada = estudo.mostrarParada
   useEffect(
     () => () => {
