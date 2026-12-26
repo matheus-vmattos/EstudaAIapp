@@ -230,8 +230,9 @@ function duvidaEnsinada(frases: readonly string[], ctx: ContextoDaVoz): ComandoD
   if (!f || ctx.duvida || ehCertoOuErrado(ctx.letras)) return null
   const par = proprio(ctx.ensinada!.duvidas, f)
   if (!par || !par.every((l) => ctx.letras.includes(l))) return null
-  // a letra solta logo depois de a voz dizer uma das duas é eco
-  if (NOME_DA_LETRA[f] && par.some((l) => ctx.letrasLidas?.includes(l))) return null
+  // logo depois de a voz dizer uma das duas é eco ("Bê." também pode sair
+  // escrito "lebre"); "letra b" inteiro ela não diz, então é a pessoa
+  if (!letraDe(f)?.explicita && par.some((l) => vozDisseALetra(l, ctx))) return null
   return { tipo: 'duvida', letras: par, ouvido: f }
 }
 
@@ -453,8 +454,9 @@ export function comandoNoParcial(
   )
   if (!frase || nucleo.split(' ').length > MAX_NO_PARCIAL) return null
   // com as alternativas: "letra b" ou "letra d" vira dúvida, não marca
-  const certo = duvidaEnsinada(limpas, ctx) ?? daMelhor(limpas, ctx)
-  const comando = certo ?? dasOutras(limpas, ctx)
+  const duvida = duvidaEnsinada(limpas, ctx)
+  const certo = duvida ? null : daMelhor(limpas, ctx)
+  const comando = duvida ?? certo ?? dasOutras(limpas, ctx)
   if (!comando) return null
   const esperar =
     !certo ||

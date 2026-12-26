@@ -102,6 +102,27 @@ describe('ensinar', () => {
 })
 
 describe('eco da voz do app', () => {
+  it('o som que serve para duas letras, logo depois de a voz dizer uma delas, é eco', () => {
+    const e = aprender({ B: [['lebre']], D: [['lebre']] })
+    for (const eco of [
+      { letrasLidas: ['B'], lendoAgora: 'Bê.' },
+      { letrasLidas: ['D'], lendoAgora: 'Dê.' },
+      { lendoAgora: 'Resposta certa: letra Bê.' }
+    ]) {
+      expect(entenderComando(['lebre'], { ...ctx, ensinada: e, ...eco })).toBeNull()
+      expect(comandoNoParcial(['lebre'], { ...ctx, ensinada: e, ...eco })).toBeNull()
+    }
+    // a voz disse outra letra, ou nada: é a pessoa, e pergunta
+    for (const c of [{}, { letrasLidas: ['A'], lendoAgora: 'Á.' }])
+      expect(entenderComando(['lebre'], { ...ctx, ensinada: e, ...c })?.tipo).toBe('duvida')
+    // "letra b" inteiro a voz não diz ao ler a alternativa: é a pessoa
+    const l = aprender({ B: [['letra b']], D: [['letra b']] })
+    expect(
+      entenderComando(['letra b'], { ...ctx, ensinada: l, letrasLidas: ['B'], lendoAgora: 'Bê.' })
+        ?.tipo
+    ).toBe('duvida')
+  })
+
   const e = aprender({ B: [['lebre']], D: [['letra b']] })
   it('o texto que ela lê, a letra que ela disse e "letra Bê" não marcam', () => {
     expect(
@@ -148,6 +169,11 @@ describe('no parcial', () => {
   it('o som ensinado espera o parcial parar', () => {
     expect(comandoNoParcial(['lebre'], com({ B: [['lebre']] }))).toEqual({
       comando: { tipo: 'letra', letra: 'B', ouvido: 'lebre' },
+      esperar: true
+    })
+    // a dúvida ensinada também: "lebre" pode ser o começo de uma conversa
+    expect(comandoNoParcial(['lebre'], com({ B: [['lebre']], D: [['lebre']] }))).toMatchObject({
+      comando: { tipo: 'duvida' },
       esperar: true
     })
     expect(comandoNoParcial(['letra c'], com({ B: [['lebre']] }))).toEqual({
