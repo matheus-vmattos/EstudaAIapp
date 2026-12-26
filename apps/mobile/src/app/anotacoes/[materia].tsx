@@ -147,7 +147,7 @@ export default function MateriaDasNotas(): React.JSX.Element {
         <View style={estilos.item}>
           <View style={[estilos.ponto, { borderWidth: 1.5, borderColor: t.destaque }]} />
           <Texto tom="fraco" style={estilos.pequeno}>
-            do Claude
+            do EstudaAI
           </Texto>
         </View>
         <View style={estilos.item}>
@@ -175,7 +175,7 @@ export default function MateriaDasNotas(): React.JSX.Element {
         >
           <Texto>Nenhum assunto ainda.</Texto>
           <Texto tom="fraco" style={{ fontSize: 14, lineHeight: 20 }}>
-            Toque no + para criar o primeiro. O mapa do edital chega sozinho quando o Claude
+            Toque no + para criar o primeiro. O mapa do edital chega sozinho quando o EstudaAI
             publica.
           </Texto>
         </View>
@@ -251,8 +251,8 @@ const LinhaDoNo = memo(function LinhaDoNo({
       ? 'sua anotação'
       : a === 'claude'
         ? !l.no.abertaEm
-          ? 'do Claude · nova'
-          : 'do Claude · vira sua quando você editar'
+          ? 'do EstudaAI · nova'
+          : 'do EstudaAI · vira sua quando você editar'
         : 'sem anotação') +
     (l.filhos ? ` · ${l.filhos} ${l.filhos === 1 ? 'tópico' : 'tópicos'}` : '')
   return (

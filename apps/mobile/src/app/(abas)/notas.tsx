@@ -165,7 +165,7 @@ function NotasDoObjetivo(): React.JSX.Element {
               <Icone nome="faisca" cor={t.destaque} tamanho={20} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Rotulo style={{ fontSize: 13 }}>
-                  {`Do Claude · ${novidade.total} ${novidade.total === 1 ? 'nova' : 'novas'}`}
+                  {`Do EstudaAI · ${novidade.total} ${novidade.total === 1 ? 'nova' : 'novas'}`}
                 </Rotulo>
                 <Texto style={{ fontSize: 15, lineHeight: 20 }}>
                   {`${juntar(novidade.novas.map((n) => n.nome))}, em ${novidade.nome}`}
@@ -177,7 +177,7 @@ function NotasDoObjetivo(): React.JSX.Element {
             <View style={[estilos.cartao, { borderColor: t.borda, backgroundColor: t.painel }]}>
               <ActivityIndicator color={t.destaque} />
               <Texto tom="medio" style={{ fontSize: 14 }}>
-                Conferindo o que o Claude mandou…
+                Conferindo as anotações novas…
               </Texto>
             </View>
           ) : null}
@@ -191,7 +191,7 @@ function NotasDoObjetivo(): React.JSX.Element {
               const largura = r.nos ? Math.round((100 * r.comNota) / r.nos) : 0
               const meta = r.nos
                 ? `${r.nos} ${r.nos === 1 ? 'tópico' : 'tópicos'} · ${r.comNota} com nota` +
-                  (r.doClaude ? ` · ${r.doClaude} do Claude` : '')
+                  (r.doClaude ? ` · ${r.doClaude} do EstudaAI` : '')
                 : 'nenhum tópico ainda'
               return (
                 <Pressable
