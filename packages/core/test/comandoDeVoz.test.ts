@@ -174,6 +174,10 @@ describe('falas que o app ignorava', () => {
       tipo: 'proxima'
     })
     expect(entenderComando(['eu quero terminar essa questão agora'], ctx)).toBeNull()
+    // as transcrições discordam da letra: pergunta, como na frase curta
+    expect(
+      entenderComando(['eu acho que é a letra b', 'eu acho que é a letra d'], ctx)
+    ).toMatchObject({ tipo: 'duvida', letras: ['B', 'D'] })
   })
   it('falar da letra sem escolher não marca', () => {
     for (const f of [

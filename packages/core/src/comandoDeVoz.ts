@@ -263,8 +263,18 @@ function daMelhor(transcricoes: readonly string[], ctx: ContextoDaVoz): ComandoD
   const primeira = frases[0]
   // eco: o que a voz do app está dizendo agora
   const lendo = ctx.lendoAgora ? ` ${normalizarFala(ctx.lendoAgora)} ` : ''
-  if (primeira.split(' ').length > MAX_PALAVRAS)
-    return comCortesia(primeira, lendo, ctx) ?? comandoNaMistura(frases, lendo, ctx)
+  if (primeira.split(' ').length > MAX_PALAVRAS) {
+    const c = comCortesia(primeira, lendo, ctx)
+    if (c?.tipo !== 'letra') return c ?? comandoNaMistura(frases, lendo, ctx)
+    // as outras transcrições apontam outra letra: pergunta
+    const outra = frases
+      .slice(1, PARA_DUVIDA)
+      .map((f) => comCortesia(f, lendo, ctx))
+      .find((o) => o?.tipo === 'letra' && o.letra !== c.letra)
+    if (outra?.tipo === 'letra')
+      return { tipo: 'duvida', letras: [c.letra, outra.letra], ouvido: primeira }
+    return c
+  }
   // a letra sozinha só é eco logo depois de a voz anunciá-la (letrasLidas);
   // o resto da leitura não conta ("de", "e" no meio do texto)
   if (lendo && !NOME_DA_LETRA[primeira] && lendo.includes(` ${primeira} `)) return null

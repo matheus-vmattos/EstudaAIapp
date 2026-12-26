@@ -299,6 +299,8 @@ export function useEscuta(
     let pendente = null as {
       frases: string[]
       texto: string
+      /** todas as transcrições: a melhor pode ser a mesma e as outras não */
+      chave: string
       avaliado: boolean
     } | null
     let parado: ReturnType<typeof setTimeout> | null = null
@@ -475,10 +477,12 @@ export function useEscuta(
           } else if (falaFeita !== fala) {
             // a fala inteira, com o que já tinha sido entregue dela
             const texto = normalizarFala(todas[0])
-            // o mesmo texto de novo não recomeça a contagem
-            if (pendente?.texto === texto) return
+            // o mesmo resultado de novo não recomeça a contagem; mudou uma das
+            // transcrições, sim: ela também decide o comando
+            const chave = frases.map(normalizarFala).join('|')
+            if (pendente?.texto === texto && pendente.chave === chave) return
             if (parado) clearTimeout(parado)
-            pendente = { frases, texto, avaliado: false }
+            pendente = { frases, texto, chave, avaliado: false }
             parado = setTimeout(() => {
               if (vale) entregarPendente('parcial parado', false)
             }, PARCIAL_PARADO_MS)
