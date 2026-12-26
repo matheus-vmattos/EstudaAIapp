@@ -161,7 +161,9 @@ export function SessaoProvider({ children }: { children: ReactNode }): React.JSX
   }, [sabeDaSessao, usuario, recarregar])
 
   const sair = useCallback(async () => {
-    await supabase.auth.signOut()
+    // só este aparelho: sair no computador não derruba o celular. E, sem
+    // internet, o "global" falhava e a conta continuava aberta
+    await supabase.auth.signOut({ scope: 'local' })
     // a cópia dos dados da conta não fica no aparelho (celular emprestado,
     // computador da biblioteca); o próximo login baixa de novo
     try {

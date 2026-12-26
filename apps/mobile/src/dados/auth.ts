@@ -42,7 +42,10 @@ const MENSAGENS: Record<string, string> = {
   user_already_exists: 'Esse e-mail já tem conta. Toque em Entrar.',
   email_exists: 'Esse e-mail já tem conta. Toque em Entrar.',
   email_not_confirmed: 'Falta confirmar o e-mail: abra o link que enviamos.',
-  over_email_send_rate_limit: 'Muitos e-mails agora. Tente de novo em alguns minutos.',
+  over_email_send_rate_limit:
+    'Não deu para enviar o e-mail agora. Entre com o Google ou tente de novo em uma hora.',
+  email_address_not_authorized:
+    'Ainda não dá para enviar e-mail para esse endereço. Entre com o Google.',
   over_request_rate_limit: 'Muitas tentativas. Espere um pouco e tente de novo.',
   weak_password: 'Senha fraca: use pelo menos 8 caracteres.',
   email_address_invalid: 'Esse e-mail não parece válido.',
@@ -125,7 +128,10 @@ export async function pedirNovaSenha(email: string): Promise<string | null> {
 
 export async function trocarSenha(senha: string): Promise<string | null> {
   const { error } = await supabase.auth.updateUser({ password: senha })
-  return error ? mensagemDeErro(error) : null
+  if (error) return mensagemDeErro(error)
+  // trocou a senha: quem estava dentro com a antiga sai
+  await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined)
+  return null
 }
 
 const CHAVE_JA_ENTROU = 'ja-entrou-neste-aparelho'

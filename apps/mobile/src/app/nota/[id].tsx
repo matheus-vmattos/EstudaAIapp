@@ -133,7 +133,7 @@ export default function Nota(): React.JSX.Element {
             style={[estilos.selo, { borderColor: t.bordaForte, backgroundColor: t.destaqueFundo }]}
           >
             <Icone nome="faisca" cor={t.destaque} tamanho={14} />
-            <Rotulo style={{ fontSize: 12 }}>Do Claude</Rotulo>
+            <Rotulo style={{ fontSize: 12 }}>Do EstudaAI</Rotulo>
             <Texto tom="medio" style={{ fontSize: 13, lineHeight: 17 }}>
               vira sua quando você editar
             </Texto>
@@ -804,7 +804,7 @@ function Edicao({
           ) : null}
           {doClaude ? (
             <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 19 }}>
-              Salvando, a anotação vira sua: correções do Claude não mexem mais nela.
+              Salvando, a anotação vira sua: correções do EstudaAI não mexem mais nela.
             </Texto>
           ) : null}
           {erro ? <Texto tom="vermelho">{erro}</Texto> : null}

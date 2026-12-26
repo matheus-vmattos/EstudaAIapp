@@ -47,6 +47,19 @@ const limpar = (s: string): string =>
 
 /** o nó do mapa para um tópico escrito livre ("Desconto simples: comercial x racional") */
 export function noDoTopico(topico: string, mapa: NoDeBase[] = MAPA_DE_BASES): NoDeBase | undefined {
+  // o Início pergunta pelo tópico de cada questão do banco: guarda a resposta
+  let achados = nosAchados.get(mapa)
+  if (!achados) nosAchados.set(mapa, (achados = new Map()))
+  if (!achados.has(topico)) {
+    if (achados.size >= 5000) achados.clear()
+    achados.set(topico, procurarNo(topico, mapa))
+  }
+  return achados.get(topico)
+}
+
+const nosAchados = new WeakMap<NoDeBase[], Map<string, NoDeBase | undefined>>()
+
+function procurarNo(topico: string, mapa: NoDeBase[]): NoDeBase | undefined {
   const t = limpar(topico)
   if (!t) return undefined
   const nomes = (n: NoDeBase): string[] => [n.nome, ...(n.apelidos ?? [])].map(limpar)

@@ -1,6 +1,6 @@
 import type { QuestaoDoBanco } from './banco'
 import { ultimas, type Resposta } from './proximoPasso'
-import { semAcento } from './texto'
+import { mesmoNome } from './texto'
 
 /** Um set: um conjunto de questões que chegou junto. Cada arquivo da caixa
  *  do EstudaAI é um; cada resposta da sua IA também (o banco guarda as do
@@ -30,7 +30,7 @@ export interface Andamento {
   erradas: number
 }
 
-const mesmo = (a: string, b: string): boolean => semAcento(a).trim() === semAcento(b).trim()
+const mesmo = mesmoNome
 
 function maisComum(xs: (string | undefined)[]): string | null {
   const n = new Map<string, number>()

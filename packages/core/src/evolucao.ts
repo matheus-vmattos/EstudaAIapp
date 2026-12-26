@@ -16,10 +16,10 @@ import {
   type Passo,
   type Resposta
 } from './proximoPasso'
-import { semAcento } from './texto'
+import { maisAntigo, mesmoNome } from './texto'
 
 const DIA = 24 * 60 * 60 * 1000
-const mesmo = (a: string, b: string): boolean => semAcento(a).trim() === semAcento(b).trim()
+const mesmo = mesmoNome
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 
 /** a nota estimada ao fim de cada uma das últimas `semanas` (de 7 em 7 dias,
@@ -30,11 +30,13 @@ export function notaPorSemana(
   agora = new Date(),
   semanas = 6
 ): (number | null)[] {
+  // a data de cada resposta é lida uma vez só, não uma por semana
+  const datas = respostas.map((r) => Date.parse(r.quando))
   return Array.from({ length: semanas }, (_, i) => {
     const fim = agora.getTime() - (semanas - 1 - i) * 7 * DIA
     return notaEstimada(
       edital,
-      respostas.filter((r) => Date.parse(r.quando) <= fim)
+      respostas.filter((_r, k) => datas[k] <= fim)
     )
   })
 }
@@ -200,13 +202,15 @@ export function lacunas(
   const porTopico = new Map<string, Resposta[]>()
   for (const r of respostas) {
     if (!r.topico) continue
-    porTopico.set(r.topico, [...(porTopico.get(r.topico) ?? []), r])
+    const lista = porTopico.get(r.topico)
+    if (lista) lista.push(r)
+    else porTopico.set(r.topico, [r])
   }
   const ult = ultimas(respostas)
   const saida: (Lacuna & { peso: number })[] = []
   for (const [topico, rs] of porTopico) {
     const recentes = [...rs]
-      .sort((a, b) => b.quando.localeCompare(a.quando))
+      .sort((a, b) => maisAntigo(b.quando, a.quando))
       .slice(0, RECENTES_DO_TOPICO)
     const erros = recentes.filter((r) => !r.certa).length
     if (erros < MIN_ERROS || 1 - erros / recentes.length >= ACERTO_DE_LACUNA) continue

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { haQuantoTempo, normalizarUrl, semAcento, tipoDoLink } from '../src/texto'
+import {
+  haQuantoTempo,
+  normalizarUrl,
+  semAcento,
+  tipoDoLink,
+  maisAntigo,
+  mesmoNome
+} from '../src/texto'
 
 describe('texto', () => {
   it('busca sem acento', () => {
@@ -21,5 +28,18 @@ describe('texto', () => {
     const agora = Date.now()
     expect(haQuantoTempo(agora - 2 * 86400000, agora)).toBe('há 2 dias')
     expect(haQuantoTempo(agora - 5 * 60000, agora)).toBe('há 5 min')
+  })
+})
+
+describe('nomes e datas comparados milhares de vezes', () => {
+  it('o mesmo nome apesar de acento, maiúscula e espaço nas pontas', () => {
+    expect(mesmoNome('Português', ' portugues ')).toBe(true)
+    // a segunda vez vem da memória e dá o mesmo
+    expect(mesmoNome('Português', ' portugues ')).toBe(true)
+    expect(mesmoNome('Português', 'Matemática')).toBe(false)
+  })
+  it('a data mais antiga vem primeiro, com o fuso do banco ou do aparelho', () => {
+    const datas = ['2026-12-10T10:00:00Z', '2025-01-01T00:00:00+00:00', '2026-12-09T23:59:59.123Z']
+    expect([...datas].sort(maisAntigo)).toEqual([datas[1], datas[2], datas[0]])
   })
 })
