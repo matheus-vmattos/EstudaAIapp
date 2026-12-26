@@ -107,7 +107,9 @@ describe('fila do dia', () => {
     frente: `${materia} ${n}`,
     verso: 'v'
   })
-  const todos = edital.materias.flatMap((m) => Array.from({ length: 30 }, (_, i) => cartao(m.nome, i)))
+  const todos = edital.materias.flatMap((m) =>
+    Array.from({ length: 30 }, (_, i) => cartao(m.nome, i))
+  )
 
   it('os 20 novos vão pelo peso: Bancários leva mais', () => {
     const novos = novosPeloPeso(todos, edital, 20)
@@ -124,7 +126,10 @@ describe('fila do dia', () => {
     const agora = new Date(2026, 11, 5, 10)
     const estados = new Map<string, EstadoDoCartao>()
     for (const c of todos.slice(0, 8))
-      estados.set(c.id, { agenda: responder(agendaNova(agora), 3, agora), primeiraRevisao: agora.getTime() })
+      estados.set(c.id, {
+        agenda: responder(agendaNova(agora), 3, agora),
+        primeiraRevisao: agora.getTime()
+      })
     const f = filaDeCartoes(todos, estados, edital, agora)
     expect(f.novos).toHaveLength(12)
     expect(f.novos.every((c) => !estados.has(c.id))).toBe(true)
@@ -134,7 +139,10 @@ describe('fila do dia', () => {
     const ontem = new Date(2026, 11, 1, 10)
     const hoje = new Date(2026, 11, 9, 10)
     const estados = new Map<string, EstadoDoCartao>([
-      [todos[0].id, { agenda: responder(agendaNova(ontem), 3, ontem), primeiraRevisao: ontem.getTime() }]
+      [
+        todos[0].id,
+        { agenda: responder(agendaNova(ontem), 3, ontem), primeiraRevisao: ontem.getTime() }
+      ]
     ])
     const f = filaDeCartoes(todos, estados, edital, hoje)
     expect(f.revisar.map((c) => c.id)).toEqual([todos[0].id])
@@ -153,7 +161,9 @@ describe('busca', async () => {
   const cartoes = await carregarCartoes('base/', buscar)
   it('acha pelo texto, sem acento nem maiúscula', () => {
     expect(buscarCartoes(cartoes, 'PIX').cartoes.length).toBeGreaterThan(0)
-    expect(buscarCartoes(cartoes, 'credito').cartoes.some((c) => /crédito/i.test(c.frente + c.verso))).toBe(true)
+    expect(
+      buscarCartoes(cartoes, 'credito').cartoes.some((c) => /crédito/i.test(c.frente + c.verso))
+    ).toBe(true)
   })
   it('acha a matéria pelo nome', () => {
     expect(buscarCartoes(cartoes, 'bancarios').materias).toEqual([

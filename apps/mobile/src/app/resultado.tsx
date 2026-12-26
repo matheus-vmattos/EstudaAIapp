@@ -77,6 +77,19 @@ function Placar(): React.JSX.Element {
       ]
     falaAnterior.current = leitor.falando ? (falas[leitor.atual] ?? null) : null
   }, [leitor.atual, leitor.falando, falas])
+  // "voltar": a errada anterior (na primeira, ela de novo; passadas as
+  // erradas, a última)
+  const voltarErrada = (): void => {
+    if (!erradas?.falas.length) return
+    const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
+    const inicios = erradas.inicios.map((k) => base + k)
+    const agora = inicios.filter((k) => k <= leitor.atual).length - 1
+    const alvo =
+      leitor.atual >= base + erradas.falas.length
+        ? inicios[inicios.length - 1]
+        : inicios[Math.max(0, agora - 1)]
+    leitor.falar(falas, alvo)
+  }
   const pularErrada = (): void => {
     if (!erradas?.falas.length) return
     const base = falas.indexOf(ANTES_DAS_ERRADAS) + 1
@@ -121,6 +134,7 @@ function Placar(): React.JSX.Element {
       if (cmd.tipo === 'repetir') leitor.falar(falas)
       else if (cmd.tipo === 'terminar') sair()
       else if (cmd.tipo === 'proxima') pularErrada()
+      else if (cmd.tipo === 'voltar') voltarErrada()
       else if (cmd.tipo === 'pausar') leitor.parar()
       else if (cmd.tipo === 'continuar') leitor.continuar()
       return 'comando'

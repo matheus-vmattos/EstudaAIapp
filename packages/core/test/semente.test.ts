@@ -32,7 +32,10 @@ interface Semente {
 
 /** "R$ 1.234,50", "0,75", "−4", "11/12", "8h36", "135 minutos" → número */
 function numero(t: string): number | null {
-  const s = t.replace(/^R\$\s/, '').replace(/\s(minutos|horas|cm|m)$/, '').replace('−', '-')
+  const s = t
+    .replace(/^R\$\s/, '')
+    .replace(/\s(minutos|horas|cm|m)$/, '')
+    .replace('−', '-')
   let m = /^(-?\d+)\/(\d+)$/.exec(s)
   if (m) return Number(m[1]) / Number(m[2])
   m = /^(\d+)h(\d{2})$/.exec(s)
@@ -88,7 +91,9 @@ describe.each(arquivos)('semente %s', (arquivo) => {
 
   it('sem LaTeX: o celular não desenha fórmulas', () => {
     for (const q of qs) {
-      const tudo = [q.enunciado, q.resolucao, q.conceito, ...Object.values(q.alternativas)].join(' ')
+      const tudo = [q.enunciado, q.resolucao, q.conceito, ...Object.values(q.alternativas)].join(
+        ' '
+      )
       // $ só como em R$; nada de \frac, \sqrt...
       expect(tudo, q.chave).not.toMatch(/(?<!R)\$|\\[a-z]+/)
     }
@@ -101,7 +106,8 @@ describe.each(arquivos)('semente %s', (arquivo) => {
       if (ns.some((n) => n === null)) continue
       numericas++
       const v = ns as number[]
-      for (let i = 1; i < v.length; i++) expect(v[i], `${q.chave} ${LETRAS[i]}`).toBeGreaterThan(v[i - 1])
+      for (let i = 1; i < v.length; i++)
+        expect(v[i], `${q.chave} ${LETRAS[i]}`).toBeGreaterThan(v[i - 1])
     }
     // o leitor de números não pode deixar questão numérica de fora sem avisar
     const esperadas: Record<string, number> = { 'nivelamento-matematica-logica.json': 28 }
@@ -126,7 +132,11 @@ describe.each(arquivos)('semente %s', (arquivo) => {
         respostas_n: 0,
         acertos_n: 0
       } as unknown as LinhaDoBanco
-      const banestes = daLinha(linha, ['Português', 'Matemática e Raciocínio Lógico', 'Matemática Financeira'])
+      const banestes = daLinha(linha, [
+        'Português',
+        'Matemática e Raciocínio Lógico',
+        'Matemática Financeira'
+      ])
       expect(banestes.materia, q.chave).toBe('Matemática e Raciocínio Lógico')
     }
   })

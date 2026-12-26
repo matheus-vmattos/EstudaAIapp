@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   falasDaQuestao,
   falasDasErradas,
+  falasAoVoltar,
+  marcaDita,
   alternativasFaladas,
   PAUSAS,
   ritmo,
@@ -220,6 +222,16 @@ describe('falas da questão', () => {
     expect(falasCurtasDaResolucao({ ...ce, gabarito: 'E' }, 'C')[0]).toBe(
       'Errou. A afirmação está errada.'
     )
+  })
+
+  it('voltou a uma conferida: o número, o que marcou e o resultado', () => {
+    expect(falasAoVoltar(q, 'A', 3)).toEqual([
+      'Questão 3.',
+      'Você marcou letra Á. Errou. Resposta certa: letra Bê. um e dois.'
+    ])
+    expect(falasAoVoltar(q, 'B', 1)[1]).toBe('Você marcou letra Bê. Acertou!')
+    expect(falasAoVoltar(ce, 'E', 2)[1]).toBe('Você marcou errado. Errou. A afirmação está certa.')
+    expect(marcaDita(q, 'C')).toBe('Você marcou letra Cê.')
   })
 
   it('no fim: só as erradas, com o que marcou, a certa e a explicação', () => {

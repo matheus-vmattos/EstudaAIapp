@@ -77,7 +77,10 @@ const RESPOSTA_DA_IA = `Aqui estão:
 describe('paraGuardar', () => {
   const lida = lerRespostaDaIa(RESPOSTA_DA_IA)
   if (!lida.ok) throw new Error(lida.erro)
-  const q = { ...lida.questoes[0], enganos: { A: 'x', C: 'parou na variância', E: 'elevou ao quadrado' } }
+  const q = {
+    ...lida.questoes[0],
+    enganos: { A: 'x', C: 'parou na variância', E: 'elevou ao quadrado' }
+  }
 
   it('monta o item do lote com o contexto do aluno', () => {
     const item = paraGuardar(q, {
@@ -178,16 +181,30 @@ describe('daLinha', () => {
   })
 
   it('questão de base vai para a matéria da mesma área', () => {
-    const base = { ...LINHA, tipo: null, materia: 'Matemática', materia_chave: 'matematica', areas: ['matematica'] }
-    expect(daLinha(base, ['Português', 'Matemática e Raciocínio Lógico', 'Matemática Financeira']).materia).toBe(
-      'Matemática e Raciocínio Lógico'
+    const base = {
+      ...LINHA,
+      tipo: null,
+      materia: 'Matemática',
+      materia_chave: 'matematica',
+      areas: ['matematica']
+    }
+    expect(
+      daLinha(base, ['Português', 'Matemática e Raciocínio Lógico', 'Matemática Financeira'])
+        .materia
+    ).toBe('Matemática e Raciocínio Lógico')
+    expect(daLinha(base, ['Matemática e suas Tecnologias']).materia).toBe(
+      'Matemática e suas Tecnologias'
     )
-    expect(daLinha(base, ['Matemática e suas Tecnologias']).materia).toBe('Matemática e suas Tecnologias')
   })
 
   it('certo/errado mostra só C e E', () => {
     const q = daLinha(
-      { ...LINHA, formato: 'certo_errado', alternativas: { C: 'Certo', E: 'Errado' }, gabarito: 'C' },
+      {
+        ...LINHA,
+        formato: 'certo_errado',
+        alternativas: { C: 'Certo', E: 'Errado' },
+        gabarito: 'C'
+      },
       []
     )
     expect(q.alternativas).toEqual([
@@ -198,7 +215,11 @@ describe('daLinha', () => {
   })
 
   it('junto do conteúdo curado, a curada vence a repetida', () => {
-    const curada: QuestaoDoBanco = { ...daLinha(LINHA, []), id: 'banestes-matfin#3', origem: undefined }
+    const curada: QuestaoDoBanco = {
+      ...daLinha(LINHA, []),
+      id: 'banestes-matfin#3',
+      origem: undefined
+    }
     const banco = juntarBanco([[curada], [daLinha(LINHA, [])]])
     expect(banco.map((q) => q.id)).toEqual(['banestes-matfin#3'])
   })
