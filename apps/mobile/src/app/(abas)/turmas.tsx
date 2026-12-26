@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
-import { AvisosQueChegaram, Linha, Secundario } from '../../componentes/Turmas'
+import { AvisosQueChegaram, Linha, Secundario, setsNaoAbertos } from '../../componentes/Turmas'
 import { useTurmas } from '../../dados/Turmas'
 import { useTema } from '../../tema/TemaProvider'
 
@@ -16,7 +16,7 @@ const plural = (n: number, um: string, varios: string): string => `${n} ${n === 
 export default function AbaTurmas(): React.JSX.Element {
   const { t } = useTema()
   const router = useRouter()
-  const { turmas, erro, atualizarSeVelho } = useTurmas()
+  const { turmas, erro, atualizarSeVelho, vistos } = useTurmas()
 
   // ao voltar para a aba, os números (pedidos, para fazer) se atualizam;
   // mostra o que já tem e só busca de novo se passou um minuto
@@ -81,8 +81,13 @@ export default function AbaTurmas(): React.JSX.Element {
                 Você participa
               </Rotulo>
               <Painel style={{ gap: 0, paddingVertical: 2 }}>
-                {participa.map((x) =>
-                  x.situacao === 'pedido' ? (
+                {participa.map((x) => {
+                  const sets = setsNaoAbertos(x, vistos)
+                  const espera = [
+                    x.para_fazer ? `${x.para_fazer} para fazer` : '',
+                    sets ? plural(sets, 'set novo', 'sets novos') : ''
+                  ].filter(Boolean)
+                  return x.situacao === 'pedido' ? (
                     <Linha
                       key={x.id}
                       titulo={x.nome}
@@ -93,18 +98,18 @@ export default function AbaTurmas(): React.JSX.Element {
                       key={x.id}
                       rotulo={`Abrir ${x.nome}`}
                       titulo={x.nome}
-                      sub={`${doProfessor(x.professor)}${x.para_fazer ? '' : ' · em dia'}`}
+                      sub={`${doProfessor(x.professor)}${espera.length ? '' : ' · em dia'}`}
                       direita={
-                        x.para_fazer ? (
-                          <Numero tom="ambar" style={{ fontSize: 13 }}>
-                            {x.para_fazer} para fazer
+                        espera.length ? (
+                          <Numero tom="ambar" style={{ fontSize: 13, textAlign: 'right' }}>
+                            {espera.join('\n')}
                           </Numero>
                         ) : undefined
                       }
                       aoTocar={() => abrir(x.id)}
                     />
                   )
-                )}
+                })}
               </Painel>
             </View>
           ) : null}

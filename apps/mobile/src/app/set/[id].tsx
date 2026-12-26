@@ -1,31 +1,41 @@
 import type { PacoteDeEdital } from '@estudaai/core/edital'
-import type { Passo } from '@estudaai/core/proximoPasso'
+import type { Passo, Resposta } from '@estudaai/core/proximoPasso'
 import {
   andamentoDoSet,
-  ordemDaParte,
   quaisErrou,
   quaisFaltam,
   quandoChegou,
   questoesDasPartes,
-  semParte,
-  sortearDasPartes
+  semParte
 } from '@estudaai/core/sets'
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
-import { useMemo, useState } from 'react'
+import {
+  idDaPrevia,
+  idNaSessao,
+  montarEnvio,
+  ultimasDoSet,
+  type QuestaoEnviada
+} from '@estudaai/core/setsNaTurma'
+import { doProfessor, quantasQuestoes } from '@estudaai/core/turmas'
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { FolhaEnviarSet } from '../../componentes/EnviarSet'
 import { FolhaGerar } from '../../componentes/GerarComIa'
-import { Icone } from '../../componentes/Icone'
+import { Icone, type NomeDoIcone } from '../../componentes/Icone'
 import { Botao } from '../../componentes/Painel'
 import { DoisBotoes, FolhaModal } from '../../componentes/FolhaSimples'
-import { Chip, origemEscrita, useSets } from '../../componentes/Sets'
-import { FolhaDoNome, FolhaPorNumSet } from '../../componentes/SetsSeus'
+import { origemEscrita, useSets } from '../../componentes/Sets'
+import { FolhaDoNome, FolhaPorNumSet, FolhaPorSets } from '../../componentes/SetsSeus'
+import { MisturarPartes, PartesDoSet } from '../../componentes/TreinarPartes'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
 import { Topo } from '../../componentes/Turmas'
 import { useEstudo } from '../../dados/Estudo'
 import { useGerar } from '../../dados/Gerar'
 import { useSessao } from '../../dados/Sessao'
+import { useSetsDaTurma } from '../../dados/SetsDaTurma'
 import { useSetsSeus } from '../../dados/SetsSeus'
+import { useTurmas } from '../../dados/Turmas'
 import { useTema } from '../../tema/TemaProvider'
 import { semAcento } from '@estudaai/core/texto'
 
@@ -33,7 +43,10 @@ import { semAcento } from '@estudaai/core/texto'
  *  do mesmo assunto à IA e a lista das questões com o que deu em cada uma */
 export default function SetAberto(): React.JSX.Element {
   const { id } = useLocalSearchParams<{ id: string }>()
-  return id?.startsWith('seu:') ? <SetSeuAberto id={id.slice(4)} /> : <SetDoBanco id={id} />
+  if (id?.startsWith('seu:')) return <SetSeuAberto id={id.slice(4)} />
+  if (id?.startsWith('previa:')) return <PreviaDoSet id={id.slice(7)} />
+  if (id?.startsWith('turma:')) return <SetDaTurmaAberto id={id.slice(6)} />
+  return <SetDoBanco id={id} />
 }
 
 function SetDoBanco({ id }: { id: string }): React.JSX.Element {
@@ -129,7 +142,7 @@ function SetDoBanco({ id }: { id: string }): React.JSX.Element {
         />
       ) : null}
       {daMateria ? (
-        <Secundario titulo="Mais deste assunto" icone aoTocar={() => setPedir(true)} />
+        <Secundario titulo="Mais deste assunto" icone="faisca" aoTocar={() => setPedir(true)} />
       ) : null}
 
       <Rotulo tom="fraco" style={{ fontSize: 12 }}>
@@ -193,8 +206,6 @@ function SetDoBanco({ id }: { id: string }): React.JSX.Element {
   )
 }
 
-const QUANTAS_DO_SORTEIO: (number | null)[] = [10, 20, null]
-
 /** um set seu (canvas, tela 7): treinar uma parte, ou misturar as partes
  *  ligadas e sortear 10, 20 ou todas (as nunca vistas primeiro) */
 function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
@@ -202,9 +213,11 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
   const router = useRouter()
   const estudo = useEstudo()
   const seus = useSetsSeus()
-  const { ult } = useSets()
-  const [desligadas, setDesligadas] = useState<Set<string>>(new Set())
-  const [quantas, setQuantas] = useState<number | null>(10)
+  const { sets, ult } = useSets()
+  const { turmas } = useTurmas()
+  const ensina = (turmas ?? []).some((x) => x.papel === 'professor')
+  const [porOutro, setPorOutro] = useState(false)
+  const [enviando, setEnviando] = useState(false)
   const [renomear, setRenomear] = useState(false)
   const [apagar, setApagar] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -236,10 +249,7 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
       </Tela>
     )
 
-  const ligadas = partes.filter((p) => !desligadas.has(p.set))
   const total = questoesDasPartes(partes).length
-  const daMistura = questoesDasPartes(ligadas).length
-  const n = quantas === null ? daMistura : Math.min(quantas, daMistura)
   const feitas = questoesDasPartes(partes).filter((q) => ult.has(q)).length
 
   const abrir = (questoes: string[], detalhe: string): void => {
@@ -265,102 +275,26 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
       {!partes.length ? (
         <View style={[estilos.misturar, { borderColor: t.borda, backgroundColor: t.painel }]}>
           <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
-            Para pôr questões aqui, abra um set em Todos os sets e toque em “Pôr num set”. Ele entra
-            inteiro, como uma parte.
+            Um set seu junta sets inteiros: os da sua IA e os do EstudaAI. Cada um vira uma parte, e
+            você treina uma só ou mistura.
           </Texto>
-          <Botao titulo="Ver todos os sets" aoTocar={() => router.push('/sets' as Href)} />
+          <Botao titulo="Pôr um set" aoTocar={() => setPorOutro(true)} />
         </View>
       ) : (
         <>
-          <Rotulo tom="fraco" style={{ fontSize: 12 }}>
-            Uma parte · toque nela
-          </Rotulo>
-          <View style={{ gap: 6 }}>
-            {partes.map((p) => {
-              const f = p.ids.filter((q) => ult.has(q)).length
-              return (
-                <View
-                  key={p.set}
-                  style={[estilos.parte, { borderColor: t.borda, backgroundColor: t.painel }]}
-                >
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Treinar ${p.titulo}: ${p.ids.length} questões, ${f} feitas`}
-                    onPress={() => abrir(ordemDaParte(p, ult), p.titulo)}
-                    style={({ pressed }) => [
-                      { flex: 1, minWidth: 0, gap: 2, paddingVertical: 10 },
-                      { opacity: pressed ? 0.7 : 1 }
-                    ]}
-                  >
-                    <Texto numberOfLines={1} style={{ fontSize: 15, lineHeight: 20 }}>
-                      {p.titulo}
-                    </Texto>
-                    <Numero tom="fraco" style={{ fontSize: 11 }}>
-                      {`${p.ids.length} questões · ${f}/${p.ids.length} feitas`}
-                    </Numero>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Tirar ${p.titulo} deste set`}
-                    onPress={() => void tirar(p.set)}
-                    style={estilos.tirar}
-                  >
-                    <Icone nome="fechar" cor={t.fraco} tamanho={16} />
-                  </Pressable>
-                </View>
-              )
-            })}
-          </View>
-
-          <View style={[estilos.misturar, { borderColor: t.borda, backgroundColor: t.painel }]}>
-            <Rotulo style={{ fontSize: 13 }}>Misturar as partes</Rotulo>
-            {partes.length > 1 ? (
-              <View style={estilos.chips}>
-                {partes.map((p) => (
-                  <Chip
-                    key={p.set}
-                    titulo={p.titulo}
-                    ligado={!desligadas.has(p.set)}
-                    aoTocar={() =>
-                      setDesligadas((d) => {
-                        const nd = new Set(d)
-                        if (nd.has(p.set)) nd.delete(p.set)
-                        else nd.add(p.set)
-                        return nd
-                      })
-                    }
-                  />
-                ))}
-              </View>
-            ) : null}
-            <View style={estilos.linha}>
-              <Texto tom="medio" style={{ flex: 1, fontSize: 14 }}>
-                Quantas
-              </Texto>
-              {QUANTAS_DO_SORTEIO.map((q) => (
-                <Chip
-                  key={String(q)}
-                  titulo={q === null ? 'Todas' : String(q)}
-                  ligado={quantas === q}
-                  aoTocar={() => setQuantas(q)}
-                />
-              ))}
+          <PartesDoSet partes={partes} ult={ult} abrir={abrir} tirar={(p) => void tirar(p)} />
+          <Secundario titulo="Pôr outro set" icone="mais" aoTocar={() => setPorOutro(true)} />
+          {ensina ? (
+            <View style={{ gap: 8 }}>
+              <Botao titulo="Enviar para a turma" aoTocar={() => setEnviando(true)} />
+              <Secundario
+                titulo="Ver como o aluno"
+                icone="olho"
+                aoTocar={() => router.push(`/set/${encodeURIComponent(idDaPrevia(s.id))}` as Href)}
+              />
             </View>
-            <Botao
-              titulo={n ? `Sortear ${n} e treinar` : 'Ligue uma parte'}
-              desligado={!n}
-              aoTocar={() =>
-                abrir(
-                  sortearDasPartes(ligadas, quantas, ult),
-                  ligadas.length === partes.length ? 'misturado' : `${ligadas.length} partes`
-                )
-              }
-            />
-            <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
-              O sorteio pega primeiro as que você nunca viu, depois as que errou; a ordem no treino
-              é embaralhada.
-            </Texto>
-          </View>
+          ) : null}
+          <MisturarPartes partes={partes} ult={ult} abrir={abrir} />
         </>
       )}
 
@@ -378,6 +312,8 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
         </View>
       </View>
 
+      {porOutro ? <FolhaPorSets s={s} sets={sets} fechar={() => setPorOutro(false)} /> : null}
+      {enviando ? <FolhaEnviarSet set={s} fechar={() => setEnviando(false)} /> : null}
       <FolhaDoNome
         visivel={renomear}
         titulo="Renomear o set"
@@ -389,7 +325,8 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
       <FolhaModal visivel={apagar} fechar={() => setApagar(false)}>
         <Rotulo style={{ fontSize: 13 }}>Apagar “{s.titulo}”?</Rotulo>
         <Texto tom="medio" style={{ fontSize: 14, lineHeight: 20 }}>
-          Só o set some. As questões e as suas respostas continuam no app.
+          Só o set some. As questões e as suas respostas continuam no app
+          {ensina ? ', e o que você já enviou continua na turma' : ''}.
         </Texto>
         <DoisBotoes
           sair={() => setApagar(false)}
@@ -408,6 +345,186 @@ function SetSeuAberto({ id }: { id: string }): React.JSX.Element {
   )
 }
 
+/** os passos comuns da prévia e do set da turma: abre as questões escolhidas
+ *  na tela do estudo, embaralhadas */
+function useTreinarEnviadas(
+  titulo: string,
+  questoes: QuestaoEnviada[] | null,
+  idNaTela: (id: string) => string
+): (ids: string[], detalhe: string) => void {
+  const router = useRouter()
+  const { abrirTreino } = useEstudo()
+  return (ids, detalhe) => {
+    const porId = new Map((questoes ?? []).map((q) => [q.id, q]))
+    const qs = ids.flatMap((id) => {
+      const q = porId.get(id)
+      return q ? [{ ...q, id: idNaTela(id) }] : []
+    })
+    if (!qs.length) return
+    abrirTreino({
+      chave: titulo,
+      titulo: detalhe && detalhe !== 'misturado' ? detalhe : titulo,
+      questoes: qs,
+      embaralhar: true
+    })
+    router.push('/estudar' as Href)
+  }
+}
+
+const NADA_FEITO: Map<string, Resposta> = new Map()
+
+/** "Ver como o aluno": o set seu do jeito que ele chega na turma, nada feito
+ *  ainda. Dá para treinar; nada é gravado */
+function PreviaDoSet({ id }: { id: string }): React.JSX.Element {
+  const { t } = useTema()
+  const router = useRouter()
+  const { banco } = useEstudo()
+  const seus = useSetsSeus()
+  const s = seus.sets?.find((x) => x.id === id) ?? null
+  const envio = useMemo(() => (s && banco ? montarEnvio(s, banco) : null), [s, banco])
+  const abrir = useTreinarEnviadas(
+    s?.titulo ?? '',
+    envio?.questoes ?? null,
+    (q) => `treino-previa#${q}`
+  )
+  return (
+    <Tela abas={false}>
+      <Topo titulo={s?.titulo ?? 'Set'} />
+      <View style={[estilos.faixa, { borderColor: t.ambarBorda, backgroundColor: t.ambarFundo }]}>
+        <Icone nome="olho" cor={t.ambar} tamanho={16} />
+        <Texto tom="ambar" style={{ flex: 1, fontSize: 14, lineHeight: 19 }}>
+          Prévia: como o aluno vê. Pode treinar, nada fica gravado.
+        </Texto>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Fechar a prévia"
+          hitSlop={8}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/sets' as Href))}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <Texto tom="ambar" style={{ fontSize: 14 }}>
+            Fechar
+          </Texto>
+        </Pressable>
+      </View>
+      {!envio ? (
+        seus.sets && banco ? (
+          <Texto tom="medio">Esse set não existe mais.</Texto>
+        ) : (
+          <ActivityIndicator color={t.destaque} />
+        )
+      ) : (
+        <>
+          <Numero tom="medio" style={{ fontSize: 12, lineHeight: 18 }}>
+            {`da sua turma · treino · ${quantasQuestoes(envio.questoes.length)}`}
+          </Numero>
+          <PartesDoSet partes={envio.partes} ult={NADA_FEITO} abrir={abrir} />
+          <MisturarPartes partes={envio.partes} ult={NADA_FEITO} abrir={abrir} />
+        </>
+      )}
+    </Tela>
+  )
+}
+
+/** um set que o professor mandou (canvas "Sets na turma", tela 7): igual ao
+ *  set seu para treinar, sem mexer nas partes; o andamento sobe para a turma */
+function SetDaTurmaAberto({ id }: { id: string }): React.JSX.Element {
+  const { t } = useTema()
+  const daTurma = useSetsDaTurma()
+  const { carregar, questoesDe } = daTurma
+  const { vistos, marcarVisto } = useTurmas()
+  const [questoes, setQuestoes] = useState<QuestaoEnviada[] | null>(null)
+  const [falhou, setFalhou] = useState(false)
+  const [vez, setVez] = useState(0)
+  const s = daTurma.sets?.find((x) => x.id === id) ?? null
+  useFocusEffect(useCallback(() => carregar(), [carregar]))
+  // abriu: deixa de contar como novo na aba Turmas
+  // (só depois de ler os vistos do aparelho, para não gravar por cima deles)
+  useEffect(() => {
+    if (vistos && !vistos.has(id)) marcarVisto(id)
+  }, [id, vistos, marcarVisto])
+  // as questões vêm logo ao abrir; de novo só se o professor atualizou
+  const alvo = useRef(s)
+  alvo.current = s
+  const versao = s?.atualizado_em
+  useEffect(() => {
+    if (!versao || !alvo.current) return
+    let vale = true
+    setFalhou(false)
+    void questoesDe(alvo.current).then((qs) => {
+      if (!vale) return
+      if (qs) setQuestoes(qs)
+      else setFalhou(true)
+    })
+    return () => {
+      vale = false
+    }
+  }, [id, versao, questoesDe, vez])
+  const ult = useMemo(() => ultimasDoSet(s?.minhas ?? []), [s])
+  // só as questões que já vieram (a lista pode ser mais nova que a cópia)
+  const partes = useMemo(() => {
+    if (!s) return []
+    if (!questoes) return s.partes
+    const tem = new Set(questoes.map((q) => q.id))
+    return s.partes
+      .map((p) => ({ ...p, ids: p.ids.filter((q) => tem.has(q)) }))
+      .filter((p) => p.ids.length)
+  }, [s, questoes])
+  const abrir = useTreinarEnviadas(s?.titulo ?? '', questoes, (q) => idNaSessao(id, q))
+
+  if (!s)
+    return (
+      <Tela abas={false}>
+        <Topo titulo="Set" />
+        {daTurma.erro ? (
+          <View style={{ gap: 12 }}>
+            <Texto>{daTurma.erro}</Texto>
+            <Botao titulo="Tentar de novo" aoTocar={carregar} />
+          </View>
+        ) : daTurma.sets ? (
+          <Texto tom="medio">Esse set não está mais na turma.</Texto>
+        ) : (
+          <ActivityIndicator color={t.destaque} />
+        )}
+      </Tela>
+    )
+
+  const quando = quandoChegou(s.enviado_em)
+  return (
+    <Tela abas={false}>
+      <Topo titulo={s.titulo} />
+      <Numero tom="medio" style={{ fontSize: 12, lineHeight: 18 }}>
+        {[
+          `da turma ${s.turma}`,
+          doProfessor(s.professor),
+          'treino',
+          quando
+            ? `chegou ${quando === 'hoje' || quando === 'ontem' ? quando : `em ${quando}`}`
+            : ''
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Numero>
+      {falhou && !questoes ? (
+        <View style={{ gap: 12 }}>
+          <Texto tom="ambar">Não deu para trazer as questões. Confira a internet.</Texto>
+          <Botao titulo="Tentar de novo" aoTocar={() => setVez((v) => v + 1)} />
+        </View>
+      ) : !questoes ? (
+        <ActivityIndicator color={t.destaque} />
+      ) : (
+        <>
+          <PartesDoSet partes={partes} ult={ult} abrir={abrir} />
+          <MisturarPartes partes={partes} ult={ult} abrir={abrir} />
+          <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+            {`É treino: não vale nota. ${s.professor === 'o professor' ? 'O professor' : s.professor} vê quantos alunos já fizeram cada parte e o acerto da turma.`}
+          </Texto>
+        </>
+      )}
+    </Tela>
+  )
+}
+
 function Secundario({
   titulo,
   aoTocar,
@@ -416,7 +533,7 @@ function Secundario({
 }: {
   titulo: string
   aoTocar: () => void
-  icone?: boolean
+  icone?: NomeDoIcone
   vermelho?: boolean
 }): React.JSX.Element {
   const { t } = useTema()
@@ -429,7 +546,7 @@ function Secundario({
         { borderColor: t.borda, backgroundColor: t.painel, opacity: pressed ? 0.8 : 1 }
       ]}
     >
-      {icone ? <Icone nome="faisca" cor={t.destaque} tamanho={16} /> : null}
+      {icone ? <Icone nome={icone} cor={t.destaque} tamanho={16} /> : null}
       <Texto tom={vermelho ? 'vermelho' : 'texto'} style={{ fontSize: 15 }}>
         {titulo}
       </Texto>
@@ -447,20 +564,15 @@ const estilos = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1
   },
-  parte: {
+  faixa: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 60,
-    paddingLeft: 14,
-    paddingRight: 4,
+    paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1
   },
-  tirar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   misturar: { borderRadius: 18, borderWidth: 1, padding: 14, gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   questao: {
     flexDirection: 'row',
     alignItems: 'center',

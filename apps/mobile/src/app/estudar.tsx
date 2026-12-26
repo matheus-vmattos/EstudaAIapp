@@ -34,6 +34,7 @@ import { QuadroDeContas, useQuadros } from '../componentes/QuadroDeContas'
 import { useTecladoDoCelular } from '../componentes/tecladoDoCelular'
 import { EscalaDoTexto, Numero, Rotulo, Texto } from '../componentes/Texto'
 import { useEstudo } from '../dados/Estudo'
+import { letraOriginal } from '@estudaai/core/embaralhar'
 import {
   anotarEscuta,
   enviarRegistroDaEscuta,
@@ -43,6 +44,7 @@ import {
   useEscuta,
   usePreferenciasDeVoz
 } from '../dados/escuta'
+import { useSetsDaTurma } from '../dados/SetsDaTurma'
 import { useLeitor } from '../dados/voz'
 import { entregarAtividade, useTurmas } from '../dados/Turmas'
 import { useVozEnsinada } from '../dados/vozEnsinada'
@@ -114,6 +116,7 @@ function Sessao(): React.JSX.Element {
   const previa = !!sessao!.previa
   const comoAtividade = !!atividade || previa
   const { recarregar: recarregarTurmas } = useTurmas()
+  const { registrar: registrarNoSet } = useSetsDaTurma()
   const [questoes, setQuestoes] = useState(sessao!.questoes)
   const [enviando, setEnviando] = useState(false)
   const [erroDaEntrega, setErroDaEntrega] = useState<string | null>(null)
@@ -476,6 +479,8 @@ function Sessao(): React.JSX.Element {
     if (!marcada || conferida) return
     setConferidas((c) => c.map((x, k) => (k === i ? true : x)))
     if (!treino) void responder(q, marcada, (Date.now() - inicioDaQuestao.current) / 1000)
+    // set da turma: conta no andamento do set (o professor vê)
+    else registrarNoSet(q.id, letraOriginal(q, marcada), marcada === q.gabarito)
     if (!ouvindo) return
     setLendo('resolucao')
     if (!porVoz) {

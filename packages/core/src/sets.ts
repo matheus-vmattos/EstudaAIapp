@@ -267,7 +267,26 @@ export function sortearDasPartes(
   return quantas === null ? todas : todas.slice(0, quantas)
 }
 
-/** treinar uma parte: as que faltam primeiro, na ordem dela */
-export function ordemDaParte(p: ParteDoSet, ult: Map<string, Resposta>): string[] {
-  return [...p.ids.filter((id) => !ult.has(id)), ...p.ids.filter((id) => ult.has(id))]
+/** treinar uma parte: continua de onde parou (só as que faltam); feita
+ *  inteira, começa de novo com todas */
+export function proximasDaParte(p: ParteDoSet, ult: Map<string, Resposta>): string[] {
+  const faltam = p.ids.filter((id) => !ult.has(id))
+  return faltam.length ? faltam : [...p.ids]
+}
+
+export interface AndamentoDaParte {
+  feitas: number
+  total: number
+  /** acerto (0–100) pela última resposta de cada uma; null: nenhuma feita */
+  pct: number | null
+}
+
+export function andamentoDaParte(ids: string[], ult: Map<string, Resposta>): AndamentoDaParte {
+  const feitas = ids.filter((id) => ult.has(id))
+  const certas = feitas.filter((id) => ult.get(id)!.certa).length
+  return {
+    feitas: feitas.length,
+    total: ids.length,
+    pct: feitas.length ? Math.round((100 * certas) / feitas.length) : null
+  }
 }

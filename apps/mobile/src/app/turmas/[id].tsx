@@ -1,3 +1,5 @@
+import { quandoChegou } from '@estudaai/core/sets'
+import type { AndamentoDoSet } from '@estudaai/core/setsNaTurma'
 import {
   codigoNaTela,
   desempenhoDosAlunos,
@@ -24,9 +26,11 @@ import { Icone } from '../../componentes/Icone'
 import { Botao, Painel } from '../../componentes/Painel'
 import { Tela } from '../../componentes/Tela'
 import { Numero, Rotulo, Texto } from '../../componentes/Texto'
+import { LinhaDoSetDaTurma, useAbrirSetDaTurma } from '../../componentes/SetsSeus'
 import { Abas, Inicial, Linha, Secundario, Topo } from '../../componentes/Turmas'
 import { useEstudo } from '../../dados/Estudo'
 import { useSessao } from '../../dados/Sessao'
+import { tirarSetDaTurma, useSetsDaTurma } from '../../dados/SetsDaTurma'
 import {
   aceitarAluno,
   apagarAtividade,
@@ -372,11 +376,22 @@ function DoProfessor({
                   } as unknown as Href)
                 }
               />
-              {!dados.atividades.length ? (
+              <Secundario
+                titulo="Enviar um set"
+                icone="grade"
+                aoTocar={() =>
+                  router.push({
+                    pathname: '/sets',
+                    params: { origem: 'seu' }
+                  } as unknown as Href)
+                }
+              />
+              {!dados.atividades.length && !dados.sets.length ? (
                 <Texto tom="medio" style={{ fontSize: 15, lineHeight: 22 }}>
                   Nenhuma atividade ainda. Escreva as questões ou peça à sua IA (ChatGPT, Claude) e
                   cole a resposta: os alunos fazem no app e você vê quem foi bem e o erro mais
-                  comum.
+                  comum. Um set vai com as partes (soma, subtração…), para cada um treinar no ritmo
+                  dele.
                 </Texto>
               ) : null}
               {dados.atividades.map((a) => {
@@ -443,6 +458,22 @@ function DoProfessor({
                   </Painel>
                 )
               })}
+              {dados.sets.length ? (
+                <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+                  Sets para treinar
+                </Rotulo>
+              ) : null}
+              {dados.sets.map((s) => (
+                <SetNaTurma
+                  key={s.id}
+                  s={s}
+                  alunos={dentro.length}
+                  armado={armado === `set:${s.id}`}
+                  tirar={() =>
+                    confirmar(`set:${s.id}`, () => void tirarSetDaTurma(s.id).then(mudouAqui))
+                  }
+                />
+              ))}
             </>
           ) : aba === 'alunos' ? (
             <>
@@ -653,6 +684,76 @@ function DoProfessor({
   )
 }
 
+/** um set enviado: por parte, quantos começaram, quantos terminaram e o
+ *  acerto de quem fez */
+function SetNaTurma({
+  s,
+  alunos,
+  armado,
+  tirar
+}: {
+  s: AndamentoDoSet
+  alunos: number
+  armado: boolean
+  tirar: () => void
+}): React.JSX.Element {
+  const { t } = useTema()
+  const quando = quandoChegou(s.enviado_em)
+  return (
+    <Painel style={{ gap: 10 }}>
+      <View>
+        <Texto style={{ fontSize: 16 }}>{s.titulo}</Texto>
+        <Texto tom="fraco" style={{ fontSize: 13 }}>
+          {`treino · ${quantasQuestoes(s.questoes)}${
+            quando
+              ? ` · enviado ${quando === 'hoje' || quando === 'ontem' ? quando : `em ${quando}`}`
+              : ''
+          }`}
+        </Texto>
+      </View>
+      {s.partes.map((p, k) => (
+        <View
+          key={k}
+          accessible
+          accessibilityLabel={`${p.titulo}: ${p.comecaram} de ${alunos} começaram, ${p.terminaram} terminaram${
+            p.pct === null ? '' : `, ${p.pct}% de acerto`
+          }`}
+          style={{ gap: 4 }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Texto numberOfLines={1} style={{ flex: 1, fontSize: 14, lineHeight: 19 }}>
+              {p.titulo}
+            </Texto>
+            <Numero
+              tom={
+                p.pct === null
+                  ? 'fraco'
+                  : p.pct >= 70
+                    ? 'verde'
+                    : p.pct >= 50
+                      ? 'ambar'
+                      : 'vermelho'
+              }
+              style={{ fontSize: 14 }}
+            >
+              {p.pct === null ? '—' : `${p.pct}%`}
+            </Numero>
+          </View>
+          <Barra pct={alunos ? (100 * p.comecaram) / alunos : 0} cor={t.destaque} />
+          <Texto tom="fraco" style={{ fontSize: 12 }}>
+            {p.comecaram
+              ? `${p.comecaram}/${alunos} começaram · ${p.terminaram} ${p.terminaram === 1 ? 'terminou' : 'terminaram'}`
+              : 'ninguém começou ainda'}
+          </Texto>
+        </View>
+      ))}
+      <TextoDeAcao tom={armado ? 'vermelho' : 'medio'} aoTocar={tirar}>
+        {armado ? 'Toque de novo para tirar (some para os alunos)' : 'Tirar da turma'}
+      </TextoDeAcao>
+    </Painel>
+  )
+}
+
 function Barra({ pct, cor }: { pct: number; cor: string }): React.JSX.Element {
   const { t } = useTema()
   return (
@@ -678,15 +779,18 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
   const [dados, setDados] = useState<TurmaDoAluno | null>(null)
   const [falhou, setFalhou] = useState(false)
   const [armado, confirmar] = useConfirmar()
+  const { sets, carregar: carregarSets } = useSetsDaTurma()
+  const abrirSet = useAbrirSetDaTurma()
 
   const carregar = useCallback(() => {
     recarregar()
+    carregarSets()
     if (turmaMudou(turma.id)) setDados(null)
     void lerTurmaDoAluno(turma.id).then((d) => {
       setFalhou(!d)
       if (d) setDados(d)
     })
-  }, [turma.id, recarregar])
+  }, [turma.id, recarregar, carregarSets])
   useFocusEffect(carregar)
 
   if (turma.situacao === 'pedido') {
@@ -701,6 +805,7 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
   const daTurma = grupos.filter((g) => g.turma_id === turma.id)
   const paraFazer = (dados?.atividades ?? []).filter((a) => !a.entregue)
   const feitas = (dados?.atividades ?? []).filter((a) => a.entregue)
+  const setsDaqui = (sets ?? []).filter((s) => s.turma_id === turma.id)
   const fazer = (id: string): void =>
     router.push({ pathname: '/turmas/fazer', params: { id } } as unknown as Href)
   const eu = sessao?.user.id
@@ -754,10 +859,24 @@ function DoAluno({ turma }: { turma: TurmaResumo }): React.JSX.Element {
             ))
           ) : (
             <Texto tom="medio" style={{ fontSize: 15 }}>
-              Nada para fazer agora. Quando {turma.professor ?? 'o professor'} passar uma atividade,
-              ela aparece aqui e no seu Início.
+              {setsDaqui.length
+                ? 'Nenhuma atividade com nota agora.'
+                : `Nada para fazer agora. Quando ${turma.professor ?? 'o professor'} passar uma atividade, ela aparece aqui e no seu Início.`}
             </Texto>
           )}
+
+          {setsDaqui.length ? (
+            <>
+              <Rotulo tom="fraco" style={{ fontSize: 12 }}>
+                Sets para treinar
+              </Rotulo>
+              <View style={{ gap: 6 }}>
+                {setsDaqui.map((s) => (
+                  <LinhaDoSetDaTurma key={s.id} s={s} semTurma aoTocar={() => abrirSet(s.id)} />
+                ))}
+              </View>
+            </>
+          ) : null}
 
           {feitas.length ? (
             <Painel style={{ gap: 0, paddingVertical: 4 }}>

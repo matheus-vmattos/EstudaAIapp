@@ -44,9 +44,26 @@ export interface TentativaNaFila {
   respondida_em: string
 }
 
-export type ItemDaFila = RespostaNaFila | RevisaoNaFila | DiaNaFila | TentativaNaFila
+/** resposta a uma questão de um set da turma (vale a última de cada questão) */
+export interface RespostaDoSetNaFila {
+  tipo: 'do_set'
+  set_id: string
+  questao_id: string
+  /** a letra original (a ordem das alternativas muda a cada treino) */
+  letra: string
+  /** só para a tela enquanto não sobe: quem corrige é o servidor */
+  certa: boolean
+  respondida_em: string
+}
 
-const TIPOS: ItemDaFila['tipo'][] = ['resposta', 'revisao', 'dia', 'tentativa']
+export type ItemDaFila =
+  | RespostaNaFila
+  | RevisaoNaFila
+  | DiaNaFila
+  | TentativaNaFila
+  | RespostaDoSetNaFila
+
+const TIPOS: ItemDaFila['tipo'][] = ['resposta', 'revisao', 'dia', 'tentativa', 'do_set']
 
 export interface Pendente {
   item: ItemDaFila
@@ -78,6 +95,8 @@ export function chaveDoItem(i: ItemDaFila): string {
       return `dia:${i.dia}`
     case 'tentativa':
       return `tentativa:${i.id}`
+    case 'do_set':
+      return `do_set:${i.set_id}:${i.questao_id}`
   }
 }
 
@@ -93,7 +112,12 @@ export function enfileirar(fila: Fila, item: ItemDaFila): Fila {
 }
 
 export interface Lote {
-  tabela: 'respostas' | 'revisoes_de_cartao' | 'dias_de_estudo' | 'tentativas_de_exercicio'
+  tabela:
+    | 'respostas'
+    | 'revisoes_de_cartao'
+    | 'dias_de_estudo'
+    | 'tentativas_de_exercicio'
+    | 'respostas_do_set'
   conflito: string
   /** só insere: o que já está lá fica (resposta e dia não mudam) */
   ignorar: boolean
@@ -110,12 +134,17 @@ const TABELAS = {
     ignorar: false
   },
   dia: { tabela: 'dias_de_estudo', conflito: 'user_id,dia', ignorar: true },
-  tentativa: { tabela: 'tentativas_de_exercicio', conflito: 'id', ignorar: true }
+  tentativa: { tabela: 'tentativas_de_exercicio', conflito: 'id', ignorar: true },
+  do_set: { tabela: 'respostas_do_set', conflito: 'set_id,user_id,questao_id', ignorar: false }
 } as const
 
 const marca = (p: Pendente): string => `${chaveDoItem(p.item)}@${p.n}`
 
 const linha = (i: ItemDaFila): Record<string, unknown> => {
+  if (i.tipo === 'do_set') {
+    const { tipo: _tipo, certa: _certa, ...resto } = i
+    return resto
+  }
   const { tipo: _tipo, ...resto } = i
   return resto
 }
@@ -186,7 +215,7 @@ export function tentarDeNovo(fila: Fila): Fila {
 }
 
 export interface Contagem {
-  /** respostas às questões e aos exercícios */
+  /** respostas às questões, aos exercícios e aos sets da turma */
   respostas: number
   revisoes: number
   /** respostas + revisões: o dia vai junto e não aparece */
@@ -202,7 +231,7 @@ export function contar(fila: Fila): Contagem {
   let respostasRecusadas = 0
   let revisoesRecusadas = 0
   for (const p of fila.pendentes) {
-    if (p.item.tipo === 'resposta' || p.item.tipo === 'tentativa') {
+    if (p.item.tipo === 'resposta' || p.item.tipo === 'tentativa' || p.item.tipo === 'do_set') {
       respostas++
       if (p.recusado) respostasRecusadas++
     } else if (p.item.tipo === 'revisao') {

@@ -1,13 +1,20 @@
-import { useLocalSearchParams } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import type { OrigemDoSet } from '@estudaai/core/sets'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Icone } from '../componentes/Icone'
 import { Chip, LinhaDoSet, useAbrirSet, useSets } from '../componentes/Sets'
-import { FolhaDoNome, LinhaDoSetSeu, useAbrirSetSeu } from '../componentes/SetsSeus'
+import {
+  FolhaDoNome,
+  LinhaDoSetDaTurma,
+  LinhaDoSetSeu,
+  useAbrirSetDaTurma,
+  useAbrirSetSeu
+} from '../componentes/SetsSeus'
 import { Tela } from '../componentes/Tela'
 import { Rotulo, Texto } from '../componentes/Texto'
 import { Topo } from '../componentes/Turmas'
+import { useSetsDaTurma } from '../dados/SetsDaTurma'
 import { useSetsSeus } from '../dados/SetsSeus'
 import { useTema } from '../tema/TemaProvider'
 
@@ -22,10 +29,17 @@ export default function Sets(): React.JSX.Element {
   const abrir = useAbrirSet()
   const seus = useSetsSeus()
   const abrirSeu = useAbrirSetSeu()
-  const [origem, setOrigem] = useState<OrigemDoSet | 'seu' | null>(null)
+  const daTurma = useSetsDaTurma()
+  const { carregar } = daTurma
+  useFocusEffect(useCallback(() => carregar(), [carregar]))
+  const abrirDaTurma = useAbrirSetDaTurma()
+  // vindo da faixa da aba Questões, já abre na matéria dela; vindo da turma do
+  // professor, nos seus
+  const params = useLocalSearchParams<{ materia?: string; origem?: string }>()
+  const [origem, setOrigem] = useState<OrigemDoSet | 'seu' | 'turma' | null>(
+    params.origem === 'seu' ? 'seu' : null
+  )
   const [novo, setNovo] = useState(false)
-  // vindo da faixa da aba Questões, já abre na matéria dela
-  const params = useLocalSearchParams<{ materia?: string }>()
   const [materia, setMateria] = useState<string | null>(
     typeof params.materia === 'string' && params.materia ? params.materia : null
   )
@@ -36,7 +50,7 @@ export default function Sets(): React.JSX.Element {
   )
   const vistos = useMemo(
     () =>
-      origem === 'seu'
+      origem === 'seu' || origem === 'turma'
         ? []
         : (sets ?? []).filter(
             (s) => (!origem || s.origem === origem) && (!materia || s.materia === materia)
@@ -46,6 +60,8 @@ export default function Sets(): React.JSX.Element {
   // os seus não têm matéria: aparecem com "Toda matéria"
   // "Seus" mostra todos os seus (a matéria fica escondida e não filtra)
   const meus = origem === 'seu' ? (seus.sets ?? []) : !origem && !materia ? (seus.sets ?? []) : []
+  const doProfessor = origem === 'turma' || (!origem && !materia) ? (daTurma.sets ?? []) : []
+  const temDaTurma = !!daTurma.sets?.length
   const agora = Date.now()
   const daSemana = (s: { chegouEm: string | null }): boolean => {
     if (!s.chegouEm) return false
@@ -55,10 +71,11 @@ export default function Sets(): React.JSX.Element {
     return agora - d <= SEMANA
   }
   const grupos = [
+    { nome: 'Da turma', sets: [] as typeof vistos, doProfessor },
     { nome: 'Criados por você', sets: [] as typeof vistos, meus },
     { nome: 'Esta semana', sets: vistos.filter(daSemana) },
     { nome: 'Antes', sets: vistos.filter((s) => !daSemana(s)) }
-  ].filter((g) => g.sets.length || g.meus?.length)
+  ].filter((g) => g.sets.length || g.meus?.length || g.doProfessor?.length)
 
   return (
     <Tela abas={false}>
@@ -90,8 +107,11 @@ export default function Sets(): React.JSX.Element {
           aoTocar={() => setOrigem('estudaai')}
         />
         <Chip titulo="Seus" ligado={origem === 'seu'} aoTocar={() => setOrigem('seu')} />
+        {temDaTurma ? (
+          <Chip titulo="Da turma" ligado={origem === 'turma'} aoTocar={() => setOrigem('turma')} />
+        ) : null}
       </View>
-      {materias.length > 1 && origem !== 'seu' ? (
+      {materias.length > 1 && origem !== 'seu' && origem !== 'turma' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={estilos.linha}>
             <Chip titulo="Toda matéria" ligado={!materia} aoTocar={() => setMateria(null)} />
@@ -107,7 +127,7 @@ export default function Sets(): React.JSX.Element {
         <Texto tom="medio">
           {origem === 'seu'
             ? (seus.erro ??
-              'Você ainda não criou um set. Toque em Novo set, ou abra um set e toque em Pôr num set.')
+              'Você ainda não criou um set. Toque em Novo set e escolha os sets que entram nele.')
             : sets.length
               ? 'Nenhum set com esse filtro.'
               : 'Ainda não chegou nenhum set. Os da sua IA aparecem aqui assim que você trouxer a resposta.'}
@@ -118,6 +138,9 @@ export default function Sets(): React.JSX.Element {
             <Rotulo tom="fraco" style={{ fontSize: 12 }}>
               {g.nome}
             </Rotulo>
+            {g.doProfessor?.map((s) => (
+              <LinhaDoSetDaTurma key={s.id} s={s} aoTocar={() => abrirDaTurma(s.id)} />
+            ))}
             {g.meus?.map((s) => (
               <LinhaDoSetSeu key={s.id} s={s} ult={ult} aoTocar={() => abrirSeu(s)} />
             ))}
