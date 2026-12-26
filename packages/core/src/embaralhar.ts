@@ -67,7 +67,20 @@ export function embaralharAlternativas(
   )
     return q
 
-  const ordem = embaralhar(alts, aleatorio)
+  return comOrdem(
+    q,
+    embaralhar(alts, aleatorio)
+      .map((a) => a.letra)
+      .join('')
+  )
+}
+
+/** a questão com as alternativas numa ordem dada ("CADBE": as letras
+ *  originais, de cima para baixo). Ordem que não serve: a questão como é. */
+export function comOrdem(q: QuestaoDoBanco, letras: string): QuestaoEmbaralhada {
+  const alts = q.alternativas
+  const ordem = [...letras].flatMap((l) => alts.find((a) => a.letra === l) ?? [])
+  if (ordem.length !== alts.length || new Set(ordem).size !== alts.length) return q
   if (ordem.every((a, i) => a.letra === alts[i].letra)) return q
   /** letra original → letra na tela */
   const nova: Record<string, string> = {}
@@ -84,6 +97,10 @@ export function embaralharAlternativas(
     letrasOriginais: Object.fromEntries(Object.entries(nova).map(([o, t]) => [t, o]))
   }
 }
+
+/** a ordem das alternativas na tela, em letras originais; '' se não mudou */
+export const ordemNaTela = (q: QuestaoEmbaralhada): string =>
+  q.letrasOriginais ? q.alternativas.map((a) => q.letrasOriginais![a.letra]).join('') : ''
 
 /** a letra que vai para a nuvem */
 export const letraOriginal = (q: QuestaoEmbaralhada, marcada: string): string =>

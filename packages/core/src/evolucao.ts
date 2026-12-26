@@ -5,6 +5,7 @@
 
 import type { QuestaoDoBanco } from './banco'
 import type { PacoteDeEdital } from './edital'
+import { MAX_CONFIRMAR_NA_MATERIA, paraConfirmar, type OpcoesDosErros } from './erros'
 import { fracaoDaNota } from './plano'
 import {
   MINUTOS_POR_QUESTAO,
@@ -193,7 +194,8 @@ export function lacunas(
   banco: QuestaoDoBanco[],
   respostas: Resposta[],
   edital: PacoteDeEdital,
-  max = 3
+  max = 3,
+  opcoes: OpcoesDosErros = {}
 ): Lacuna[] {
   const fracoes = fracaoDaNota(edital)
   const valores = valorDaQuestao(edital)
@@ -207,6 +209,7 @@ export function lacunas(
     else porTopico.set(r.topico, [r])
   }
   const ult = ultimas(respostas)
+  const confirmar = paraConfirmar(banco, respostas, opcoes)
   const saida: (Lacuna & { peso: number })[] = []
   for (const [topico, rs] of porTopico) {
     const recentes = [...rs]
@@ -217,10 +220,11 @@ export function lacunas(
     const i = indice(recentes[0].materia)
     if (i < 0 || !valores[i]) continue
     const doTopico = banco.filter((q) => q.topico === topico)
-    // primeiro as que ainda estão erradas, depois as nunca feitas
+    // as que ainda estão erradas, as que voltam para confirmar e as nunca feitas
     const erradas = doTopico.filter((q) => ult.get(q.id)?.certa === false)
     const novas = doTopico.filter((q) => !ult.has(q.id))
-    const qs = [...erradas, ...novas].slice(0, QUESTOES_DA_LACUNA)
+    const voltam = confirmar.filter((q) => q.topico === topico).slice(0, MAX_CONFIRMAR_NA_MATERIA)
+    const qs = [...erradas, ...voltam, ...novas].slice(0, QUESTOES_DA_LACUNA)
     if (!qs.length) continue
     const nome = nomeCurto(topico)
     saida.push({

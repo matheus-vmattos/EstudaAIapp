@@ -87,10 +87,13 @@ function QuestoesDoEdital(): React.JSX.Element {
   const edital =
     objetivo?.edital && 'materias' in objetivo.edital ? (objetivo.edital as PacoteDeEdital) : null
   const notaDe0a10 = objetivo?.nota_minima != null && objetivo.nota_minima <= 10
+  const prova = objetivo?.data_prova
   const materias = useMemo(
     () =>
-      banco && respostas && edital ? materiasDaAba(banco, respostas, edital, notaDe0a10) : null,
-    [banco, respostas, edital, notaDe0a10]
+      banco && respostas && edital
+        ? materiasDaAba(banco, respostas, edital, notaDe0a10, { prova })
+        : null,
+    [banco, respostas, edital, notaDe0a10, prova]
   )
   // o cartão do topo: a matéria que mais rende; "trocar" passa para a próxima
   const [vez, setVez] = useState(0)
@@ -1063,7 +1066,7 @@ function FolhaDaMateria({
   gerar: () => void
 }): React.JSX.Element {
   const { t } = useTema()
-  const disponiveis = m.livres.length + m.erros.length
+  const disponiveis = m.livres.length + m.confirmar.length + m.erros.length
   const medida =
     m.acerto === null
       ? m.feitas

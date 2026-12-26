@@ -11,6 +11,8 @@ export const DA_CONTA = [
   'compartilhado:',
   'objetivo:',
   'estudo:',
+  // o treino que ficou no meio, por objetivo
+  'continuar:',
   'revisoes:',
   'fila:',
   'exercicios:',
