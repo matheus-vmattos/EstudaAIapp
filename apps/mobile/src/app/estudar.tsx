@@ -39,11 +39,13 @@ import {
   enviarRegistroDaEscuta,
   textoDaEscuta,
   tocarNaEscuta,
+  useAppAberto,
   useEscuta,
   usePreferenciasDeVoz
 } from '../dados/escuta'
 import { useLeitor } from '../dados/voz'
 import { entregarAtividade, useTurmas } from '../dados/Turmas'
+import { useVozEnsinada } from '../dados/vozEnsinada'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 
@@ -82,6 +84,8 @@ const NA_MESMA_FALA_MS = 8000
 const ECOS_PARA_SUGERIR_FONE = 3
 /** respondeu falando: confere sozinho depois de dizer a letra */
 const CONFERIR_SOZINHO_MS = 1000
+/** a letra veio de um som ensinado (“lebre”): mais tempo para o “desfazer” */
+const CONFERIR_ENSINADA_MS = 3000
 /** e, lido o resultado, a próxima questão vem depois deste silêncio */
 const ANTES_DE_AVANCAR_MS = 1200
 export default function Estudar(): React.JSX.Element {
@@ -161,7 +165,9 @@ function Sessao(): React.JSX.Element {
   const travado = (fn: () => void) => (): void => {
     if (trava.pode()) fn()
   }
-  const [ativo, setAtivo] = useState(true)
+  // a escuta: só com o fone ligado, na questão, com o app aberto
+  const ativo = useAppAberto()
+  const ensinada = useVozEnsinada().ensinada
   const [i, setI] = useState(0)
   const [marcadas, setMarcadas] = useState<(string | null)[]>(() => questoes.map(() => null))
   // na atividade, as letras marcadas ficam no aparelho até entregar
@@ -239,6 +245,7 @@ function Sessao(): React.JSX.Element {
   // certo ou errado: a pessoa diz a palavra, não a letra
   const ce = ehCertoOuErrado(q)
   const dita = (l: string): string => (ce ? (l === 'C' ? 'Certo' : 'Errado') : letraFalada(l))
+  const naTela = (l: string): string => (ce ? dita(l) : l)
   const lida = ouvindo && leitor.falando && lendo === 'questao' ? leitor.atual : -1
 
   // a alternativa que a voz lê fica à vista: com o player aberto, D e E
@@ -292,22 +299,6 @@ function Sessao(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leitor.falando, leitor.atual, lendo, i])
 
-  // a escuta: só com o fone ligado, na questão, com o app aberto
-  useEffect(() => {
-    // um piscar do app (a tela de permissão do sistema, a cortina de
-    // notificações) não desliga a escuta: só conta como fundo depois de 1,5 s
-    let fundo: ReturnType<typeof setTimeout> | null = null
-    const s = AppState.addEventListener('change', (e) => {
-      if (fundo) clearTimeout(fundo)
-      fundo = null
-      if (e === 'active') setAtivo(true)
-      else fundo = setTimeout(() => setAtivo(false), 1500)
-    })
-    return () => {
-      if (fundo) clearTimeout(fundo)
-      s.remove()
-    }
-  }, [])
   // no registro do microfone: por que a escuta está ligada ou não
   useEffect(() => {
     if (voz.responderFalando)
@@ -317,6 +308,8 @@ function Sessao(): React.JSX.Element {
   }, [ouvindo, voz.responderFalando, ativo, mapa, denunciando])
   /** quantas vezes a voz do app voltou pelo microfone nesta sessão */
   const ecos = useRef(0)
+  /** a fala (ainda aberta) que virou a pergunta "B ou D?" */
+  const falaDaDuvida = useRef(-1)
   const escuta = useEscuta(
     ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
     (frases, parcial, fala) => {
@@ -328,7 +321,13 @@ function Sessao(): React.JSX.Element {
         letrasLidas: rec
           .filter((r) => r.letraAte > agora)
           .map((r) => r.letra)
-          .filter((l): l is string => !!l)
+          .filter((l): l is string => !!l),
+        ensinada,
+        // a final da mesma fala que abriu a pergunta não é a resposta dela
+        duvida:
+          avisoDeVoz?.tipo === 'duvida' && falaDaDuvida.current !== fala
+            ? avisoDeVoz.letras
+            : undefined
       }
       // ainda falando: age já no comando claro; a letra solta ("bê", "de")
       // espera a frase final (pode ser o começo de "de novo")
@@ -368,6 +367,7 @@ function Sessao(): React.JSX.Element {
       jaFeito.current = parcial
         ? { chave, ate: agora + MESMA_FALA_MS, fala, em: agora, texto }
         : null
+      if (cmd.tipo === 'duvida') falaDaDuvida.current = parcial ? fala : -1
       executarComando(cmd)
       return 'comando'
     }
@@ -517,6 +517,14 @@ function Sessao(): React.JSX.Element {
     if (!ja && marcadas[i] === letra) setMarcadas((m) => m.map((x, j) => (j === i ? null : x)))
   }
 
+  const perguntarQual = (letras: [string, string]): void => {
+    const texto = `Diga primeira, para ${dita(letras[0])}, ou segunda, para ${dita(letras[1])}.`
+    leitor.avisar(texto)
+    const ate = Date.now() + 5000
+    for (const letra of letras)
+      recentes.current.push({ texto, letra, ate, letraAte: Date.now() + ECO_MS })
+  }
+
   function executarComando(cmd: ComandoDeVoz): void {
     switch (cmd.tipo) {
       case 'repetir':
@@ -553,14 +561,19 @@ function Sessao(): React.JSX.Element {
           })
         } else if (voz.conferirSozinho) {
           setAvisoDeVoz({
-            texto: `Entendi: ${ce ? dita(cmd.letra).toLowerCase() : cmd.letra} · confere em 1 s`,
+            texto: cmd.ouvido
+              ? `Ouvi “${cmd.ouvido}”: marquei ${cmd.letra} · não era? Diga “desfazer”`
+              : `Entendi: ${ce ? dita(cmd.letra).toLowerCase() : cmd.letra} · confere em 1 s`,
             tipo: 'marcou'
           })
-          conferirEm.current = setTimeout(() => {
-            conferirEm.current = null
-            setAvisoDeVoz(null)
-            conferirAgora.current(true)
-          }, CONFERIR_SOZINHO_MS)
+          conferirEm.current = setTimeout(
+            () => {
+              conferirEm.current = null
+              setAvisoDeVoz(null)
+              conferirAgora.current(true)
+            },
+            cmd.ouvido ? CONFERIR_ENSINADA_MS : CONFERIR_SOZINHO_MS
+          )
         } else {
           setAvisoDeVoz({
             texto: `Entendi: ${ce ? dita(cmd.letra).toLowerCase() : cmd.letra} · diga “conferir”`,
@@ -573,9 +586,11 @@ function Sessao(): React.JSX.Element {
         // a dúvida pode ser a correção de uma letra marcada há pouco: nada
         // confere sozinho enquanto a pessoa não escolhe
         cancelarConferir()
-        leitor.parar()
+        // pergunta em voz alta: quem não olha a tela sabe que falta escolher.
+        // A letra pode sair escrita igual de novo; "primeira" sempre serve
+        perguntarQual(cmd.letras)
         setAvisoDeVoz({
-          texto: `Ouvi “${cmd.ouvido}”. Foi ${cmd.letras[0]} ou ${cmd.letras[1]}?`,
+          texto: `Ouvi “${cmd.ouvido}”. Foi ${cmd.letras.map(naTela).join(' ou ')}?`,
           tipo: 'duvida',
           letras: cmd.letras
         })
@@ -1130,7 +1145,7 @@ function Sessao(): React.JSX.Element {
                         {avisoDeVoz.letras.map((l, k) => (
                           <BotaoDoAviso
                             key={l}
-                            titulo={l}
+                            titulo={naTela(l)}
                             forte={k === 1}
                             aoTocar={() => escolherNoAviso(l)}
                           />

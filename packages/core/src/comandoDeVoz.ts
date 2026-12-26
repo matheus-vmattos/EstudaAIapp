@@ -14,9 +14,12 @@
  *  dentro do trecho que a voz lê agora é descartado, e a letra que a voz está
  *  lendo naquele instante também ("Alternativa B…" não marca a B). */
 
+import type { VozEnsinada } from './vozEnsinada'
+
 export type ComandoDeVoz =
   | { tipo: 'repetir' }
-  | { tipo: 'letra'; letra: string }
+  /** `ouvido`: a frase ensinada que virou a letra ("lebre"), para mostrar */
+  | { tipo: 'letra'; letra: string; ouvido?: string }
   /** dois candidatos (ex.: "bê" e "dê"): pergunta antes de marcar */
   | { tipo: 'duvida'; letras: [string, string]; ouvido: string }
   | { tipo: 'desfazer' }
@@ -39,6 +42,10 @@ export interface ContextoDaVoz {
   lendoAgora?: string
   /** as letras das alternativas lidas nesses segundos */
   letrasLidas?: readonly string[]
+  /** o que a pessoa ensinou da voz dela (core/vozEnsinada) */
+  ensinada?: VozEnsinada
+  /** a pergunta aberta ("B ou D?"): aceita "primeira" e "segunda" */
+  duvida?: readonly [string, string]
 }
 
 /** frase longa é conversa ou eco, não comando */
@@ -179,7 +186,72 @@ export function entenderComando(
   ctx: ContextoDaVoz
 ): ComandoDeVoz | null {
   const limpas = semAVozDizendoALetra(transcricoes, ctx)
-  return daMelhor(limpas, ctx) ?? dasOutras(limpas, ctx)
+  return (
+    daPergunta(limpas, ctx) ??
+    duvidaEnsinada(limpas, ctx) ??
+    daMelhor(limpas, ctx) ??
+    somEnsinado(limpas, ctx) ??
+    dasOutras(limpas, ctx)
+  )
+}
+
+/** "B ou D?": quem tem as duas escritas iguais pelo celular não consegue
+ *  responder com a letra; "primeira" e "segunda" sempre servem. */
+function daPergunta(frases: readonly string[], ctx: ContextoDaVoz): ComandoDeVoz | null {
+  const m = /^(?:e )?(?:a |o )?(?:(primeir[ao])|(segund[ao]))$/.exec(frases[0] ?? '')
+  if (!m || !ctx.duvida) return null
+  return { tipo: 'letra', letra: ctx.duvida[m[1] ? 0 : 1] }
+}
+
+const proprio = <T>(o: Record<string, T>, k: string): T | undefined =>
+  Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined
+
+/** a voz do app acabou de dizer esta letra ("Bê.", "Resposta certa: letra
+ *  Bê")? O eco dela pode sair escrito como o som ensinado */
+function vozDisseALetra(letra: string, ctx: ContextoDaVoz): boolean {
+  if (ctx.letrasLidas?.includes(letra)) return true
+  const lendo = ` ${normalizarFala(ctx.lendoAgora ?? '')} `
+  return Object.entries(NOME_DA_LETRA).some(
+    ([nome, l]) => l === letra && lendo.includes(` letra ${nome} `)
+  )
+}
+
+/** a frase inteira que a pessoa ensinou, fora do que a voz está lendo */
+function fraseEnsinada(frases: readonly string[], ctx: ContextoDaVoz): string | null {
+  const f = frases[0]
+  if (!ctx.ensinada || !f) return null
+  return ` ${normalizarFala(ctx.lendoAgora ?? '')} `.includes(` ${f} `) ? null : f
+}
+
+/** ensinou que esta frase sai para duas letras: pergunta. Com a pergunta já
+ *  aberta, não pergunta de novo: vale o que o celular entendeu. */
+function duvidaEnsinada(frases: readonly string[], ctx: ContextoDaVoz): ComandoDeVoz | null {
+  const f = fraseEnsinada(frases, ctx)
+  if (!f || ctx.duvida || ehCertoOuErrado(ctx.letras)) return null
+  const par = proprio(ctx.ensinada!.duvidas, f)
+  if (!par || !par.every((l) => ctx.letras.includes(l))) return null
+  // logo depois de a voz dizer uma das duas é eco ("Bê." também pode sair
+  // escrito "lebre"); "letra b" inteiro ela não diz, então é a pessoa
+  if (!letraDe(f)?.explicita && par.some((l) => vozDisseALetra(l, ctx))) return null
+  return { tipo: 'duvida', letras: par, ouvido: f }
+}
+
+/** ensinou o que esta frase quer dizer ("lebre" é o B dela) */
+function somEnsinado(frases: readonly string[], ctx: ContextoDaVoz): ComandoDeVoz | null {
+  const f = fraseEnsinada(frases, ctx)
+  const alvo = f ? proprio(ctx.ensinada!.sons, f) : undefined
+  if (!f || !alvo) return null
+  switch (alvo) {
+    case 'A':
+    case 'B':
+    case 'C':
+    case 'D':
+    case 'E':
+      if (ehCertoOuErrado(ctx.letras) || !ctx.letras.includes(alvo)) return null
+      return vozDisseALetra(alvo, ctx) ? null : { tipo: 'letra', letra: alvo, ouvido: f }
+    default:
+      return { tipo: alvo }
+  }
 }
 
 /** tira "resposta certa letra b" quando é a voz do app que diz isso */
@@ -371,6 +443,10 @@ export function comandoNoParcial(
 ): { comando: ComandoDeVoz; esperar: boolean } | null {
   const limpas = semAVozDizendoALetra(transcricoes, ctx)
   const frase = limpas[0] ?? ''
+  // o que a pessoa ensinou espera o parcial parar: pode ser só o começo
+  const ensinado =
+    daPergunta(limpas, ctx) ?? (daMelhor(limpas, ctx) ? null : somEnsinado(limpas, ctx))
+  if (ensinado) return { comando: ensinado, esperar: true }
   // "a letra b", "é a letra b": o artigo não conta
   const nucleo = frase.replace(
     /^(?:(?:e|eh)\s+)?(?:a|na|e|eh)\s+(?=(?:letra|alternativa|opcao)\b)/,
@@ -378,8 +454,9 @@ export function comandoNoParcial(
   )
   if (!frase || nucleo.split(' ').length > MAX_NO_PARCIAL) return null
   // com as alternativas: "letra b" ou "letra d" vira dúvida, não marca
-  const certo = daMelhor(limpas, ctx)
-  const comando = certo ?? dasOutras(limpas, ctx)
+  const duvida = duvidaEnsinada(limpas, ctx)
+  const certo = duvida ? null : daMelhor(limpas, ctx)
+  const comando = duvida ?? certo ?? dasOutras(limpas, ctx)
   if (!comando) return null
   const esperar =
     !certo ||

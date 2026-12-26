@@ -23,6 +23,7 @@ import { textoDaEscuta, tocarNaEscuta, useEscuta, usePreferenciasDeVoz } from '.
 import { idDoPedido, useGerar } from '../dados/Gerar'
 import { useSessao } from '../dados/Sessao'
 import { useLeitor } from '../dados/voz'
+import { useVozEnsinada } from '../dados/vozEnsinada'
 import { useTema } from '../tema/TemaProvider'
 import { FONTES, RAIO } from '../tema/tokens'
 
@@ -63,6 +64,7 @@ function Placar(): React.JSX.Element {
   // "voltar"/"próxima" depois do fim precisam saber que já passou de tudo
   const ondeParou = useRef(0)
   const voz = usePreferenciasDeVoz()
+  const { ensinada } = useVozEnsinada()
   // com o fone, depois do placar vêm as erradas, cada uma com a certa e a
   // explicação ("próxima" pula para a seguinte)
   const erradas = useMemo(
@@ -134,7 +136,7 @@ function Placar(): React.JSX.Element {
         ...acabouHaPouco.current.filter((r) => r.ate > agora).map((r) => r.texto),
         falas[leitor.atual] ?? ''
       ].join(' ')
-      const cmd = entenderComando(frases, { letras: [], lendoAgora: lendo })
+      const cmd = entenderComando(frases, { letras: [], lendoAgora: lendo, ensinada })
       if (!cmd) return pareceEco(frases[0], lendo) ? 'eco' : 'nada'
       setPorVoz(false)
       if (cmd.tipo === 'repetir') leitor.falar(falas)
