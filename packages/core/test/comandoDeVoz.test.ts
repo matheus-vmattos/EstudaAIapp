@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comandoNoParcial, entenderComando, normalizarFala } from '../src/comandoDeVoz'
+import { comandoNoParcial, entenderComando, normalizarFala, pareceEco } from '../src/comandoDeVoz'
 
 const LETRAS = ['A', 'B', 'C', 'D', 'E']
 const ctx = { letras: LETRAS }
@@ -135,6 +135,97 @@ describe('entenderComando', () => {
       ouvido: 'opcao b'
     })
     expect(entenderComando(['letra b'], ctx)).toEqual({ tipo: 'letra', letra: 'B' })
+  })
+})
+
+describe('falas que o app ignorava', () => {
+  const letra = (l: string): object => ({ tipo: 'letra', letra: l })
+  it('a melhor transcrição não é nada: vale a outra que é um comando claro', () => {
+    expect(entenderComando(['lebre', 'letra b'], ctx)).toEqual(letra('B'))
+    expect(entenderComando(['vê', 'bê'], ctx)).toEqual(letra('B'))
+    expect(entenderComando(['repelir', 'repetir'], ctx)).toEqual({ tipo: 'repetir' })
+    expect(entenderComando(['lebre', 'letra b', 'letra d'], ctx)).toMatchObject({
+      tipo: 'duvida',
+      letras: ['B', 'D']
+    })
+  })
+  it('mas não inventa: letra solta, encerrar, conversa e eco ficam de fora', () => {
+    expect(entenderComando(['tá', 'a'], ctx)).toBeNull()
+    expect(entenderComando(['oi', 'bê'], ctx)).toBeNull()
+    expect(entenderComando(['oi tudo bem', 'letra b'], ctx)).toBeNull()
+    expect(entenderComando(['determinar', 'terminar'], ctx)).toBeNull()
+    expect(entenderComando(['vou descer no próximo ponto', 'letra b'], ctx)).toBeNull()
+    expect(
+      entenderComando(['a taxa selic', 'letra c'], { ...ctx, lendoAgora: 'A taxa Selic é' })
+    ).toBeNull()
+    expect(
+      entenderComando(['bê', 'letra b'], { ...ctx, letrasLidas: ['B'], lendoAgora: 'Bê. 10' })
+    ).toBeNull()
+  })
+  it('com cortesia em volta, frase longa vale', () => {
+    for (const f of [
+      'eu acho que é a letra b',
+      'a resposta é a letra b',
+      'marca a letra b por favor'
+    ])
+      expect(entenderComando([f], ctx)).toEqual(letra('B'))
+    expect(entenderComando(['pode repetir a questão por favor'], ctx)).toEqual({ tipo: 'repetir' })
+    expect(entenderComando(['vamos para a próxima questão agora'], ctx)).toEqual({
+      tipo: 'proxima'
+    })
+    expect(entenderComando(['eu quero terminar essa questão agora'], ctx)).toBeNull()
+    // as transcrições discordam da letra: pergunta, como na frase curta
+    expect(
+      entenderComando(['eu acho que é a letra b', 'eu acho que é a letra d'], ctx)
+    ).toMatchObject({ tipo: 'duvida', letras: ['B', 'D'] })
+  })
+  it('falar da letra sem escolher não marca', () => {
+    for (const f of [
+      'não é a letra b',
+      'eu acho que não é a letra b',
+      'tira a letra b',
+      'letra de música',
+      'letra a ou letra b'
+    ])
+      expect(entenderComando([f], ctx)).toBeNull()
+  })
+  it('jeitos que o celular escreve a letra depois de "letra"', () => {
+    expect(entenderComando(['letra há'], ctx)).toEqual(letra('A'))
+    expect(entenderComando(['letra ver'], ctx)).toEqual(letra('B'))
+    expect(entenderComando(['letra bem'], ctx)).toEqual(letra('B'))
+    expect(entenderComando(['letra ser'], ctx)).toEqual(letra('C'))
+    // "letra p" soa como B e como D: pergunta; com outra transcrição, ela resolve
+    expect(entenderComando(['letra p'], ctx)).toMatchObject({ tipo: 'duvida', letras: ['B', 'D'] })
+    expect(entenderComando(['letra p', 'letra b'], ctx)).toEqual(letra('B'))
+  })
+  it('"pular" e "pare"', () => {
+    expect(entenderComando(['pula'], ctx)).toEqual({ tipo: 'proxima' })
+    expect(entenderComando(['pare'], ctx)).toEqual({ tipo: 'pausar' })
+    expect(entenderComando(['para'], ctx)).toEqual({ tipo: 'pausar' })
+  })
+  it('mais transcrições não viram mais perguntas: a dúvida olha as 3 primeiras', () => {
+    expect(entenderComando(['letra b', 'letra bê', 'a letra b', 'letra d'], ctx)).toEqual(
+      letra('B')
+    )
+  })
+  it('o eco de "Resposta certa: letra Bê." não marca B na questão seguinte', () => {
+    const c = { letras: LETRAS, lendoAgora: 'Errou. Resposta certa: letra Bê. assegurar a meta' }
+    expect(entenderComando(['resposta certa letra b'], c)).toBeNull()
+    expect(entenderComando(['errou resposta certa letra b assegurar a meta'], c)).toBeNull()
+    expect(entenderComando(['letra b'], c)).toEqual(letra('B'))
+  })
+  it('no parcial: "a letra b" age já; o que veio de outra transcrição espera', () => {
+    expect(comandoNoParcial(['a letra b'], ctx)).toEqual({ comando: letra('B'), esperar: false })
+    expect(comandoNoParcial(['lebre', 'letra b'], ctx)).toEqual({
+      comando: letra('B'),
+      esperar: true
+    })
+    expect(comandoNoParcial(['letra ver'], ctx)?.esperar).toBe(true)
+  })
+  it('pareceEco: a maior parte das palavras é da voz do app', () => {
+    const lendo = 'O Copom define a meta da taxa Selic.'
+    expect(pareceEco('o copom define a meta', lendo)).toBe(true)
+    expect(pareceEco('acho que vi errado', lendo)).toBe(false)
   })
 })
 

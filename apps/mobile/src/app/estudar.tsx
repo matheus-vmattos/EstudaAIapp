@@ -2,6 +2,7 @@ import {
   comandoNoParcial,
   entenderComando,
   normalizarFala,
+  pareceEco,
   type ComandoDeVoz
 } from '@estudaai/core/comandoDeVoz'
 import { criarTravaDeToque } from '@estudaai/core/travaDeToque'
@@ -62,7 +63,11 @@ const velocidadeEscrita = (v: number): string => `${String(v).replace('.', ',')}
  *  (opcional), falando: "repetir" a qualquer hora, a letra no meio da
  *  leitura, "conferir", "próxima", "pausar". */
 
-type AvisoDeVoz = { texto: string; tipo: 'info' | 'marcou' | 'duvida'; letras?: [string, string] }
+type AvisoDeVoz = {
+  texto: string
+  tipo: 'info' | 'dica' | 'marcou' | 'duvida'
+  letras?: [string, string]
+}
 
 /** quanto tempo o que a voz leu ainda conta como eco: o reconhecedor
  *  entrega o texto com atraso */
@@ -73,6 +78,8 @@ const LETRA_ECO_MS = 2000
 const MESMA_FALA_MS = 3000
 /** na mesma fala (sem final no meio), o mesmo comando não se repete por este tempo */
 const NA_MESMA_FALA_MS = 8000
+/** a voz do app voltou pelo microfone tantas vezes: sugere o fone (uma vez) */
+const ECOS_PARA_SUGERIR_FONE = 3
 /** respondeu falando: confere sozinho depois de dizer a letra */
 const CONFERIR_SOZINHO_MS = 1000
 /** e, lido o resultado, a próxima questão vem depois deste silêncio */
@@ -308,6 +315,8 @@ function Sessao(): React.JSX.Element {
         `tela: fone ${ouvindo ? 'sim' : 'não'} · app ${ativo ? 'aberto' : 'fundo'} · mapa ${mapa ? 'sim' : 'não'} · denúncia ${denunciando ? 'sim' : 'não'}`
       )
   }, [ouvindo, voz.responderFalando, ativo, mapa, denunciando])
+  /** quantas vezes a voz do app voltou pelo microfone nesta sessão */
+  const ecos = useRef(0)
   const escuta = useEscuta(
     ouvindo && voz.responderFalando && ativo && !mapa && !denunciando,
     (frases, parcial, fala) => {
@@ -325,8 +334,18 @@ function Sessao(): React.JSX.Element {
       // espera a frase final (pode ser o começo de "de novo")
       const p = parcial ? comandoNoParcial(frases, ctx) : null
       const cmd = parcial ? (p && !p.esperar ? p.comando : null) : entenderComando(frases, ctx)
-      // a voz do app lendo (ou acabou de ler): é eco, não mostra
-      if (!cmd) return parcial ? 'nada' : rec.length > 0 ? 'eco' : 'nada'
+      // era a própria voz do app: não mostra. O que a pessoa disse e não virou
+      // comando aparece ("Ouvi …"), mesmo com a voz lendo
+      if (!cmd) {
+        if (parcial || !pareceEco(frases[0], ctx.lendoAgora)) return 'nada'
+        // a voz do alto-falante volta pelo microfone: com fone, não
+        if (++ecos.current === ECOS_PARA_SUGERIR_FONE && !avisoDeVoz)
+          setAvisoDeVoz({
+            texto: 'Estou me ouvindo no alto-falante · com fone de ouvido eu te entendo melhor',
+            tipo: 'dica'
+          })
+        return 'eco'
+      }
       // o mesmo comando logo depois é a mesma fala (outro parcial dela ou a
       // final): não faz de novo. A final fecha a fala; o próximo vale.
       const chave = cmd.tipo === 'letra' ? `letra ${cmd.letra}` : cmd.tipo
@@ -364,8 +383,8 @@ function Sessao(): React.JSX.Element {
   }
   // o aviso de "repetir" e "pausado" some sozinho
   useEffect(() => {
-    if (avisoDeVoz?.tipo !== 'info') return
-    const id = setTimeout(() => setAvisoDeVoz(null), 2500)
+    if (avisoDeVoz?.tipo !== 'info' && avisoDeVoz?.tipo !== 'dica') return
+    const id = setTimeout(() => setAvisoDeVoz(null), avisoDeVoz.tipo === 'dica' ? 6000 : 2500)
     return () => clearTimeout(id)
   }, [avisoDeVoz])
   // nova questão: nada pendente da anterior

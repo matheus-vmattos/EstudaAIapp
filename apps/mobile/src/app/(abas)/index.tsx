@@ -38,6 +38,8 @@ import {
   mudarPreferenciaDeVoz,
   mudarResponderFalando,
   pedirMicrofone,
+  prepararNoAparelho,
+  reconheceNoAparelho,
   usePreferenciasDeVoz
 } from '../../dados/escuta'
 import { useExercicios } from '../../dados/Exercicios'
@@ -608,6 +610,8 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
   const { sessao, sair, objetivo } = useSessao()
   const { compartilha, mudarCompartilha } = useGerar()
   const voz = usePreferenciasDeVoz()
+  const [podeNoAparelho] = useState(reconheceNoAparelho)
+  const [avisoNoAparelho, setAvisoNoAparelho] = useState<string | null>(null)
   // ao ligar Responder falando, o microfone é pedido ali mesmo: quem liga
   // sabe na hora se o celular deixa (e não só lá na questão)
   const [avisoDoMicrofone, setAvisoDoMicrofone] = useState<string | null>(null)
@@ -726,6 +730,36 @@ function Perfil({ aberto, fechar }: { aberto: boolean; fechar: () => void }): Re
                   accessibilityLabel="Conferir sozinho em 1 segundo depois de responder falando"
                   value={voz.conferirSozinho}
                   onValueChange={(v) => mudarPreferenciaDeVoz({ conferirSozinho: v })}
+                  trackColor={{ true: t.destaque, false: t.trilho }}
+                />
+              </View>
+            ) : null}
+            {voz.responderFalando && podeNoAparelho ? (
+              <View
+                style={[estilos.compartilhar, { borderColor: t.borda, backgroundColor: t.painel }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Texto style={{ fontSize: 15, lineHeight: 21 }}>
+                    Reconhecer no próprio celular (em teste)
+                  </Texto>
+                  <Texto tom="fraco" style={{ fontSize: 13, lineHeight: 18 }}>
+                    Funciona sem internet e pode responder mais rápido, mas pode errar mais. Se
+                    piorar, desligue.
+                  </Texto>
+                  {avisoNoAparelho ? (
+                    <Texto style={{ fontSize: 13, lineHeight: 18, marginTop: 4 }}>
+                      {avisoNoAparelho}
+                    </Texto>
+                  ) : null}
+                </View>
+                <Switch
+                  accessibilityLabel="Reconhecer a voz no próprio celular"
+                  value={voz.noAparelho}
+                  onValueChange={(v) => {
+                    mudarPreferenciaDeVoz({ noAparelho: v })
+                    setAvisoNoAparelho(null)
+                    if (v) void prepararNoAparelho().then(setAvisoNoAparelho)
+                  }}
                   trackColor={{ true: t.destaque, false: t.trilho }}
                 />
               </View>

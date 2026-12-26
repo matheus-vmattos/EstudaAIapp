@@ -1,6 +1,6 @@
 import { formatoDaBanca } from '@estudaai/core/bancoCompartilhado'
 import { textoDoPedido, type PedidoParaIa } from '@estudaai/core/gerarComIa'
-import { entenderComando } from '@estudaai/core/comandoDeVoz'
+import { entenderComando, pareceEco } from '@estudaai/core/comandoDeVoz'
 import {
   ANTES_DAS_ERRADAS,
   falasDoResultado,
@@ -135,7 +135,7 @@ function Placar(): React.JSX.Element {
         falas[leitor.atual] ?? ''
       ].join(' ')
       const cmd = entenderComando(frases, { letras: [], lendoAgora: lendo })
-      if (!cmd) return leitor.falando ? 'eco' : 'nada'
+      if (!cmd) return pareceEco(frases[0], lendo) ? 'eco' : 'nada'
       setPorVoz(false)
       if (cmd.tipo === 'repetir') leitor.falar(falas)
       else if (cmd.tipo === 'terminar') sair()
