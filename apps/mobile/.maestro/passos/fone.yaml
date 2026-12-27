@@ -17,19 +17,19 @@ appId: app.estudaai
 - eraseText: 5
 - inputText: "3"
 - hideKeyboard
-- takeScreenshot: 07-tempo
+- takeScreenshot: 11-tempo
 - tapOn: "(?i)pronto"
 - assertVisible: "Tempo para virar: 3 s"
 # a voz lê a pergunta, conta 3 s e vira sozinho
 - extendedWaitUntil:
     visible: "(?i)resposta"
     timeout: 60000
-- takeScreenshot: 08-fone-resposta
+- takeScreenshot: 12-fone-resposta
 # lê a resposta, conta 3 s e passa para o próximo cartão
 - extendedWaitUntil:
     visible: "3/[0-9]+ · Cartões"
     timeout: 60000
-- takeScreenshot: 09-fone-proximo
+- takeScreenshot: 13-fone-proximo
 - tapOn: "Ouvir no fone"
 - tapOn: "Sair"
 - assertVisible: "(?i)hoje"

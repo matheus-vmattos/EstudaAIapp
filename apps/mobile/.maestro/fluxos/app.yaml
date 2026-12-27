@@ -1,8 +1,9 @@
-# O app inteiro, na ordem de quem usa: entrar → cartões → revisar → fone → perfil.
+# O app inteiro, na ordem de quem usa: entrar → continuar um treino → cartões → revisar → fone → perfil.
 appId: app.estudaai
 name: EstudaAI no Android
 ---
 - runFlow: ../passos/entrar.yaml
+- runFlow: ../passos/continuar.yaml
 - runFlow: ../passos/cartoes.yaml
 - runFlow: ../passos/revisar.yaml
 - runFlow: ../passos/fone.yaml
