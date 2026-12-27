@@ -1,0 +1,19 @@
+appId: app.estudaai
+---
+# marca a primeira alternativa, confere e vai para a próxima
+- scrollUntilVisible:
+    element: "Alternativa [A-E]: .*"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "Alternativa [A-E]: .*"
+    index: 0
+- tapOn: "(?i)conferir"
+# conferida, o botão do meio vira o mapa
+- extendedWaitUntil:
+    visible: "(?i)mapa · [0-9]+/[0-9]+"
+    timeout: 15000
+- tapOn: "Próxima"
+- extendedWaitUntil:
+    visible: "(?i)conferir"
+    timeout: 15000
